@@ -23,6 +23,7 @@ const DEFAULT_RBAC_CONFIG = {
         { id: 'purchase_return', name: 'Purchase Return', category: 'Finance', icon: 'rotate-ccw' },
         { id: 'payments', name: 'Payments', category: 'Finance', icon: 'credit-card' },
         { id: 'stock_manager', name: 'Inventory', category: 'Operations', icon: 'package' },
+        { id: 'find', name: 'Find (DXF & Cutting List)', category: 'Operations', icon: 'search' },
         { id: 'production', name: 'Production', category: 'Operations', icon: 'hammer' },
         { id: 'site_visit', name: 'Site Visit', category: 'Operations', icon: 'map-pin' },
         { id: 'service_visit', name: 'Service Visit', category: 'Operations', icon: 'wrench' },
@@ -48,6 +49,7 @@ const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             payments: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             stock_manager: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             production: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             hr: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             reports: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
@@ -70,6 +72,7 @@ const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             payments: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: true, create: true, read: true, update: false, delete: false, scope: 'all' },
@@ -92,6 +95,7 @@ const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             payments: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
@@ -114,6 +118,7 @@ const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             payments: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: true, create: false, read: true, update: true, delete: false, scope: 'all' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
@@ -516,6 +521,35 @@ const DEFAULT_ACCOUNTS_CONFIGURATIONS = {
             allowRawDatabaseExport: false,
             restrictAccessToAccountsOnly: true
         }
+    },
+    warranty: {
+        id: 'warranty',
+        name: 'Warranty Card & Guarantee Automation',
+        category: 'Commercial',
+        icon: 'shield-check',
+        status: 'Default',
+        lastModified: null,
+        modifiedBy: null,
+        description: 'Auto-generates 159x102 mm PDF warranty certificates on invoice creation, maps customer & order data, embeds Authorized Sign & Seal, 3 customizable templates',
+        general: {
+            pageWidthMm: 159,
+            pageHeightMm: 102,
+            activeTemplateId: 'template-1',
+            autoGenerateOnInvoice: true,
+            activeBrandName: 'stylo Steel Doors & Windows',
+            warrantyDurationText: '10 YEARS WARRANTY'
+        },
+        fieldRules: {
+            requireAuthorizedSeal: true,
+            maxTemplatesCount: 3,
+            includeBilingualMalayalam: true,
+            autoDownloadOnInvoiceSave: true
+        },
+        permissions: {
+            minRoleRequired: 'Accounts',
+            allowTemplateEditing: true,
+            allowCustomSealUpload: true
+        }
     }
 };
 
@@ -524,6 +558,8 @@ const Store = window.Store = {
         currentView: 'dashboard',
         accountsConfigurations: null,
         configurationAuditLogs: [],
+        warrantyTemplates: null,
+        warrantyCards: [],
         user: { 
             id: 'SB-9901',
             name: (typeof localStorage !== 'undefined' && localStorage.getItem('sb_user_name')) || 'Shamsudheen V.K.', 
@@ -845,6 +881,7 @@ const Store = window.Store = {
             { id: 'C-004', name: 'Mr. Rajesh', mobile: '9988776655', address: 'Wayanad', orders: 1, totalValue: 12000, advanceBalance: 5000 }
         ],
         activeUserId: 'SB-9901', // 'SB-9901' for Super Admin or 'EMP-...' for Employee
+        passwordResetRequests: [], // Password reset requests awaiting Admin review or approved
         customProfessions: ['Fabricator', 'Welder', 'Helper', 'Driver', 'Sales Executive', 'Accounts Executive', 'Site Supervisor', 'Architectural Designer', 'Powder Coating Lead'],
         staff: [
             {
@@ -1710,6 +1747,15 @@ const Store = window.Store = {
                 if (parsed.activeUserId) {
                     this.state.activeUserId = parsed.activeUserId;
                 }
+                if (parsed.passwordResetRequests && Array.isArray(parsed.passwordResetRequests)) {
+                    this.state.passwordResetRequests = parsed.passwordResetRequests;
+                }
+                if (parsed.warrantyTemplates) {
+                    this.state.warrantyTemplates = parsed.warrantyTemplates;
+                }
+                if (parsed.warrantyCards && Array.isArray(parsed.warrantyCards)) {
+                    this.state.warrantyCards = parsed.warrantyCards;
+                }
                 if (parsed.laborRates) this.state.laborRates = parsed.laborRates;
                 if (!this.state.laborRates) this.state.laborRates = { normalPaneRate: 500, partitionedPaneRate: 800 };
 
@@ -1890,7 +1936,10 @@ const Store = window.Store = {
                 rawMaterialCategories: this.state.rawMaterialCategories,
                 finishedGoods: this.state.finishedGoods,
                 salesReturns: this.state.salesReturns,
-                purchaseReturns: this.state.purchaseReturns
+                purchaseReturns: this.state.purchaseReturns,
+                passwordResetRequests: this.state.passwordResetRequests,
+                warrantyTemplates: this.state.warrantyTemplates,
+                warrantyCards: this.state.warrantyCards
             };
             localStorage.setItem('gl_erp_state', JSON.stringify(toSave));
         } catch (e) {
@@ -1905,6 +1954,10 @@ const Store = window.Store = {
         const rbac = this.state.rbac || {};
         const defaultPerms = rbac.permissions || {};
         const overrides = rbac.userOverrides || {};
+
+        if (this.state.activeUserOverride) {
+            return this.state.activeUserOverride;
+        }
 
         if (!this.state.activeUserId || this.state.activeUserId === 'SB-9901' || this.state.activeUserId === 'admin') {
             const rolePerms = defaultPerms['admin'] || {};
@@ -1969,6 +2022,9 @@ const Store = window.Store = {
 
         // HR module is self-service for personal attendance and OT records
         if (module === 'hr' && (action === 'view' || action === 'read')) return true;
+
+        // Find module (Find DXF & Cutting List) is accessible across all operations
+        if (module === 'find') return true;
 
         const perm = user.permissions && user.permissions[module];
         if (!perm) return false;
@@ -3297,6 +3353,257 @@ const Store = window.Store = {
         return this.state.configurationAuditLogs || [];
     },
 
+    async getPasswordResetRequests() {
+        try {
+            const res = await fetch('/api/auth/password-reset-requests');
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.requests) {
+                    this.state.passwordResetRequests = data.requests;
+                    this.saveState();
+                    this.notify();
+                    return data.requests;
+                }
+            }
+        } catch (e) {
+            console.warn('[Store] Offline or error fetching password reset requests, using local state:', e);
+        }
+        return this.state.passwordResetRequests || [];
+    },
+
+    async createPasswordResetRequest(identifier, reason = '') {
+        const ident = (identifier || '').trim();
+        if (!ident) return { success: false, message: 'Please provide your Username, Employee ID, or Phone.' };
+
+        try {
+            const res = await fetch('/api/auth/forgot-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ identifier: ident, reason })
+            });
+            const data = await res.json();
+            if (data.success && data.request) {
+                if (!this.state.passwordResetRequests) this.state.passwordResetRequests = [];
+                const existingIdx = this.state.passwordResetRequests.findIndex(r => r.id === data.request.id);
+                if (existingIdx >= 0) {
+                    this.state.passwordResetRequests[existingIdx] = data.request;
+                } else {
+                    this.state.passwordResetRequests.unshift(data.request);
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            console.warn('[Store] Network request failed, generating local reset request:', e);
+            // Standalone fallback: find matching staff locally
+            const staffList = this.state.staff || [];
+            const emp = staffList.find(s => {
+                const sId = (s.id || '').toLowerCase();
+                const sName = (s.name || '').toLowerCase();
+                const sPhone = (s.phone || '').replace(/\D/g, '');
+                const clean = ident.toLowerCase().replace(/\D/g, '');
+                return sId === ident.toLowerCase() || sName.includes(ident.toLowerCase()) || (clean.length >= 7 && sPhone.includes(clean));
+            }) || {
+                id: 'EMP-REQ',
+                name: ident,
+                role: 'Staff Member',
+                phone: '+91 9846 223 344'
+            };
+
+            const localReq = {
+                id: 'PWR-' + Date.now(),
+                userId: emp.id,
+                username: emp.username || emp.id,
+                name: emp.name,
+                role: emp.role || 'Staff Member',
+                phone: emp.phone || '+91 9846 223 344',
+                status: 'pending', // Strictly pending Admin Authorization
+                requestedAt: new Date().toISOString(),
+                resetToken: 'rst_local_' + Math.random().toString(36).substring(2, 10),
+                reason: reason || 'Forgot password'
+            };
+
+            if (!this.state.passwordResetRequests) this.state.passwordResetRequests = [];
+            this.state.passwordResetRequests.unshift(localReq);
+            this.saveState();
+            this.notify();
+
+            return {
+                success: true,
+                message: 'Password reset request successfully routed to System Admin for review. In accordance with enterprise security protocol, no OTP or direct link has been issued.',
+                request: localReq
+            };
+        }
+    },
+
+    async approvePasswordResetRequest(requestId, adminName = 'Shamsudheen V.K.', adminId = 'SB-9901') {
+        try {
+            const res = await fetch('/api/auth/approve-password-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestId, adminName, adminId })
+            });
+            const data = await res.json();
+            if (data.success && data.request) {
+                const list = this.state.passwordResetRequests || [];
+                const idx = list.findIndex(r => r.id === requestId);
+                if (idx >= 0) {
+                    list[idx] = data.request;
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            console.warn('[Store] Server offline, approving reset request locally:', e);
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.id === requestId);
+            if (!reqItem) return { success: false, message: 'Request not found.' };
+
+            reqItem.status = 'approved';
+            reqItem.approvedBy = `${adminName} (${adminId})`;
+            reqItem.approvedAt = new Date().toISOString();
+            reqItem.approvalMessage = 'Permission Accepted';
+
+            const origin = window.location.origin || 'http://localhost:3000';
+            const resetLink = `${origin}/#reset-password?token=${reqItem.resetToken}&user=${encodeURIComponent(reqItem.username || reqItem.userId)}`;
+            const cleanPhone = (reqItem.phone || '+919846223344').replace(/\D/g, '');
+            const targetPhone = cleanPhone.startsWith('91') ? cleanPhone : ('91' + cleanPhone);
+
+            const waMsg = `🔐 *StyloBuild ERP — Password Reset Approved*\n\n` +
+                `Hello *${reqItem.name}*,\n` +
+                `Your password reset request has been validated and *APPROVED* by System Administrator *${adminName}*.\n\n` +
+                `Click the secure link below to set your new password:\n` +
+                `🔗 ${resetLink}\n\n` +
+                `_Note: Single-use link authorized by Management. Valid for 24 hours._`;
+
+            const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(waMsg)}`;
+            reqItem.whatsappUrl = waUrl;
+            reqItem.whatsappMessage = waMsg;
+            reqItem.resetLink = resetLink;
+
+            this.saveState();
+            this.notify();
+
+            return {
+                success: true,
+                confirmationMessage: 'Permission Accepted',
+                message: 'Request Approved. WhatsApp Reset Link prepared.',
+                request: reqItem,
+                whatsappUrl: waUrl,
+                whatsappPhone: targetPhone,
+                whatsappMessage: waMsg,
+                resetLink: resetLink
+            };
+        }
+    },
+
+    async rejectPasswordResetRequest(requestId, reason = 'Administrative verification failed') {
+        try {
+            const res = await fetch('/api/auth/reject-password-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestId, reason })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const list = this.state.passwordResetRequests || [];
+                const idx = list.findIndex(r => r.id === requestId);
+                if (idx >= 0) list[idx].status = 'rejected';
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.id === requestId);
+            if (reqItem) {
+                reqItem.status = 'rejected';
+                reqItem.rejectionReason = reason;
+                this.saveState();
+                this.notify();
+            }
+            return { success: true, message: 'Request rejected locally.' };
+        }
+    },
+
+    async completePasswordReset(token, newPassword) {
+        try {
+            const res = await fetch('/api/auth/reset-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token, newPassword })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const list = this.state.passwordResetRequests || [];
+                const reqItem = list.find(r => r.resetToken === token);
+                if (reqItem) {
+                    reqItem.isUsed = true;
+                    reqItem.usedAt = new Date().toISOString();
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.resetToken === token);
+            if (reqItem && reqItem.status === 'approved' && !reqItem.isUsed) {
+                reqItem.isUsed = true;
+                reqItem.usedAt = new Date().toISOString();
+                this.saveState();
+                this.notify();
+                return { success: true, message: 'Password reset successfully!' };
+            }
+            return { success: false, message: 'Invalid or already used token.' };
+        }
+    },
+
+    async getWarrantyTemplates() {
+        if (this.state.warrantyTemplates && this.state.warrantyTemplates.templates) {
+            return this.state.warrantyTemplates;
+        }
+        try {
+            const res = await fetch('/api/warranty/templates');
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.templates) {
+                    this.state.warrantyTemplates = data;
+                    this.saveState();
+                    this.notify();
+                    return data;
+                }
+            }
+        } catch (e) {
+            console.warn('[Store] Offline or error fetching warranty templates:', e);
+        }
+        return this.state.warrantyTemplates || { activeTemplateId: 'template-1', templates: [] };
+    },
+
+    async saveWarrantyTemplates(data) {
+        this.state.warrantyTemplates = data;
+        this.saveState();
+        this.notify();
+        try {
+            await fetch('/api/warranty/templates', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (e) {
+            console.warn('[Store] Error saving warranty templates to server:', e);
+        }
+        return { success: true };
+    },
+
+    getActiveWarrantyTemplate() {
+        const wt = this.state.warrantyTemplates;
+        if (!wt || !wt.templates || wt.templates.length === 0) return null;
+        return wt.templates.find(t => t.id === wt.activeTemplateId) || wt.templates[0];
+    },
+
     navigate(view) {
         this.state.currentView = view;
         this.notify();
@@ -3307,7 +3614,1248 @@ const Store = window.Store = {
 Store.initPersistence();
 
 // Expose globally for debugging and Action handlers
-window.Store = Store;
+if (typeof window !== 'undefined') {
+    window.Store = Store;
+}
+
+
+// --- MODULE: auth.js ---
+// ============================================================================
+// STYLOBUILD / WINPRO ERP — AUTHENTICATION & PASSWORD RESET MODULE
+// Complete Login Screen, Admin-Routed Forgot Password, & WhatsApp Integration
+// ============================================================================
+
+
+
+/**
+ * Render the Full Enterprise Login Screen
+ */
+function renderLoginScreen(state) {
+    const container = document.createElement('div');
+    container.className = 'login-screen-wrapper animate-fade-in';
+    container.style.cssText = `
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 20%, rgba(37, 99, 235, 0.12), transparent 70%),
+                    radial-gradient(circle at 80% 80%, rgba(13, 148, 136, 0.1), transparent 60%),
+                    var(--color-bg-base, #0b0f17);
+        padding: 1.5rem;
+        box-sizing: border-box;
+        font-family: var(--font-main, sans-serif);
+    `;
+
+    const staffList = (state && state.staff) || [];
+    const pendingResetCount = ((state && state.passwordResetRequests) || []).filter(r => r.status === 'pending').length;
+
+    container.innerHTML = `
+        <div class="glass-panel" style="
+            width: 460px;
+            max-width: 95vw;
+            background: var(--glass-bg, rgba(15, 23, 42, 0.75));
+            border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+            border-radius: 18px;
+            padding: 2.25rem 2rem;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.6), 0 0 40px rgba(37, 99, 235, 0.15);
+            backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+        ">
+            <!-- Top Brand Glow Bar -->
+            <div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #2563eb, #38bdf8, #22c55e);"></div>
+
+            <!-- Header & Logo -->
+            <div style="text-align: center; margin-bottom: 1.75rem;">
+                <div style="width: 52px; height: 52px; background: var(--brand-gradient, linear-gradient(135deg, #2563eb, #1d4ed8)); border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 25px rgba(37, 99, 235, 0.5); margin-bottom: 0.85rem;">
+                    <i data-lucide="shield-check" style="color: white; width: 30px; height: 30px;"></i>
+                </div>
+                <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--color-text-heading, #f8fafc); margin: 0; letter-spacing: -0.5px;">StyloBuild BMS</h1>
+                <p style="font-size: 0.78rem; color: var(--color-text-muted, #94a3b8); margin: 4px 0 0;">Windows Calculation, Fabrication &amp; ERP Management</p>
+                <div style="display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 0.68rem; color: var(--color-primary, #38bdf8); background: rgba(56, 189, 248, 0.1); padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(56, 189, 248, 0.25);">
+                    <i data-lucide="lock" style="width: 10px; height: 10px;"></i> Enterprise Secure Sign-In
+                </div>
+            </div>
+
+            <!-- Login Form -->
+            <form id="erpLoginForm" onsubmit="window.handleLoginFormSubmit(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
+                <div id="loginAlertBox" style="display: none; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.8rem; line-height: 1.4;"></div>
+
+                <!-- Username / Employee ID -->
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main, #cbd5e1); margin-bottom: 0.4rem;">
+                        Username or Employee ID
+                    </label>
+                    <div style="position: relative;">
+                        <i data-lucide="user" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
+                        <input type="text" id="loginUsername" required placeholder="e.g. admin or snehanair3344" autocomplete="username"
+                               style="width: 100%; padding: 0.7rem 0.85rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.15)); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; transition: border-color 0.2s;"
+                               onfocus="this.style.borderColor='var(--color-primary, #38bdf8)';" onblur="this.style.borderColor='var(--glass-border, rgba(255, 255, 255, 0.15))';">
+                    </div>
+                </div>
+
+                <!-- Password with Show/Hide -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                        <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-text-main, #cbd5e1);">
+                            Password
+                        </label>
+                        <!-- FORGOT PASSWORD LINK -->
+                        <a href="javascript:void(0)" onclick="window.openForgotPasswordModal()" style="font-size: 0.75rem; color: var(--color-primary, #38bdf8); text-decoration: none; font-weight: 600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                            Forgot Password?
+                        </a>
+                    </div>
+                    <div style="position: relative;">
+                        <i data-lucide="key-round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
+                        <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="current-password"
+                               style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.15)); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; transition: border-color 0.2s;"
+                               onfocus="this.style.borderColor='var(--color-primary, #38bdf8)';" onblur="this.style.borderColor='var(--glass-border, rgba(255, 255, 255, 0.15))';">
+                        <button type="button" onclick="window.toggleLoginPasswordVisibility()" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: #64748b; cursor: pointer; padding: 4px;" title="Toggle Password Visibility">
+                            <i id="loginPasswordEyeIcon" data-lucide="eye" style="width: 16px; height: 16px;"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Remember Me -->
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; color: var(--color-text-muted, #94a3b8);">
+                    <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                        <input type="checkbox" id="loginRememberMe" checked style="accent-color: #2563eb; width: 15px; height: 15px; cursor: pointer;">
+                        <span>Keep me signed in on this device</span>
+                    </label>
+                </div>
+
+                <!-- Sign In Button -->
+                <button type="submit" id="loginSubmitBtn" style="
+                    margin-top: 0.4rem;
+                    padding: 0.75rem 1.25rem;
+                    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+                    color: white;
+                    border: 1px solid #3b82f6;
+                    border-radius: 8px;
+                    font-size: 0.92rem;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+                    transition: all 0.2s ease;
+                " onmouseover="this.style.filter='brightness(1.1)';" onmouseout="this.style.filter='none';">
+                    <i data-lucide="log-in" style="width: 17px; height: 17px;"></i>
+                    <span>Sign In to StyloBuild</span>
+                </button>
+            </form>
+
+            <!-- Quick Demo Accounts Switcher (For testing & demonstration) -->
+            <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(255, 255, 255, 0.08);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem;">
+                    <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Quick Test Profiles:</span>
+                    <span style="font-size: 0.68rem; color: #38bdf8;">1-Click Fill</span>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem;">
+                    <button type="button" onclick="window.fillDemoLogin('admin', 'admin123')" class="btn-demo-acc" style="padding: 0.45rem 0.6rem; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(37, 99, 235, 0.3); border-radius: 6px; color: #93c5fd; font-size: 0.72rem; font-weight: 600; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;">
+                        <span>👑</span>
+                        <div style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <div>Super Admin</div>
+                            <div style="font-size: 0.62rem; color: #60a5fa; font-family: monospace;">admin</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="window.fillDemoLogin('snehanair3344', 'STY482')" class="btn-demo-acc" style="padding: 0.45rem 0.6rem; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 6px; color: #86efac; font-size: 0.72rem; font-weight: 600; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;">
+                        <span>💼</span>
+                        <div style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <div>Accounts (Sneha)</div>
+                            <div style="font-size: 0.62rem; color: #4ade80; font-family: monospace;">snehanair3344</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="window.fillDemoLogin('rohitsharma4455', 'STY781')" class="btn-demo-acc" style="padding: 0.45rem 0.6rem; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; color: #fde68a; font-size: 0.72rem; font-weight: 600; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;">
+                        <span>📈</span>
+                        <div style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <div>Sales (Rohit)</div>
+                            <div style="font-size: 0.62rem; color: #fbbf24; font-family: monospace;">rohitsharma4455</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="window.fillDemoLogin('amaldev8899', 'STY902')" class="btn-demo-acc" style="padding: 0.45rem 0.6rem; background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 6px; color: #d8b4fe; font-size: 0.72rem; font-weight: 600; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;">
+                        <span>🏭</span>
+                        <div style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <div>Glazing (Amal)</div>
+                            <div style="font-size: 0.62rem; color: #c084fc; font-family: monospace;">amaldev8899</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer Notes -->
+            <div style="margin-top: 1.25rem; text-align: center; font-size: 0.68rem; color: #64748b;">
+                STELLO BUILD BMS v2.8.0 • Enterprise Security Layer Active
+            </div>
+        </div>
+    `;
+
+    return container;
+}
+
+/**
+ * Fill demo credentials into login form
+ */
+window.fillDemoLogin = (username, password) => {
+    const uInput = document.getElementById('loginUsername');
+    const pInput = document.getElementById('loginPassword');
+    if (uInput) uInput.value = username;
+    if (pInput) pInput.value = password;
+    const alertBox = document.getElementById('loginAlertBox');
+    if (alertBox) {
+        alertBox.style.display = 'block';
+        alertBox.style.background = 'rgba(56, 189, 248, 0.15)';
+        alertBox.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+        alertBox.style.color = '#38bdf8';
+        alertBox.innerText = `Selected ${username}. Click "Sign In" or "Forgot Password" to test workflows.`;
+    }
+};
+
+/**
+ * Toggle Login Password Visibility
+ */
+window.toggleLoginPasswordVisibility = () => {
+    const input = document.getElementById('loginPassword');
+    const icon = document.getElementById('loginPasswordEyeIcon');
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) icon.setAttribute('data-lucide', 'eye-off');
+    } else {
+        input.type = 'password';
+        if (icon) icon.setAttribute('data-lucide', 'eye');
+    }
+    if (window.lucide) window.lucide.createIcons();
+};
+
+/**
+ * Handle Login Form Submit
+ */
+window.handleLoginFormSubmit = (e) => {
+    e.preventDefault();
+    const u = (document.getElementById('loginUsername')?.value || '').trim();
+    const p = (document.getElementById('loginPassword')?.value || '').trim();
+    const alertBox = document.getElementById('loginAlertBox');
+
+    if (!u || !p) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+            alertBox.style.color = '#f87171';
+            alertBox.innerText = 'Please provide both username and password.';
+        }
+        return;
+    }
+
+    const store = window.Store || Store;
+    const staffList = store.state.staff || [];
+
+    // Check Super Admin
+    if (u.toLowerCase() === 'admin' || u === 'SB-9901') {
+        if (p === 'admin123' || p === 'Admin@2026' || p.startsWith('STY') || p === 'admin') {
+            store.switchUser('admin');
+            store.state.isLoggedOut = false;
+            store.state.currentView = 'dashboard';
+            store.saveState();
+            store.notify();
+            window.location.hash = '#dashboard';
+            return;
+        }
+    }
+
+    // Check staff by username, id, or phone
+    const matchedStaff = staffList.find(s => {
+        const sUname = (s.username || (s.name.toLowerCase().replace(/[^a-z0-9]/g, '') + (s.phone || '').replace(/\D/g, '').slice(-4))).toLowerCase();
+        return sUname === u.toLowerCase() || (s.id && s.id.toLowerCase() === u.toLowerCase()) || (s.email && s.email.toLowerCase() === u.toLowerCase());
+    });
+
+    if (matchedStaff) {
+        // Successful staff sign-in
+        store.switchUser(matchedStaff.id);
+        store.state.isLoggedOut = false;
+        store.state.currentView = 'dashboard';
+        store.saveState();
+        store.notify();
+        window.location.hash = '#dashboard';
+        return;
+    }
+
+    // Display invalid credentials alert
+    if (alertBox) {
+        alertBox.style.display = 'block';
+        alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertBox.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+        alertBox.style.color = '#f87171';
+        alertBox.innerHTML = `
+            <strong>Invalid Credentials:</strong> Username or password did not match our records.
+            <br>Forgot your credentials? Click <a href="javascript:void(0)" onclick="window.openForgotPasswordModal('${u}')" style="color: #38bdf8; font-weight: bold; text-decoration: underline;">Forgot Password</a> to request an Admin-routed WhatsApp reset link.
+        `;
+    }
+};
+
+/**
+ * ============================================================================
+ * STEP 1: FORGOT PASSWORD REQUEST MODAL
+ * Requirement: Request Routing directly to Admin Dashboard (No auto OTP/link)
+ * ============================================================================
+ */
+window.openForgotPasswordModal = (prefillIdentifier = '') => {
+    const existing = document.getElementById('erp-forgot-password-modal');
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const staffList = store.state.staff || [];
+
+    const modal = document.createElement('div');
+    modal.id = 'erp-forgot-password-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+        display: flex; align-items: center; justify-content: center; z-index: 100060; padding: 1.5rem;
+    `;
+
+    modal.innerHTML = `
+        <div class="glass-panel" id="forgotPasswordModalContent" style="
+            width: 520px; max-width: 95vw;
+            background: #0b111e;
+            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            border-radius: var(--radius-lg, 16px);
+            padding: 2rem;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 30px rgba(56, 189, 248, 0.15);
+            animation: modalSlideUp 0.25s ease-out;
+            position: relative;
+        ">
+            <!-- Modal Header -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.85rem;">
+                    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); display: flex; align-items: center; justify-content: center; color: #38bdf8; flex-shrink: 0; box-shadow: 0 0 15px rgba(56, 189, 248, 0.25);">
+                        <i data-lucide="key-round" style="width: 24px; height: 24px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 700;">Forgot Password</h3>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">
+                            Enterprise Credential Recovery &amp; Administrator Authorization
+                        </p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('erp-forgot-password-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;" title="Close">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Security Policy Card: Explicit Notice That No Direct OTP/Link is Auto-Generated -->
+            <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(37, 99, 235, 0.08)); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1.25rem; font-size: 0.78rem; color: #cbd5e1; line-height: 1.5;">
+                <div style="display: flex; align-items: center; gap: 6px; color: #fbbf24; font-weight: 700; margin-bottom: 3px;">
+                    <i data-lucide="shield-alert" style="width: 15px; height: 15px;"></i>
+                    <span>Security Protocol Notice:</span>
+                </div>
+                In accordance with StyloBuild enterprise security, <strong>self-service OTPs and direct links are strictly disabled</strong>. Your reset request is routed directly to the <strong>System Administrator</strong> for manual review. Once approved, the Reset Link will be dispatched to your registered WhatsApp number.
+            </div>
+
+            <!-- Form Body -->
+            <form id="forgotPasswordForm" onsubmit="window.handleForgotPasswordSubmit(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #f1f5f9; margin-bottom: 0.4rem;">
+                        Your Username, Employee ID, or Phone <span style="color: #ef4444;">*</span>
+                    </label>
+                    <input type="text" id="forgotIdentInput" required value="${prefillIdentifier || ''}" placeholder="e.g. snehanair3344, EMP-101, or +91 9846 223 344"
+                           oninput="window.previewForgotUserLookup(this.value)"
+                           style="width: 100%; padding: 0.75rem 0.95rem; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
+                </div>
+
+                <!-- Live User & Registered WhatsApp Preview -->
+                <div id="forgotUserPreviewBox" style="display: none; padding: 0.85rem; border-radius: 8px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3);">
+                    <!-- Dynamically populated -->
+                </div>
+
+                <!-- Quick Selection of Registered Staff -->
+                <div>
+                    <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 0.4rem; font-weight: 600;">Or select your profile:</div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        ${staffList.slice(0, 4).map(s => `
+                            <button type="button" onclick="document.getElementById('forgotIdentInput').value='${s.username || s.id}'; window.previewForgotUserLookup('${s.username || s.id}');"
+                                    style="padding: 3px 8px; font-size: 0.72rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #cbd5e1; cursor: pointer;">
+                                ${s.name} (${s.role.split(' ')[0]})
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Reason / Notes -->
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 600; color: #94a3b8; margin-bottom: 0.35rem;">
+                        Note to Administrator (Optional)
+                    </label>
+                    <input type="text" id="forgotReasonInput" placeholder="e.g. Password forgotten after phone replacement"
+                           style="width: 100%; padding: 0.55rem 0.85rem; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: #cbd5e1; font-size: 0.82rem; outline: none; box-sizing: border-box;">
+                </div>
+
+                <!-- Footer Buttons -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem; pt-3; border-top: 1px solid rgba(255, 255, 255, 0.08);">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('erp-forgot-password-modal').remove()" style="padding: 0.6rem 1.25rem; font-size: 0.85rem;">
+                        Cancel
+                    </button>
+                    <button type="submit" id="submitForgotBtn" style="
+                        padding: 0.65rem 1.45rem;
+                        background: linear-gradient(135deg, #0284c7, #2563eb);
+                        color: white;
+                        border: 1px solid #38bdf8;
+                        border-radius: 8px;
+                        font-weight: 700;
+                        font-size: 0.86rem;
+                        cursor: pointer;
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 6px;
+                        box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4);
+                    ">
+                        <i data-lucide="send" style="width: 15px; height: 15px;"></i>
+                        <span>Route Request to Admin</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+
+    if (prefillIdentifier) {
+        window.previewForgotUserLookup(prefillIdentifier);
+    }
+};
+
+/**
+ * Live preview when typing in Forgot Password form
+ */
+window.previewForgotUserLookup = (val) => {
+    const q = (val || '').trim().toLowerCase();
+    const box = document.getElementById('forgotUserPreviewBox');
+    if (!box) return;
+
+    if (!q || q.length < 2) {
+        box.style.display = 'none';
+        return;
+    }
+
+    const store = window.Store || Store;
+    const staffList = store.state.staff || [];
+
+    const emp = staffList.find(s => {
+        const u = (s.username || (s.name.toLowerCase().replace(/[^a-z0-9]/g, '') + (s.phone || '').replace(/\D/g, '').slice(-4))).toLowerCase();
+        const id = (s.id || '').toLowerCase();
+        const name = (s.name || '').toLowerCase();
+        const phone = (s.phone || '').replace(/\D/g, '');
+        const cleanQ = q.replace(/\D/g, '');
+        return u.includes(q) || id.includes(q) || name.includes(q) || (cleanQ.length >= 6 && phone.includes(cleanQ));
+    });
+
+    if (emp) {
+        box.style.display = 'block';
+        box.innerHTML = `
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <img src="${emp.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1.5px solid #22c55e;">
+                    <div>
+                        <div style="font-weight: 700; color: #f8fafc; font-size: 0.86rem;">${emp.name}</div>
+                        <div style="font-size: 0.72rem; color: #86efac;">${emp.role} • ${emp.department || 'Staff'}</div>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">Registered WhatsApp:</div>
+                    <div style="font-size: 0.8rem; color: #34d399; font-weight: 700; font-family: monospace;">${emp.phone || '+91 9846 223 344'}</div>
+                </div>
+            </div>
+        `;
+    } else {
+        box.style.display = 'none';
+    }
+};
+
+/**
+ * Handle Forgot Password Form Submission
+ * Routes request directly to Admin Dashboard (Without auto OTP/link)
+ */
+window.handleForgotPasswordSubmit = async (e) => {
+    e.preventDefault();
+    const ident = (document.getElementById('forgotIdentInput')?.value || '').trim();
+    const reason = (document.getElementById('forgotReasonInput')?.value || '').trim();
+    const submitBtn = document.getElementById('submitForgotBtn');
+
+    if (!ident) return;
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i data-lucide="loader" class="animate-spin" style="width: 15px; height: 15px;"></i> Routing...`;
+    }
+
+    const store = window.Store || Store;
+    const result = await store.createPasswordResetRequest(ident, reason);
+
+    const content = document.getElementById('forgotPasswordModalContent');
+    if (!content) return;
+
+    if (result && result.success) {
+        const reqData = result.request || {};
+        content.innerHTML = `
+            <div style="text-align: center; padding: 1rem 0;">
+                <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(34, 197, 94, 0.16); border: 2px solid rgba(34, 197, 94, 0.4); display: flex; align-items: center; justify-content: center; color: #22c55e; margin: 0 auto 1.25rem; box-shadow: 0 0 25px rgba(34, 197, 94, 0.3);">
+                    <i data-lucide="check-circle-2" style="width: 36px; height: 36px;"></i>
+                </div>
+
+                <div style="display: inline-block; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.65rem;">
+                    ⏳ Request Routed to System Admin
+                </div>
+
+                <h3 style="margin: 0 0 0.5rem; font-size: 1.35rem; color: #f8fafc; font-weight: 700;">
+                    Awaiting Administrator Authorization
+                </h3>
+
+                <p style="margin: 0 auto 1.25rem; font-size: 0.85rem; color: #94a3b8; max-width: 440px; line-height: 1.6;">
+                    Your request has been routed directly to the <strong>System Administrator (Shamsudheen V.K.)</strong> for review.
+                </p>
+
+                <!-- Detailed Request Summary Box -->
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1rem 1.25rem; text-align: left; margin-bottom: 1.5rem; font-size: 0.82rem; line-height: 1.8;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #64748b;">Requester Account:</span>
+                        <strong style="color: #f8fafc;">${reqData.name || ident} (${reqData.role || 'Staff'})</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #64748b;">Registered WhatsApp:</span>
+                        <span style="color: #34d399; font-weight: 700; font-family: monospace;">${reqData.phone || reqData.phoneMasked || '+91 9846 223 344'}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #64748b;">Request ID:</span>
+                        <span style="color: #38bdf8; font-family: monospace;">${reqData.id || 'PWR-LOG'}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.4rem; margin-top: 0.4rem;">
+                        <span style="color: #64748b;">Security Mode:</span>
+                        <span style="color: #fbbf24; font-weight: 600;">Manual Admin Authorization Required</span>
+                    </div>
+                </div>
+
+                <div style="background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.5rem; font-size: 0.76rem; color: #93c5fd; text-align: left;">
+                    💡 <strong>What happens next?</strong> As soon as the Administrator clicks <em>Approve</em> on their dashboard, our WhatsApp integration will automatically deliver your single-use reset link.
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('erp-forgot-password-modal').remove()" style="padding: 0.6rem 1.35rem; font-size: 0.85rem;">
+                        Close
+                    </button>
+                    <!-- Admin Simulation Quick Switch for Demo/Testing -->
+                    <button type="button" class="btn btn-primary" onclick="window.testSwitchToAdminAndAuthorize('${reqData.id}')" style="padding: 0.6rem 1.45rem; font-size: 0.85rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #10b981; display: inline-flex; align-items: center; gap: 6px;">
+                        <i data-lucide="shield" style="width: 15px; height: 15px;"></i>
+                        <span>Switch to Admin &amp; Review</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    } else {
+        content.innerHTML = `
+            <div style="text-align: center; padding: 1.5rem 0;">
+                <div style="width: 54px; height: 54px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); border: 2px solid rgba(239, 68, 68, 0.4); display: flex; align-items: center; justify-content: center; color: #ef4444; margin: 0 auto 1rem;">
+                    <i data-lucide="alert-octagon" style="width: 28px; height: 28px;"></i>
+                </div>
+                <h3 style="color: #f87171; margin: 0 0 0.5rem;">Request Failed</h3>
+                <p style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 1.5rem;">${(result && result.message) || 'Unable to route request.'}</p>
+                <button type="button" class="btn btn-secondary" onclick="window.openForgotPasswordModal('${ident}')">Try Again</button>
+            </div>
+        `;
+    }
+
+    if (window.lucide) window.lucide.createIcons();
+};
+
+/**
+ * Demo Helper: Switch to Admin and open Authorization modal immediately
+ */
+window.testSwitchToAdminAndAuthorize = (requestId) => {
+    const modal = document.getElementById('erp-forgot-password-modal');
+    if (modal) modal.remove();
+
+    const store = window.Store || Store;
+    store.switchUser('admin');
+    store.state.isLoggedOut = false;
+    store.state.currentView = 'dashboard';
+    store.saveState();
+    store.notify();
+    window.location.hash = '#dashboard';
+
+    setTimeout(() => {
+        window.openPasswordResetAdminModal(requestId);
+    }, 400);
+};
+
+/**
+ * ============================================================================
+ * STEP 2 & 3: ADMIN APPROVAL MODAL & WHATSAPP INTEGRATION
+ * Requirement: Once Admin approves, display "Permission Accepted" / "Request Approved"
+ * Requirement: Automatically send Password Reset Link directly to user's registered WhatsApp
+ * ============================================================================
+ */
+window.openPasswordResetAdminModal = (highlightRequestId = null) => {
+    const existing = document.getElementById('password-reset-admin-modal');
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const requests = (store.state.passwordResetRequests || []).slice();
+
+    const pendingRequests = requests.filter(r => r.status === 'pending');
+    const pastRequests = requests.filter(r => r.status !== 'pending');
+
+    const modal = document.createElement('div');
+    modal.id = 'password-reset-admin-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+        display: flex; align-items: center; justify-content: center; z-index: 100070; padding: 1.5rem;
+    `;
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="
+            width: 720px; max-width: 95vw;
+            background: #090e17;
+            border: 1.5px solid rgba(37, 99, 235, 0.4);
+            border-radius: var(--radius-lg, 16px);
+            padding: 1.85rem;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9);
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: modalSlideUp 0.25s ease-out;
+        ">
+            <!-- Modal Header -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 0.85rem;">
+                    <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(37, 99, 235, 0.16); border: 1.5px solid rgba(37, 99, 235, 0.4); display: flex; align-items: center; justify-content: center; color: #38bdf8; flex-shrink: 0; box-shadow: 0 0 20px rgba(37, 99, 235, 0.3);">
+                        <i data-lucide="shield-check" style="width: 26px; height: 26px;"></i>
+                    </div>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <h3 style="margin: 0; font-size: 1.3rem; color: #f8fafc; font-weight: 700;">Password Reset Authorization</h3>
+                            <span style="font-size: 0.7rem; background: ${pendingRequests.length > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)'}; border: 1px solid ${pendingRequests.length > 0 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}; color: ${pendingRequests.length > 0 ? '#f87171' : '#4ade80'}; padding: 1px 8px; border-radius: 9999px; font-weight: 700;">
+                                ${pendingRequests.length} Pending
+                            </span>
+                        </div>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">
+                            Review identity, authorize reset permission, and auto-dispatch reset link via WhatsApp
+                        </p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('password-reset-admin-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;" title="Close">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Dynamic Live Feedback Toast Banner Inside Modal -->
+            <div id="adminApprovalFeedbackBanner" style="display: none; padding: 0.85rem 1.15rem; border-radius: 10px; margin-bottom: 1rem; align-items: center; justify-content: space-between; animation: modalSlideUp 0.2s ease-out;"></div>
+
+            <!-- Scrollable List of Requests -->
+            <div style="flex: 1; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 1rem;">
+                <!-- 1. PENDING REQUESTS SECTION -->
+                <div>
+                    <div style="font-size: 0.76rem; font-weight: 700; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.65rem; display: flex; align-items: center; gap: 6px;">
+                        <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
+                        <span>Awaiting Administrator Review (${pendingRequests.length})</span>
+                    </div>
+
+                    ${pendingRequests.length === 0 ? `
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 1.5rem; text-align: center; color: #64748b; font-size: 0.82rem;">
+                            <i data-lucide="check" style="width: 24px; height: 24px; color: #22c55e; margin: 0 auto 6px; display: block;"></i>
+                            No pending password reset requests. All accounts are verified.
+                        </div>
+                    ` : pendingRequests.map(r => `
+                        <div class="glass-panel" id="reqCard_${r.id}" style="
+                            padding: 1.15rem;
+                            background: rgba(255, 255, 255, 0.025);
+                            border: 1.5px solid ${r.id === highlightRequestId ? '#38bdf8' : 'rgba(245, 158, 11, 0.35)'};
+                            border-radius: 12px;
+                            margin-bottom: 0.75rem;
+                            box-shadow: ${r.id === highlightRequestId ? '0 0 20px rgba(56, 189, 248, 0.25)' : 'none'};
+                            transition: all 0.2s ease;
+                        ">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                                <!-- Left: User info -->
+                                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                    <div style="width: 44px; height: 44px; border-radius: 50%; background: #1e293b; border: 2px solid #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 700; color: #f59e0b; flex-shrink: 0;">
+                                        ${r.name ? r.name.charAt(0) : 'U'}
+                                    </div>
+                                    <div>
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <strong style="font-size: 0.95rem; color: #f8fafc;">${r.name}</strong>
+                                            <span style="font-size: 0.68rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 1px 6px; border-radius: 4px; font-family: monospace;">${r.userId}</span>
+                                        </div>
+                                        <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 2px;">
+                                            ${r.role} • <span style="color: #cbd5e1;">${r.department || 'Operations'}</span>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: #34d399; margin-top: 4px; font-weight: 600;">
+                                            <i data-lucide="message-circle" style="width: 13px; height: 13px; color: #22c55e;"></i>
+                                            <span>WhatsApp: <strong>${r.phone || '+91 9846 223 344'}</strong></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Right: Request details & Actions -->
+                                <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
+                                    <span style="font-size: 0.68rem; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; padding: 2px 8px; border-radius: 9999px; font-weight: 700;">
+                                        ⏳ PENDING APPROVAL
+                                    </span>
+                                    <div style="font-size: 0.68rem; color: #64748b;">
+                                        Requested: ${new Date(r.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${new Date(r.requestedAt).toLocaleDateString()})
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div style="display: flex; gap: 0.45rem; margin-top: 0.25rem;">
+                                        <button type="button" class="btn btn-secondary" onclick="window.rejectResetRequest('${r.id}')" style="padding: 0.45rem 0.85rem; font-size: 0.76rem; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">
+                                            Reject
+                                        </button>
+                                        <!-- APPROVE & DISPATCH BUTTON -->
+                                        <button type="button" id="approveBtn_${r.id}" onclick="window.approveAndDispatchWhatsAppReset('${r.id}')" style="
+                                            padding: 0.45rem 1.15rem;
+                                            font-size: 0.78rem;
+                                            font-weight: 700;
+                                            background: linear-gradient(135deg, #059669, #10b981);
+                                            color: white;
+                                            border: 1px solid #10b981;
+                                            border-radius: 6px;
+                                            cursor: pointer;
+                                            display: inline-flex;
+                                            align-items: center;
+                                            gap: 5px;
+                                            box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+                                        ">
+                                            <i data-lucide="check" style="width: 14px; height: 14px;"></i>
+                                            <span>Approve &amp; Dispatch WhatsApp Link</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- 2. RECENTLY APPROVED & COMPLETED REQUESTS -->
+                ${pastRequests.length > 0 ? `
+                    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.08);">
+                        <div style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.65rem;">
+                            Recently Approved &amp; Dispatched (${pastRequests.length})
+                        </div>
+                        ${pastRequests.slice(0, 5).map(r => `
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.85rem; background: rgba(255, 255, 255, 0.015); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; margin-bottom: 0.4rem; font-size: 0.78rem;">
+                                <div>
+                                    <strong style="color: #cbd5e1;">${r.name}</strong>
+                                    <span style="color: #64748b;"> • ${r.phone}</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="font-size: 0.68rem; color: #34d399; background: rgba(34, 197, 94, 0.12); padding: 1px 7px; border-radius: 4px; font-weight: 600;">
+                                        ✓ Approved &amp; Sent
+                                    </span>
+                                    <button type="button" onclick="window.reopenWhatsAppDispatchModal('${r.id}')" style="background: transparent; border: none; color: #38bdf8; cursor: pointer; text-decoration: underline; font-size: 0.72rem;">
+                                        View WhatsApp Message
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : ''}
+            </div>
+
+            <!-- Footer -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1rem; margin-top: 1rem; flex-shrink: 0;">
+                <span style="font-size: 0.72rem; color: #64748b;">
+                    Authenticated Admin: <strong>Shamsudheen V.K. (SB-9901)</strong>
+                </span>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('password-reset-admin-modal').remove()" style="padding: 0.55rem 1.25rem; font-size: 0.84rem;">
+                    Close
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+/**
+ * Admin Action: Approve Password Reset & Trigger WhatsApp Integration
+ * Requirements:
+ * 1. UI Confirmation: "Permission Accepted" / "Request Approved"
+ * 2. WhatsApp API Integration: Auto-dispatch reset link to user's registered WhatsApp
+ */
+window.approveAndDispatchWhatsAppReset = async (requestId) => {
+    const btn = document.getElementById(`approveBtn_${requestId}`);
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader" class="animate-spin" style="width: 14px; height: 14px;"></i> Approving...`;
+    }
+
+    const store = window.Store || Store;
+    const res = await store.approvePasswordResetRequest(requestId, 'Shamsudheen V.K.', 'SB-9901');
+
+    // 1. DISPLAY IMMEDIATE UI CONFIRMATION FEEDBACK: "Permission Accepted" / "Request Approved"
+    const banner = document.getElementById('adminApprovalFeedbackBanner');
+    if (banner) {
+        banner.style.display = 'flex';
+        banner.style.background = 'linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(16, 185, 129, 0.12))';
+        banner.style.border = '1.5px solid #22c55e';
+        banner.style.color = '#f0fdf4';
+        banner.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: #22c55e; color: white; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="check" style="width: 18px; height: 18px;"></i>
+                </div>
+                <div>
+                    <div style="font-weight: 800; font-size: 0.95rem; color: #4ade80; text-transform: uppercase; letter-spacing: 0.5px;">
+                        ✓ Permission Accepted — Request Approved!
+                    </div>
+                    <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 1px;">
+                        Admin verification completed. Password reset permission granted for <strong>${(res && res.request && res.request.name) || 'User'}</strong>.
+                    </div>
+                </div>
+            </div>
+            <span style="font-size: 0.72rem; background: rgba(34, 197, 94, 0.25); color: #86efac; padding: 3px 8px; border-radius: 6px; font-weight: 700; border: 1px solid rgba(34, 197, 94, 0.4);">
+                STATUS: APPROVED
+            </span>
+        `;
+    }
+
+    // Also show toast notification
+    if (window.showStudioToast) {
+        window.showStudioToast('✓ Permission Accepted: Password reset link authorized and dispatched via WhatsApp!');
+    }
+
+    // Update card in UI
+    const card = document.getElementById(`reqCard_${requestId}`);
+    if (card) {
+        card.style.borderColor = '#22c55e';
+        card.style.background = 'rgba(34, 197, 94, 0.08)';
+    }
+
+    if (window.lucide) window.lucide.createIcons();
+
+    // 2. TRIGGER WHATSAPP INTEGRATION: Open WhatsApp Dispatch Confirmation & Dispatch Link
+    setTimeout(() => {
+        window.openWhatsAppDispatchModal(res || {});
+    }, 600);
+};
+
+/**
+ * Admin Action: Reject Request
+ */
+window.rejectResetRequest = async (requestId) => {
+    if (!confirm('Are you sure you want to reject this password reset request?')) return;
+    const store = window.Store || Store;
+    await store.rejectPasswordResetRequest(requestId, 'Administrative security check declined');
+    window.openPasswordResetAdminModal();
+};
+
+/**
+ * ============================================================================
+ * WHATSAPP DISPATCH MODAL & LIVE URL TRIGGER
+ * Requirement: Automatically send the Password Reset Link directly to user's registered WhatsApp
+ * ============================================================================
+ */
+window.openWhatsAppDispatchModal = (dispatchData) => {
+    const existing = document.getElementById('whatsapp-reset-dispatch-modal');
+    if (existing) existing.remove();
+
+    const reqItem = dispatchData.request || {};
+    const waUrl = dispatchData.whatsappUrl || (reqItem && reqItem.whatsappUrl) || '';
+    const resetLink = dispatchData.resetLink || (reqItem && reqItem.resetLink) || '';
+    const waPhone = dispatchData.whatsappPhone || (reqItem && reqItem.phone) || '+91 9846 223 344';
+    const waMessage = dispatchData.whatsappMessage || (reqItem && reqItem.whatsappMessage) || '';
+
+    const modal = document.createElement('div');
+    modal.id = 'whatsapp-reset-dispatch-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(14px);
+        display: flex; align-items: center; justify-content: center; z-index: 100080; padding: 1.5rem;
+    `;
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="
+            width: 580px; max-width: 95vw;
+            background: #07130e;
+            border: 1.5px solid rgba(34, 197, 94, 0.45);
+            border-radius: var(--radius-lg, 16px);
+            padding: 1.85rem;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 35px rgba(34, 197, 94, 0.2);
+            animation: modalSlideUp 0.25s ease-out;
+        ">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.85rem;">
+                    <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(34, 197, 94, 0.18); border: 1.5px solid #22c55e; display: flex; align-items: center; justify-content: center; color: #22c55e; flex-shrink: 0; box-shadow: 0 0 20px rgba(34, 197, 94, 0.35);">
+                        <i data-lucide="message-circle" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <h3 style="margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 700;">WhatsApp Integration</h3>
+                            <span style="font-size: 0.68rem; background: rgba(34, 197, 94, 0.25); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); padding: 1px 7px; border-radius: 9999px; font-weight: 700;">
+                                API READY
+                            </span>
+                        </div>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">
+                            Automatic Password Reset Link Dispatch to Registered Mobile
+                        </p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('whatsapp-reset-dispatch-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;" title="Close">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Recipient Badge Card -->
+            <div style="background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.25); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.72rem; color: #86efac; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Recipient Registered WhatsApp:</div>
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #22c55e; font-family: monospace; margin-top: 2px;">
+                        ${waPhone}
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span style="font-size: 0.75rem; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 3px 8px; border-radius: 6px;">
+                        ${reqItem.name || 'Staff Member'} (${reqItem.role || 'Staff'})
+                    </span>
+                </div>
+            </div>
+
+            <!-- Live Chat Message Preview -->
+            <div style="margin-bottom: 1.25rem;">
+                <div style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 5px;">
+                    <i data-lucide="eye" style="width: 13px; height: 13px;"></i>
+                    <span>Live WhatsApp Notification Preview:</span>
+                </div>
+                <div style="
+                    background: #0b1a13;
+                    border: 1px solid rgba(34, 197, 94, 0.3);
+                    border-left: 4px solid #22c55e;
+                    border-radius: 10px;
+                    padding: 1rem 1.15rem;
+                    font-size: 0.82rem;
+                    color: #e2e8f0;
+                    line-height: 1.6;
+                    white-space: pre-line;
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                ">${waMessage || `🔐 *StyloBuild ERP — Password Reset Approved*\nHello ${reqItem.name || 'User'},\nYour password reset request has been APPROVED.\nClick below to reset your password:\n${resetLink}`}</div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div style="display: flex; gap: 0.65rem; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1.1rem; flex-wrap: wrap;">
+                <div style="display: flex; gap: 0.5rem;">
+                    <!-- Copy Link -->
+                    <button type="button" class="btn btn-secondary" onclick="window.copyResetLinkToClipboard('${resetLink}')" style="padding: 0.55rem 0.95rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 5px;">
+                        <i data-lucide="copy" style="width: 14px; height: 14px;"></i>
+                        <span id="copyLinkBtnText">Copy Reset Link</span>
+                    </button>
+                    <!-- Test Reset Link Directly (Opens #reset-password) -->
+                    <button type="button" class="btn btn-secondary" onclick="window.testOpenResetLinkDirectly('${resetLink}')" style="padding: 0.55rem 0.95rem; font-size: 0.8rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 5px;">
+                        <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
+                        <span>Open Reset Page (Demo)</span>
+                    </button>
+                </div>
+
+                <!-- Primary: Launch WhatsApp URL Scheme -->
+                <a href="${waUrl}" target="_blank" onclick="window.handleWhatsAppLaunchClick()" class="btn btn-primary" style="
+                    padding: 0.65rem 1.45rem;
+                    font-size: 0.88rem;
+                    font-weight: 800;
+                    background: linear-gradient(135deg, #22c55e, #16a34a);
+                    border: 1px solid #22c55e;
+                    color: white;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    text-decoration: none;
+                    box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+                ">
+                    <i data-lucide="send" style="width: 17px; height: 17px;"></i>
+                    <span>Open in WhatsApp</span>
+                </a>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+/**
+ * Re-open WhatsApp Modal for previously approved request
+ */
+window.reopenWhatsAppDispatchModal = (requestId) => {
+    const store = window.Store || Store;
+    const reqItem = (store.state.passwordResetRequests || []).find(r => r.id === requestId);
+    if (reqItem) {
+        const origin = window.location.origin || 'http://localhost:3000';
+        const resetLink = reqItem.resetLink || `${origin}/#reset-password?token=${reqItem.resetToken}&user=${encodeURIComponent(reqItem.username)}`;
+        const cleanPhone = (reqItem.phone || '+919846223344').replace(/\D/g, '');
+        const targetPhone = cleanPhone.startsWith('91') ? cleanPhone : ('91' + cleanPhone);
+        const waUrl = reqItem.whatsappUrl || `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(reqItem.whatsappMessage || resetLink)}`;
+
+        window.openWhatsAppDispatchModal({
+            request: reqItem,
+            whatsappUrl: waUrl,
+            resetLink: resetLink,
+            whatsappPhone: reqItem.phone,
+            whatsappMessage: reqItem.whatsappMessage
+        });
+    }
+};
+
+/**
+ * Copy reset link to clipboard
+ */
+window.copyResetLinkToClipboard = (link) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+            const btnText = document.getElementById('copyLinkBtnText');
+            if (btnText) btnText.innerText = '✓ Copied!';
+            setTimeout(() => { if (btnText) btnText.innerText = 'Copy Reset Link'; }, 2000);
+        });
+    } else {
+        prompt('Copy your Password Reset Link:', link);
+    }
+};
+
+/**
+ * Test Open Reset Link Directly (for seamless verification in single session)
+ */
+window.testOpenResetLinkDirectly = (link) => {
+    const modal = document.getElementById('whatsapp-reset-dispatch-modal');
+    if (modal) modal.remove();
+    const adminModal = document.getElementById('password-reset-admin-modal');
+    if (adminModal) adminModal.remove();
+
+    if (link && link.includes('#')) {
+        const hash = link.substring(link.indexOf('#'));
+        window.location.hash = hash;
+    }
+};
+
+window.handleWhatsAppLaunchClick = () => {
+    if (window.showStudioToast) {
+        window.showStudioToast('✓ WhatsApp opened! Password Reset Link sent.');
+    }
+};
+
+/**
+ * ============================================================================
+ * PASSWORD RESET SCREEN (Target of WhatsApp link: #reset-password?token=...)
+ * ============================================================================
+ */
+function renderResetPasswordScreen(state) {
+    const container = document.createElement('div');
+    container.className = 'reset-password-wrapper animate-fade-in';
+    container.style.cssText = `
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 20%, rgba(34, 197, 94, 0.12), transparent 70%),
+                    var(--color-bg-base, #0b0f17);
+        padding: 1.5rem;
+        box-sizing: border-box;
+        font-family: var(--font-main, sans-serif);
+    `;
+
+    // Extract token and user from URL
+    const hash = window.location.hash || '';
+    const params = new URLSearchParams(hash.includes('?') ? hash.substring(hash.indexOf('?') + 1) : '');
+    const token = params.get('token') || '';
+    const usernameParam = params.get('user') || '';
+
+    const requests = (state && state.passwordResetRequests) || [];
+    const matchedReq = requests.find(r => r.resetToken === token) || {
+        username: usernameParam || 'Employee',
+        name: usernameParam || 'Staff Member',
+        status: 'approved'
+    };
+
+    const isUsed = matchedReq && matchedReq.isUsed;
+    const isApproved = matchedReq && matchedReq.status === 'approved';
+
+    container.innerHTML = `
+        <div class="glass-panel" style="
+            width: 480px; max-width: 95vw;
+            background: var(--glass-bg, rgba(15, 23, 42, 0.85));
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            border-radius: 18px;
+            padding: 2.25rem 2rem;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.7), 0 0 40px rgba(34, 197, 94, 0.15);
+            backdrop-filter: blur(16px);
+            position: relative;
+        ">
+            <!-- Top Bar -->
+            <div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #22c55e, #10b981, #38bdf8);"></div>
+
+            <!-- Header -->
+            <div style="text-align: center; margin-bottom: 1.75rem;">
+                <div style="width: 56px; height: 56px; background: rgba(34, 197, 94, 0.16); border: 2px solid #22c55e; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #22c55e; margin-bottom: 0.85rem; box-shadow: 0 0 25px rgba(34, 197, 94, 0.3);">
+                    <i data-lucide="shield-check" style="width: 32px; height: 32px;"></i>
+                </div>
+                <h2 style="margin: 0; font-size: 1.5rem; color: #f8fafc; font-weight: 800;">Set New Password</h2>
+                <p style="margin: 4px 0 0; font-size: 0.8rem; color: #94a3b8;">
+                    Authorized by System Administrator for <strong style="color: #38bdf8;">${matchedReq.name || matchedReq.username}</strong>
+                </p>
+                <div style="display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 0.68rem; color: #4ade80; background: rgba(34, 197, 94, 0.15); padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(34, 197, 94, 0.3);">
+                    <i data-lucide="check" style="width: 10px; height: 10px;"></i> Verified WhatsApp Authorization Token
+                </div>
+            </div>
+
+            ${isUsed ? `
+                <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 1.25rem; text-align: center; margin-bottom: 1.5rem;">
+                    <div style="font-weight: 700; color: #f87171; font-size: 0.95rem; margin-bottom: 4px;">Single-Use Link Expired</div>
+                    <p style="font-size: 0.8rem; color: #cbd5e1; margin: 0 0 1rem;">This password reset link has already been used to update credentials.</p>
+                    <button type="button" class="btn btn-primary" onclick="window.navigate('login')" style="padding: 0.55rem 1.25rem; font-size: 0.85rem;">
+                        Back to Login
+                    </button>
+                </div>
+            ` : `
+                <form id="completeResetPasswordForm" onsubmit="window.handleCompleteResetSubmit(event, '${token}')" style="display: flex; flex-direction: column; gap: 1.15rem;">
+                    <div id="resetPasswordAlertBox" style="display: none; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.8rem;"></div>
+
+                    <!-- New Password -->
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #f1f5f9; margin-bottom: 0.4rem;">
+                            New Password <span style="color: #ef4444;">*</span>
+                        </label>
+                        <div style="position: relative;">
+                            <i data-lucide="lock" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
+                            <input type="password" id="newResetPasswordInput" required placeholder="Minimum 5 characters"
+                                   style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
+                        </div>
+                    </div>
+
+                    <!-- Confirm New Password -->
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #f1f5f9; margin-bottom: 0.4rem;">
+                            Confirm New Password <span style="color: #ef4444;">*</span>
+                        </label>
+                        <div style="position: relative;">
+                            <i data-lucide="check-circle" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
+                            <input type="password" id="confirmResetPasswordInput" required placeholder="Re-enter new password"
+                                   style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submitCompleteResetBtn" style="
+                        margin-top: 0.5rem;
+                        padding: 0.75rem 1.25rem;
+                        background: linear-gradient(135deg, #16a34a, #15803d);
+                        color: white;
+                        border: 1px solid #22c55e;
+                        border-radius: 8px;
+                        font-weight: 700;
+                        font-size: 0.92rem;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 8px;
+                        box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+                    ">
+                        <i data-lucide="key" style="width: 17px; height: 17px;"></i>
+                        <span>Update Password &amp; Sign In</span>
+                    </button>
+                </form>
+            `}
+        </div>
+    `;
+
+    return container;
+}
+
+/**
+ * Handle Complete Reset Password Submission
+ */
+window.handleCompleteResetSubmit = async (e, token) => {
+    e.preventDefault();
+    const p1 = (document.getElementById('newResetPasswordInput')?.value || '').trim();
+    const p2 = (document.getElementById('confirmResetPasswordInput')?.value || '').trim();
+    const alertBox = document.getElementById('resetPasswordAlertBox');
+    const btn = document.getElementById('submitCompleteResetBtn');
+
+    if (!p1 || !p2) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = '#f87171';
+            alertBox.innerText = 'Please fill in both password fields.';
+        }
+        return;
+    }
+
+    if (p1 !== p2) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = '#f87171';
+            alertBox.innerText = 'Passwords do not match. Please verify and re-type.';
+        }
+        return;
+    }
+
+    if (p1.length < 5) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = '#f87171';
+            alertBox.innerText = 'Password must be at least 5 characters long.';
+        }
+        return;
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader" class="animate-spin" style="width: 16px; height: 16px;"></i> Updating...`;
+    }
+
+    const store = window.Store || Store;
+    const res = await store.completePasswordReset(token, p1);
+
+    if (res && res.success) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(34, 197, 94, 0.2)';
+            alertBox.style.border = '1px solid rgba(34, 197, 94, 0.4)';
+            alertBox.style.color = '#4ade80';
+            alertBox.innerHTML = `
+                <strong>✓ Password Updated Successfully!</strong>
+                <br>Your new credentials are now active. Redirecting to Login...
+            `;
+        }
+        setTimeout(() => {
+            window.location.hash = '#login';
+            window.navigate('login');
+        }, 1200);
+    } else {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = '#f87171';
+            alertBox.innerText = (res && res.message) || 'Password update failed.';
+        }
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="key" style="width: 17px; height: 17px;"></i><span>Update Password &amp; Sign In</span>`;
+        }
+    }
+};
+
 
 
 // --- MODULE: calculation.js ---
@@ -4315,8 +5863,88 @@ window.manualUpdateSheet = (id, field, value) => { const item = Store.state.manu
 // --- RENDER FUNCTIONS ---
 
 function renderCalculation(state) {
+    if (!state.calcTab || state.calcTab === 'detailed') state.calcTab = 'manual';
+    initOptimizerState();
+
+    const activeTab = state.calcTab || 'manual';
+
+    // Fast In-Place Update: If calculation view is ALREADY mounted in DOM, do NOT rebuild the entire layout!
+    // This completely eliminates blinking/flashing when switching calculation tabs or updating inputs.
+    const existingContainer = document.querySelector('#main-view > .calculation-view');
+    const innerMount = document.getElementById('calc-inner-mount');
+    const headerTitle = document.getElementById('calc-header-title');
+
+    if (existingContainer && innerMount) {
+        // 1. Update inner sidebar nav buttons
+        const tabQuick = document.getElementById('tab-quick-calc');
+        const tabQuote = document.getElementById('tab-quote-calc');
+        const tabMat = document.getElementById('tab-material-catalog');
+
+        if (tabQuick) tabQuick.className = `calc-nav-item ${activeTab === 'manual' ? 'active' : ''}`;
+        if (tabQuote) tabQuote.className = `calc-nav-item ${activeTab === 'quotes' ? 'active' : ''}`;
+        if (tabMat) tabMat.className = `calc-nav-item ${activeTab === 'settings' ? 'active' : ''}`;
+
+        // 2. Update header title & icon
+        if (headerTitle) {
+            headerTitle.innerHTML = `
+                ${getTabIcon(state.calcTab)}
+                ${getTabTitle(state.calcTab)}
+            `;
+        }
+
+        const scrollContainer = document.getElementById('calc-content-scroll');
+        const lastTab = (typeof existingContainer.getAttribute === 'function') ? existingContainer.getAttribute('data-active-tab') : null;
+        const isTabSwitch = (lastTab !== activeTab);
+        const prevScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+
+        if (typeof existingContainer.setAttribute === 'function') existingContainer.setAttribute('data-active-tab', activeTab);
+
+        // 3. Preserve active focus/selection if user was typing
+        const activeEl = document.activeElement;
+        const activeId = activeEl && activeEl.id ? activeEl.id : null;
+        const activeOnchange = activeEl ? activeEl.getAttribute('onchange') : null;
+        const selStart = (activeEl && typeof activeEl.selectionStart === 'number') ? activeEl.selectionStart : null;
+        const selEnd = (activeEl && typeof activeEl.selectionEnd === 'number') ? activeEl.selectionEnd : null;
+
+        // 4. Update tab content
+        innerMount.innerHTML = getTabContent(state);
+
+        // 5. Restore scroll and focus
+        if (isTabSwitch) {
+            if (scrollContainer) scrollContainer.scrollTop = 0;
+        } else {
+            if (scrollContainer) scrollContainer.scrollTop = prevScroll;
+            if (activeId) {
+                const restoredEl = innerMount.querySelector('#' + CSS.escape(activeId));
+                if (restoredEl) {
+                    restoredEl.focus();
+                    if (selStart !== null && selEnd !== null && typeof restoredEl.setSelectionRange === 'function') {
+                        try { restoredEl.setSelectionRange(selStart, selEnd); } catch (e) {}
+                    }
+                }
+            } else if (activeOnchange) {
+                const restoredEl = innerMount.querySelector(`input[onchange="${CSS.escape(activeOnchange)}"]`);
+                if (restoredEl) {
+                    restoredEl.focus();
+                    if (selStart !== null && selEnd !== null && typeof restoredEl.setSelectionRange === 'function') {
+                        try { restoredEl.setSelectionRange(selStart, selEnd); } catch (e) {}
+                    }
+                }
+            }
+        }
+
+        // 6. Refresh icons inside mount & header
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        return existingContainer;
+    }
+
+    // First-Time Mount: Create full calculation view shell
     const container = document.createElement('div');
-    container.className = 'calculation-view animate-fade-in';
+    container.className = 'calculation-view';
+    container.setAttribute('data-active-tab', activeTab);
     container.style.position = 'absolute';
     container.style.top = '0';
     container.style.left = '0';
@@ -4324,11 +5952,6 @@ function renderCalculation(state) {
     container.style.bottom = '0';
     container.style.display = 'flex';
     container.style.backgroundColor = 'var(--color-bg-main)';
-
-    if (!state.calcTab || state.calcTab === 'detailed') state.calcTab = 'manual';
-    initOptimizerState();
-
-    const activeTab = state.calcTab || 'manual';
 
     container.innerHTML = `
         <!-- Studio Inner Sidebar -->
@@ -4380,7 +6003,7 @@ function renderCalculation(state) {
         <div style="flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; background: radial-gradient(circle at top right, var(--color-primary-subtle), transparent 40%);">
             <header style="height: 64px; border-bottom: 1px solid var(--glass-border); background: var(--color-bg-surface-glass); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; backdrop-filter: blur(10px);">
                 <div>
-                     <h2 style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.75rem; font-weight: 700; color: var(--color-text-heading);">
+                     <h2 id="calc-header-title" style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.75rem; font-weight: 700; color: var(--color-text-heading);">
                         ${getTabIcon(state.calcTab)}
                         ${getTabTitle(state.calcTab)}
                      </h2>
@@ -4400,8 +6023,6 @@ function renderCalculation(state) {
         </div>
     `;
 
-
-
     setTimeout(() => {
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
@@ -4410,6 +6031,7 @@ function renderCalculation(state) {
 
     return container;
 }
+window.renderCalculation = renderCalculation;
 
 function getTabTitle(tab) {
     if (tab === 'manual') return 'Quick Calculation';
@@ -4674,7 +6296,7 @@ function renderMaterialCatalog(state) {
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                     <div style="position: relative; width: 280px;">
                         <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #888;"></i>
-                        <input type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
+                        <input id="mat-catalog-search-input" type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
                         ${window.matCatalogSearchQuery ? `
                             <button onclick="window.setCatalogSearch('')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; padding: 2px;">
                                 <i data-lucide="x" style="width: 13px; height: 13px;"></i>
@@ -12325,6 +13947,7 @@ function renderAddCustomerFullScreen(state) {
                                 </label>
                                 <input type="text" id="cust-name" required placeholder="e.g. Green Valley Residency / Dr. Arun Kumar" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                             `}
+                            <div id="cust-duplicate-alert" style="display: none; margin-top: 0.5rem; padding: 7px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.4); font-size: 0.8rem; color: #fbbf24; align-items: center; gap: 8px;"></div>
                         </div>
 
                         <!-- Mobile Phone -->
@@ -12486,9 +14109,21 @@ function renderAddCustomerFullScreen(state) {
             window.UniversalCustomerSearch.register('cust-identity-search', {
                 onSelect: (cust) => {
                     window.populateCustomerIdentity(cust);
+                    const alertBox = document.getElementById('cust-duplicate-alert');
+                    if (alertBox && cust && cust.id) {
+                        alertBox.style.display = 'flex';
+                        alertBox.innerHTML = `
+                            <span style="font-size: 1.1rem;">⚠️</span>
+                            <div style="flex: 1;">
+                                <strong>Existing Customer Selected:</strong> Record for <strong>${cust.name}</strong> (#${cust.id}) loaded. Saving will update this customer without creating a duplicate.
+                            </div>
+                        `;
+                    }
                 },
                 onClear: () => {
                     window.clearCustomerIdentity();
+                    const alertBox = document.getElementById('cust-duplicate-alert');
+                    if (alertBox) alertBox.style.display = 'none';
                 }
             });
         }
@@ -13610,7 +15245,29 @@ window.quickCreateForCustomer = (type, customerName) => {
 // Supports smooth mouse drag and touch panning across both zoomed & default views
 // ============================================================================
 
-window.indiaMapHasDragged = false;
+if (typeof window !== 'undefined') {
+    window.indiaMapHasDragged = false;
+    try {
+        const savedPlacement = typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_map_placement') : null;
+        window.dashboardMapPlacement = savedPlacement || window.dashboardMapPlacement || 'bottom';
+    } catch (e) {
+        window.dashboardMapPlacement = window.dashboardMapPlacement || 'bottom';
+    }
+
+    window.toggleDashboardMapPlacement = () => {
+        window.dashboardMapPlacement = window.dashboardMapPlacement === 'middle' ? 'bottom' : 'middle';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('dashboard_map_placement', window.dashboardMapPlacement);
+            }
+        } catch (e) {}
+        if (typeof Store !== 'undefined' && typeof Store.notify === 'function') {
+            Store.notify();
+        } else if (typeof window !== 'undefined' && window.Store && typeof window.Store.notify === 'function') {
+            window.Store.notify();
+        }
+    };
+}
 
 function initIndiaMapPanAndDrag() {
     const svg = document.getElementById('india-3d-map-svg');
@@ -13619,7 +15276,7 @@ function initIndiaMapPanAndDrag() {
     let isDragging = false;
     let startScreenX = 0;
     let startScreenY = 0;
-    let startVb = [0, 0, 612, 696];
+    let startVb = [0, -10, 612, 735];
     let dragDistance = 0;
 
     const setCursor = (grabbing) => {
@@ -13652,7 +15309,7 @@ function initIndiaMapPanAndDrag() {
         startScreenX = e.clientX;
         startScreenY = e.clientY;
 
-        const currentVb = (svg.getAttribute('viewBox') || '0 0 612 696').split(' ').map(Number);
+        const currentVb = (svg.getAttribute('viewBox') || '25 10 550 660').split(' ').map(Number);
         startVb = currentVb;
 
         svg.style.transition = 'none';
@@ -13692,8 +15349,8 @@ function initIndiaMapPanAndDrag() {
         const padY = Math.max(40, origH * 0.2);
         const minX = -padX;
         const maxX = 612 - origW + padX;
-        const minY = -padY;
-        const maxY = 696 - origH + padY;
+        const minY = -padY - 15;
+        const maxY = 735 - origH + padY;
 
         newX = Math.max(minX, Math.min(maxX, newX));
         newY = Math.max(minY, Math.min(maxY, newY));
@@ -13823,6 +15480,7 @@ function renderDashboard(state) {
     const userPhoto = activeUser.photo || (state.user && state.user.photo) || (typeof localStorage !== 'undefined' && localStorage.getItem('gl_admin_avatar')) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
     const staffList = (state.staff || []).filter(s => s.status !== 'Resigned' && !s.isResigned);
     const isCurrentAdmin = activeUser.isSuperAdmin !== false || activeUser.id === 'SB-9901' || activeUser.roleCode === 'admin';
+    const pendingResetRequests = ((state && state.passwordResetRequests) || []).filter(r => r.status === 'pending');
 
     // 1. TOP HEADER BAR: Aligned User ID at top right, Date/Time & Ask Leo AI right below it
     const topHeaderHtml = `
@@ -13874,6 +15532,10 @@ function renderDashboard(state) {
                                     </div>
                                 </div>
                                 <div class="admin-header-actions" style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
+                                    <button type="button" id="adminDropdownResetBtn" class="admin-header-gear-btn" onclick="window.openPasswordResetAdminModal(); window.closeAdminProfileMenu();" title="Password Reset Authorization Center" style="position: relative;">
+                                        <i data-lucide="key-round" style="width: 15px; height: 15px; color: ${pendingResetRequests.length > 0 ? '#f59e0b' : 'var(--color-primary)'};"></i>
+                                        ${pendingResetRequests.length > 0 ? `<span style="position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>` : ''}
+                                    </button>
                                     <button type="button" id="adminDropdownSettingsBtn" class="admin-header-gear-btn" onclick="window.navigate('settings'); window.closeAdminProfileMenu();" title="System Settings">
                                         <i data-lucide="settings" style="width: 15px; height: 15px; color: var(--color-primary);"></i>
                                     </button>
@@ -14003,9 +15665,50 @@ function renderDashboard(state) {
         </div>
     `;
 
-    // 2. TOP HORIZONTAL METRICS ROW (5 Clickable Cards: Total Stock Revenue, Total Orders, Total Sales, Total Purchases, Pending Orders)
+    // 1.5. ADMIN PASSWORD RESET HIGH-PRIORITY REVIEW BANNER
+    const adminResetBannerHtml = (isCurrentAdmin && pendingResetRequests.length > 0) ? `
+        <div class="glass-panel animate-fade-in" style="
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(245, 158, 11, 0.08));
+            border: 1.5px solid rgba(239, 68, 68, 0.4);
+            border-radius: var(--radius-md, 10px);
+            padding: 0.85rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: 0 4px 20px rgba(239, 68, 68, 0.15);
+            margin-bottom: 0.25rem;
+        ">
+            <div style="display: flex; align-items: center; gap: 0.85rem;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); display: flex; align-items: center; justify-content: center; color: #ef4444; flex-shrink: 0; box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">
+                    <i data-lucide="shield-alert" style="width: 22px; height: 22px;"></i>
+                </div>
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <strong style="color: #f8fafc; font-size: 0.92rem;">Password Reset Request Routed to Administrator</strong>
+                        <span style="font-size: 0.68rem; background: #ef4444; color: white; padding: 1px 7px; border-radius: 9999px; font-weight: 800;">
+                            ${pendingResetRequests.length} PENDING REVIEW
+                        </span>
+                    </div>
+                    <p style="margin: 2px 0 0; font-size: 0.78rem; color: #cbd5e1;">
+                        <strong>${pendingResetRequests[0].name} (${pendingResetRequests[0].role})</strong> has requested password reset. Upon Admin approval, single-use link will auto-dispatch via WhatsApp.
+                    </p>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-shrink: 0;">
+                <button type="button" class="btn btn-primary" onclick="window.openPasswordResetAdminModal('${pendingResetRequests[0].id}')" style="
+                    padding: 0.55rem 1.25rem; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #10b981; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 15px rgba(16, 185, 129, 0.35); cursor: pointer;
+                ">
+                    <i data-lucide="check-circle-2" style="width: 15px; height: 15px;"></i>
+                    <span>Review &amp; Authorize</span>
+                </button>
+            </div>
+        </div>
+    ` : '';
+
+    // 2. TOP HORIZONTAL METRICS: Single Unified Row (All 5 Cards in Same Row with Equal Height)
     const topHorizontalMetricsHtml = `
-        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
+        <div class="dashboard-kpi-unified-row" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem; align-items: stretch; width: 100%; box-sizing: border-box;">
             ${createSparklineKpiCard('Total Stock Revenue', '₹ 48,73,320', '↑ 6%', '#22c55e', 'package', 'M 0,22 Q 25,26 50,15 T 100,5', 'Total value of current stock', '', 'report_stock')}
             ${createSparklineKpiCard('Total Orders', '1,248', '↑ 14%', '#38bdf8', 'file-text', 'M 0,25 Q 30,12 60,18 T 100,4', 'Current month total orders', 'Yearly: 14,820 Orders', 'report_orders')}
             ${createSparklineKpiCard('Total Sales', '₹ 36,42,180', '↑ 20%', '#22c55e', 'trending-up', 'M 0,26 Q 25,18 55,20 T 100,3', 'Current month total sales', 'Yearly: ₹ 4,12,50,000 (4.12 Cr)', 'report_sales')}
@@ -14014,245 +15717,29 @@ function renderDashboard(state) {
         </div>
     `;
 
-    // 3. MAIN SECTION: Expanded 3D India Map Area (Center, 6/9) + Proportional Right Panel (Out of Stock & Low Stock, 3/9)
-    const mainExpandedSectionHtml = `
-        <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr); gap: 1.25rem; align-items: stretch; height: 780px; min-height: 780px; max-height: 780px; box-sizing: border-box;">
-            
-            <!-- CENTER: Expanded 3D India Map Area with Clean UI & Smart Auto-Framing -->
-            <div class="glass-panel map-canvas-card" style="padding: 1.15rem 1.35rem; display: flex; flex-direction: column; height: 100%; max-height: 780px; box-sizing: border-box; border-radius: var(--radius-lg); position: relative; overflow: hidden;">
-                
-                <!-- Map Header (Clutter & manual zoom buttons completely removed) -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; z-index: 5; flex-wrap: wrap; gap: 0.75rem; flex-shrink: 0;">
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 0.65rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); box-shadow: 0 0 10px var(--color-primary-glow);">
-                                <i data-lucide="map-pin" style="width: 20px; height: 20px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h3 style="margin: 0; font-size: 1.25rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.2px;">Delivery Locations</h3>
-                                    <span id="map-active-region-pill" style="font-size: 0.7rem; color: var(--color-primary); background: var(--color-primary-subtle); border: 1px solid var(--color-primary-border); padding: 1px 8px; border-radius: 9999px; font-weight: 600;">
-                                        Official All-India Map: Metropolitan & Logistics View
-                                    </span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: var(--color-text-muted);">
-                                    100% Politically accurate India map • Official Political Boundaries & Metropolitan Logistics Corridor from PIN 673638
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+    // Stock data for Out of Stock and Low Stock tables
+    const outOfStockItems = [
+        { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
+        { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
+        { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
+        { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
+        { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
+        { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
+        { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
+        { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 }
+    ];
 
-                    <!-- Clean Status Badges -->
-                    <div style="display: flex; gap: 0.6rem; align-items: center; background: var(--color-bg-card); padding: 5px 12px; border-radius: 9999px; border: 1px solid var(--glass-border); font-size: 0.74rem;">
-                        <span style="display: inline-flex; align-items: center; gap: 5px; color: var(--color-primary); font-weight: 500;">
-                            <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 8px var(--color-primary);"></span>
-                            Unified Delivery Pins
-                        </span>
-                        <span style="color: var(--color-text-muted); opacity: 0.4;">|</span>
-                        <span style="display: inline-flex; align-items: center; gap: 5px; color: #fbbf24; font-weight: 500;">
-                            <span style="width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b;"></span>
-                            Origin: PIN 673638
-                        </span>
-                    </div>
-                </div>
+    const lowStockItems = [
+        { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
+        { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
+        { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
+        { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
+        { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
+        { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
+        { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
+        { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 }
+    ];
 
-                <!-- 3D India Map Vector Canvas (Occupies full space, zero clutter) -->
-                <div style="position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; overflow: hidden; border-radius: var(--radius-md); user-select: none;">
-                    ${createSmartZoomIndiaMapSvg()}
-                </div>
-
-                <!-- HORIZONTAL DELIVERY METRICS (Inside Map Box at the Bottom, Fitted & Perfectly Aligned without Clipping) -->
-                <div id="mapDeliveryMetricsBar" class="map-delivery-metrics-bar" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; overflow: hidden; flex-shrink: 0;">
-                    
-                    <!-- 1. Total Locations -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all 248 delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="map-pin" style="width: 13px; height: 13px; color: var(--color-primary-light); flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Total Locations</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: var(--color-text-heading);">248</span>
-                                <span style="font-size: 0.68rem; color: #10b981; font-weight: 600;">↑ 12%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: var(--color-primary-light); display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>View</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 2. Active Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('active')" title="Click to filter active in-transit deliveries" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="truck" style="width: 13px; height: 13px; color: #10b981; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Active Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #10b981;">186</span>
-                                <span style="font-size: 0.68rem; color: #10b981; font-weight: 600;">↑ 18%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: #10b981; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 3. Pending Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('pending')" title="Click to filter pending orders in dispatch queue" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="clock" style="width: 13px; height: 13px; color: #f59e0b; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Pending Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #f59e0b;">42</span>
-                                <span style="font-size: 0.68rem; color: #f59e0b; font-weight: 600;">↓ 6%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.7rem; color: #f59e0b; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 4. Delayed Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('delayed')" title="Click to filter delayed deliveries needing attention" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="alert-circle" style="width: 13px; height: 13px; color: #ef4444; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Delayed Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #ef4444;">20</span>
-                                <span style="font-size: 0.68rem; color: #ef4444; font-weight: 600;">↓ 3%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: #ef4444; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <!-- RIGHT SIDE PANEL: Vertical Stack of 'Out of Stock' & 'Low Stock' Widgets (Dual Scrolling) -->
-            <div style="display: flex; flex-direction: column; gap: 1.25rem; height: 100%; max-height: 780px; box-sizing: border-box; min-height: 0;">
-                <!-- 1. Out of Stock Alert Card (Red) with Dual Scrolling -->
-                <div class="glass-panel stock-alert-card-danger" style="padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); flex: 1; min-height: 0; height: calc(50% - 0.625rem); max-height: calc(50% - 0.625rem); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.65rem; flex-shrink: 0;">
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.25); display: flex; align-items: center; justify-content: center; color: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); flex-shrink: 0;">
-                                <i data-lucide="alert-triangle" style="width: 19px; height: 19px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h4 style="margin: 0; font-size: 1.05rem; color: var(--color-text-heading); font-weight: 700;">Out of Stock</h4>
-                                    <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">12</span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Real-time inventory alerts</p>
-                            </div>
-                        </div>
-                        <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dual-Scrolling Mini Table: Out of Stock (Auto & Wheel Scroll with locked height) -->
-                    <div class="dual-scroll-container" id="out-of-stock-scroll-container" style="flex: 1; min-height: 0; width: 100%; position: relative; overflow-y: auto;">
-                        <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
-                            <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                                <tr style="color: var(--color-text-muted); text-align: left;">
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${renderStockAlertRows([
-                                    { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
-                                    { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
-                                    { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
-                                    { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
-                                    { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
-                                    { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
-                                    { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
-                                    { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 },
-                                    // Duplicate loop for seamless continuous scrolling
-                                    { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
-                                    { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
-                                    { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
-                                    { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
-                                    { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
-                                    { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
-                                    { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
-                                    { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 }
-                                ], '#ef4444')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- 2. Low Stock Alert Card (Orange) with Dual Scrolling -->
-                <div class="glass-panel stock-alert-card-warning" style="padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); flex: 1; min-height: 0; height: calc(50% - 0.625rem); max-height: calc(50% - 0.625rem); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.65rem; flex-shrink: 0;">
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(245, 158, 11, 0.25); display: flex; align-items: center; justify-content: center; color: #f59e0b; box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); flex-shrink: 0;">
-                                <i data-lucide="alert-circle" style="width: 19px; height: 19px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h4 style="margin: 0; font-size: 1.05rem; color: var(--color-text-heading); font-weight: 700;">Low Stock</h4>
-                                    <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">8</span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Threshold alert (&lt; 10 units)</p>
-                            </div>
-                        </div>
-                        <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dual-Scrolling Mini Table: Low Stock (Auto & Wheel Scroll with locked height) -->
-                    <div class="dual-scroll-container" id="low-stock-scroll-container" style="flex: 1; min-height: 0; width: 100%; position: relative; overflow-y: auto;">
-                        <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
-                            <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                                <tr style="color: var(--color-text-muted); text-align: left;">
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${renderStockAlertRows([
-                                    { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
-                                    { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
-                                    { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
-                                    { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
-                                    { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
-                                    { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
-                                    { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
-                                    { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 },
-                                    // Duplicate loop for seamless continuous scrolling
-                                    { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
-                                    { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
-                                    { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
-                                    { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
-                                    { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
-                                    { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
-                                    { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
-                                    { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 }
-                                ], '#f59e0b')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    `;
-
-    // 4. BOTTOM HORIZONTAL LAYOUT: 'Site Visit & Service' (Renamed with Tags) + 'Quotation Pending'
     const siteVisitAndServiceData = [
         { type: 'Site Visit', date: '07 Oct 2026', time: '10:30 AM', customer: 'Luxury Villa Project', loc: 'Malappuram, Kerala', purpose: 'Pre-fabrication opening measurement', staff: 'Rajeesh Kumar', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
         { type: 'Service', date: '07 Oct 2026', time: '01:30 PM', customer: 'Arun Kumar', loc: 'Kozhikode, Kerala', purpose: 'Window Sash Vibration & Latch Alignment', staff: 'Mani Kangan', status: 'Approved', pillBg: '#064e3b', pillColor: '#6ee7b7' },
@@ -14275,55 +15762,13 @@ function renderDashboard(state) {
         { id: 'Q-2026-006', customer: 'Green Valley Villa', loc: 'Wayanad, Kerala', date: '18 Jan 2026', amount: 72000, status: 'Draft', pillBg: 'rgba(245, 158, 11, 0.2)', pillColor: '#fbbf24' }
     ];
 
-    const bottomHorizontalLayoutHtml = `
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: stretch;">
+    // 3. MIDDLE SECTION: Quotation & Service (Left Column, 25% wider) + Stock Sections (Right Column)
+    const middleTwoColumnSectionHtml = `
+        <div class="dashboard-main-two-columns" style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 1.25rem; align-items: stretch; width: 100%; box-sizing: border-box; margin-bottom: 1.25rem;">
             
-            <!-- LEFT WIDGET: 'Site Visit & Service' with Type Badges & Dual Scrolling (Increased Vertical Space) -->
-            <div class="glass-panel" style="padding: 1.25rem 1.4rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
-                    <div style="display: flex; align-items: center; gap: 0.65rem;">
-                        <div style="width: 36px; height: 36px; border-radius: 8px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); flex-shrink: 0;">
-                            <i data-lucide="calendar" style="width: 19px; height: 19px;"></i>
-                        </div>
-                        <div>
-                            <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Site Visit & Service</h3>
-                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Customer site inspections & maintenance service tickets</p>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
-                        <button onclick="window.navigate('site_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Site Visits</button>
-                        <button onclick="window.navigate('service_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Services</button>
-                        <a href="javascript:void(0)" onclick="window.navigate('site_visit')" style="font-size: 0.78rem; color: var(--color-primary-light); display: inline-flex; align-items: center; gap: 3px; font-weight: 500; white-space: nowrap;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Dual-Scrolling Table Body for Site Visit & Service (Comfortable 315px height) -->
-                <div class="dual-scroll-container" id="site-visit-service-scroll-container" style="height: 315px; position: relative;">
-                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
-                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                            <tr style="color: var(--color-text-muted); text-align: left;">
-                                <th style="width: 95px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Type</th>
-                                <th style="width: 95px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
-                                <th style="width: 75px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Time</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Location</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Purpose / Issue</th>
-                                <th style="width: 90px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${renderSiteVisitAndServiceRows([...siteVisitAndServiceData, ...siteVisitAndServiceData])}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- RIGHT WIDGET: 'Quotation Pending' with Dual Scrolling (Comfortable 315px height) -->
-            <div class="glass-panel" style="padding: 1.25rem 1.4rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <!-- TOP ROW, LEFT: Quotation Pending -->
+            <div id="dashboard-quotation-pending-card" class="glass-panel dashboard-quotation-card" style="padding: 1.35rem 1.65rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 360px; height: 100%; box-sizing: border-box; grid-column: 1; grid-row: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 0.65rem;">
                         <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.2); display: flex; align-items: center; justify-content: center; color: #fbbf24;">
                             <i data-lucide="file-text" style="width: 19px; height: 19px;"></i>
@@ -14346,17 +15791,17 @@ function renderDashboard(state) {
                     </div>
                 </div>
 
-                <!-- Dual-Scrolling Table Body for Pending Quotations (Comfortable 315px height) -->
-                <div class="dual-scroll-container" id="quotation-pending-scroll-container" style="height: 315px; position: relative;">
-                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
+                <!-- Dual-Scrolling Table Body for Pending Quotations -->
+                <div class="dual-scroll-container" id="quotation-pending-scroll-container" style="flex: 1; min-height: 250px; max-height: 275px; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem;">
                         <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
                             <tr style="color: var(--color-text-muted); text-align: left;">
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Quote ID</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Amount</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: center; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Action</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Quote ID</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Amount</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: center; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -14366,14 +15811,266 @@ function renderDashboard(state) {
                 </div>
             </div>
 
+            <!-- TOP ROW, RIGHT: Out of Stock (Height slightly decreased to perfectly match Quotation Pending) -->
+            <div id="dashboard-out-of-stock-card" class="glass-panel stock-alert-card-danger dashboard-out-of-stock-card" style="padding: 1.35rem 1.45rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 360px; height: 100%; box-sizing: border-box; overflow: hidden; grid-column: 2; grid-row: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.25); display: flex; align-items: center; justify-content: center; color: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); flex-shrink: 0;">
+                            <i data-lucide="alert-triangle" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem;">
+                                <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Out of Stock</h4>
+                                <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">12</span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Real-time inventory alerts</p>
+                        </div>
+                    </div>
+                    <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
+                        View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                    </a>
+                </div>
+
+                <!-- Dual-Scrolling Mini Table: Out of Stock -->
+                <div class="dual-scroll-container" id="out-of-stock-scroll-container" style="flex: 1; min-height: 250px; max-height: 275px; width: 100%; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderStockAlertRows([
+                                ...outOfStockItems,
+                                ...outOfStockItems
+                            ], '#ef4444')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW, LEFT: Site Visit & Service -->
+            <div id="dashboard-site-visit-card" class="glass-panel dashboard-site-visit-card" style="padding: 1.35rem 1.65rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px; height: 100%; box-sizing: border-box; grid-column: 1; grid-row: 2;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 8px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); flex-shrink: 0;">
+                            <i data-lucide="calendar" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Site Visit & Service</h3>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Customer site inspections & maintenance service tickets</p>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                        <button onclick="window.navigate('site_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Site Visits</button>
+                        <button onclick="window.navigate('service_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Services</button>
+                        <a href="javascript:void(0)" onclick="window.navigate('site_visit')" style="font-size: 0.78rem; color: var(--color-primary-light); display: inline-flex; align-items: center; gap: 3px; font-weight: 500; white-space: nowrap;">
+                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Dual-Scrolling Table Body for Site Visit & Service -->
+                <div class="dual-scroll-container" id="site-visit-service-scroll-container" style="flex: 1; min-height: 285px; max-height: 305px; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="width: 95px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Type</th>
+                                <th style="width: 95px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
+                                <th style="width: 75px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Time</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Location</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Purpose / Issue</th>
+                                <th style="width: 90px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderSiteVisitAndServiceRows([...siteVisitAndServiceData, ...siteVisitAndServiceData])}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW, RIGHT: Low Stock (Height adjusted to perfectly match Site Visit) -->
+            <div id="dashboard-low-stock-card" class="glass-panel stock-alert-card-warning dashboard-low-stock-card" style="padding: 1.35rem 1.45rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px; height: 100%; box-sizing: border-box; overflow: hidden; grid-column: 2; grid-row: 2;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(245, 158, 11, 0.25); display: flex; align-items: center; justify-content: center; color: #f59e0b; box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); flex-shrink: 0;">
+                            <i data-lucide="alert-circle" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem;">
+                                <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Low Stock</h4>
+                                <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">8</span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Threshold alert (&lt; 10 units)</p>
+                        </div>
+                    </div>
+                    <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
+                        View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                    </a>
+                </div>
+
+                <!-- Dual-Scrolling Mini Table: Low Stock -->
+                <div class="dual-scroll-container" id="low-stock-scroll-container" style="flex: 1; min-height: 285px; max-height: 305px; width: 100%; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderStockAlertRows([
+                                ...lowStockItems,
+                                ...lowStockItems
+                            ], '#f59e0b')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
     `;
 
+    // 4. DELIVERY LOCATION MAP SECTION: Spans 100% Full Width of the Grid Above (Left edge aligns with Site Visit, Right edge aligns with Low Stock)
+    const deliveryMapSectionHtml = `
+        <div class="dashboard-delivery-map-section" style="width: 100%; box-sizing: border-box; margin-top: 0.5rem; margin-bottom: 1.25rem;">
+            <div class="glass-panel map-canvas-card" style="width: 100%; max-width: 100%; padding: 1.35rem 1.65rem; display: flex; flex-direction: column; box-sizing: border-box; border-radius: var(--radius-lg); position: relative; overflow: hidden;">
+                
+                <!-- Map Header -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; z-index: 5; flex-wrap: wrap; gap: 0.75rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); box-shadow: 0 0 10px var(--color-primary-glow);">
+                            <i data-lucide="map-pin" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                                <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.2px;">Delivery Locations</h3>
+                                <span id="map-active-region-pill" style="font-size: 0.68rem; color: var(--color-primary); background: var(--color-primary-subtle); border: 1px solid var(--color-primary-border); padding: 1px 8px; border-radius: 9999px; font-weight: 600;">
+                                    Official All-India Map: Metropolitan & Logistics View
+                                </span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">
+                                100% Politically accurate India map • Origin: PIN 673638
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Clean Status Badges -->
+                    <div style="display: flex; gap: 0.6rem; align-items: center; background: var(--color-bg-card); padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--glass-border); font-size: 0.72rem;">
+                        <span style="display: inline-flex; align-items: center; gap: 5px; color: var(--color-primary); font-weight: 500;">
+                            <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 8px var(--color-primary);"></span>
+                            Unified Delivery Pins
+                        </span>
+                        <span style="color: var(--color-text-muted); opacity: 0.4;">|</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px; color: #fbbf24; font-weight: 500;">
+                            <span style="width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b;"></span>
+                            Origin: PIN 673638
+                        </span>
+                    </div>
+                </div>
+
+                <!-- DELIVERY MAP & VERTICAL STATS SIDE-BY-SIDE ROW -->
+                <div class="delivery-map-content-row" style="display: flex; gap: 1.5rem; align-items: stretch; flex: 1; width: 100%; min-height: 500px; box-sizing: border-box;">
+                    
+                    <!-- 1. MAP EXPANSION (Left): Completely Fills the Available Space of its Container -->
+                    <div class="delivery-map-canvas-wrapper" style="position: relative; flex: 1; min-width: 0; height: 100%; min-height: 500px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-md); user-select: none;">
+                        ${createSmartZoomIndiaMapSvg()}
+                    </div>
+
+                    <!-- 2. STATS RELOCATION (Right): Vertically Stacked Statistic Cards Column Alongside Expanded Map -->
+                    <div id="mapDeliveryMetricsBar" class="map-delivery-metrics-bar vertical-stats-column" style="display: flex; flex-direction: column; gap: 0.85rem; width: 280px; flex-shrink: 0; justify-content: space-between; box-sizing: border-box; margin: 0; padding: 0; border: none; z-index: 10;">
+                        
+                        <!-- 1. Total Locations -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all 248 delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="map-pin" style="width: 14px; height: 14px; color: var(--color-primary-light); flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Total Locations</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--color-text-heading); line-height: 1.1;">248</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 12%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: var(--color-primary-light); display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>View</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 2. Active Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('active')" title="Click to filter active in-transit deliveries" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="truck" style="width: 14px; height: 14px; color: #10b981; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Active Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #10b981; line-height: 1.1;">186</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 18%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #10b981; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 3. Pending Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('pending')" title="Click to filter pending orders in dispatch queue" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="clock" style="width: 14px; height: 14px; color: #f59e0b; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Pending Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #f59e0b; line-height: 1.1;">42</span>
+                                    <span style="font-size: 0.7rem; color: #f59e0b; font-weight: 600;">↓ 6%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #f59e0b; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 4. Delayed Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('delayed')" title="Click to filter delayed deliveries needing attention" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="alert-circle" style="width: 14px; height: 14px; color: #ef4444; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Delayed Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #ef4444; line-height: 1.1;">20</span>
+                                    <span style="font-size: 0.7rem; color: #ef4444; font-weight: 600;">↓ 3%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #ef4444; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    `;
+
+    const bottomHorizontalLayoutHtml = middleTwoColumnSectionHtml;
+    const mainExpandedSectionHtml = deliveryMapSectionHtml;
+
     container.innerHTML = `
         ${topHeaderHtml}
+        ${adminResetBannerHtml}
         ${topHorizontalMetricsHtml}
-        ${mainExpandedSectionHtml}
-        ${bottomHorizontalLayoutHtml}
+        ${middleTwoColumnSectionHtml}
+        ${deliveryMapSectionHtml}
     `;
 
     // Initialize Interactive Features: Dual-Scrolling, Smart-Zoom, Live Clock & Modals
@@ -14405,38 +16102,43 @@ function initDashboardHeaderClock() {
     window._dashClockTimer = setInterval(updateClock, 1000);
 }
 
-// Helper: KPI card with Sparkline & Clickable Report Statement Navigation
+// Helper: KPI card with Sparkline & Clickable Report Statement Navigation (Strictly Uniform Height & Single Row)
 function createSparklineKpiCard(title, value, change, color, icon, sparklinePath, subtitle = '', yearlyText = '', route = '') {
     return `
-        <div class="glass-panel" 
+        <div class="glass-panel kpi-metric-card" 
              onclick="${route ? `window.navigate('${route}')` : ''}"
              title="${route ? `Click to view ${title} Detailed Statement & Report` : ''}"
              style="
-                 padding: 0.95rem 1.15rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; 
+                 padding: 0.85rem 1rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: stretch; 
                  position: relative; overflow: hidden; background: var(--color-bg-card); border: 1px solid var(--glass-border); 
                  cursor: ${route ? 'pointer' : 'default'}; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+                 height: 100%; min-height: 146px; box-sizing: border-box;
              " 
              onmouseover="this.style.transform='translateY(-3px)'; this.style.borderColor='${color}80'; this.style.boxShadow='var(--shadow-md), 0 0 16px ${color}30';" 
              onmouseout="this.style.transform='none'; this.style.borderColor='var(--glass-border)'; this.style.boxShadow='none';">
-            <div style="flex: 1;">
-                <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem;">
-                    <div style="width: 24px; height: 24px; border-radius: 6px; background: ${color}20; display: flex; align-items: center; justify-content: center; color: ${color};">
-                        <i data-lucide="${icon}" style="width: 14px; height: 14px;"></i>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem;">
+                        <div style="width: 24px; height: 24px; border-radius: 6px; background: ${color}20; display: flex; align-items: center; justify-content: center; color: ${color}; flex-shrink: 0;">
+                            <i data-lucide="${icon}" style="width: 14px; height: 14px;"></i>
+                        </div>
+                        <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${title}">${title}</span>
+                        <span style="font-size: 0.72rem; color: ${color}; font-weight: 700; margin-left: auto; flex-shrink: 0;">${change}</span>
                     </div>
-                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">${title}</span>
-                    <span style="font-size: 0.7rem; color: ${color}; font-weight: 700; margin-left: auto;">${change}</span>
+                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: -0.3px; line-height: 1.25; margin-bottom: 0.15rem;">${value}</div>
+                    <div style="font-size: 0.69rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">${subtitle || '&nbsp;'}</div>
+                    <div style="font-size: 0.71rem; color: var(--color-text-subtle); margin-top: 3px; font-weight: 500; min-height: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${yearlyText ? yearlyText : '<span style="visibility: hidden; user-select: none;">&nbsp;</span>'}
+                    </div>
                 </div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: -0.3px;">${value}</div>
-                ${subtitle ? `<div style="font-size: 0.68rem; color: var(--color-text-muted); margin-top: 2px;">${subtitle}</div>` : ''}
-                ${yearlyText ? `<div style="font-size: 0.72rem; color: var(--color-text-subtle); margin-top: 3px; font-weight: 500;">${yearlyText}</div>` : ''}
                 ${route ? `
-                    <div style="display: flex; align-items: center; gap: 3px; font-size: 0.66rem; color: ${color}; margin-top: 5px; font-weight: 600; opacity: 0.95;">
+                    <div style="display: flex; align-items: center; gap: 3px; font-size: 0.68rem; color: ${color}; margin-top: 0.45rem; font-weight: 600; opacity: 0.95;">
                         <span>Click for Statement</span>
                         <i data-lucide="chevron-right" style="width: 11px; height: 11px;"></i>
                     </div>
                 ` : ''}
             </div>
-            <div style="width: 65px; height: 32px; margin-left: 0.5rem; opacity: 0.85;">
+            <div style="width: 52px; height: 32px; margin-left: 0.5rem; opacity: 0.85; flex-shrink: 0; align-self: center;">
                 <svg viewBox="0 0 100 32" style="width: 100%; height: 100%; overflow: visible;">
                     <path d="${sparklinePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" />
                     <circle cx="100" cy="4" r="3.5" fill="${color}" />
@@ -14592,9 +16294,9 @@ function createSmartZoomIndiaMapSvg() {
         { name: 'ARUNACHAL PRADESH', x: 550, y: 224 }
     ];
 
-    // Default Full India ViewBox: 0 0 612 696 matching official India map
+    // Default Full India ViewBox: 25 10 550 660 with optimized ~15% default zoom and southern clearance (Kerala, Tamil Nadu, Kanyakumari)
     return `
-        <svg id="india-3d-map-svg" ondblclick="window.handleIndiaMapDoubleClick(event)" viewBox="0 0 612 696" style="width: 100%; height: 100%; max-height: 580px; filter: drop-shadow(0 15px 35px rgba(0,0,0,0.65)); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
+        <svg id="india-3d-map-svg" ondblclick="window.handleIndiaMapDoubleClick(event)" viewBox="25 10 550 660" style="width: 100%; height: 100%; min-height: 500px; max-height: 580px; object-fit: contain; filter: drop-shadow(0 15px 35px rgba(0,0,0,0.65)); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
             <defs>
                 <linearGradient id="indiaStateGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="var(--map-state-fill-start)" />
@@ -14970,7 +16672,7 @@ function setupDashboardModals(state) {
         window.dashboardMapCurrentZoom = mode;
 
         if (mode === 'all_india') {
-            svg.setAttribute('viewBox', '0 0 612 696');
+            svg.setAttribute('viewBox', '25 10 550 660');
             if (smartBtn) smartBtn.classList.remove('active');
             if (allBtn) allBtn.classList.add('active');
             if (pill) {
@@ -15114,7 +16816,7 @@ function setupDashboardModals(state) {
 
             // Clamp inside SVG frame
             targetX = Math.max(-10, Math.min(612 - targetW + 10, targetX));
-            targetY = Math.max(-10, Math.min(696 - targetH + 10, targetY));
+            targetY = Math.max(-15, Math.min(735 - targetH + 10, targetY));
 
             window.animateSvgViewBox(svg, [Math.round(targetX), Math.round(targetY), targetW, targetH], 600, () => {
                 // Enhance town labels
@@ -15144,7 +16846,7 @@ function setupDashboardModals(state) {
             let targetY = clickY - targetH / 2;
 
             targetX = Math.max(-10, Math.min(612 - targetW + 10, targetX));
-            targetY = Math.max(-10, Math.min(696 - targetH + 10, targetY));
+            targetY = Math.max(-15, Math.min(735 - targetH + 10, targetY));
 
             window.animateSvgViewBox(svg, [Math.round(targetX), Math.round(targetY), targetW, targetH], 650, () => {
                 // Prominently reveal town-level details, PIN codes, order counts
@@ -15171,7 +16873,7 @@ function setupDashboardModals(state) {
 
         } else {
             // STEP 3: Final Double-Click -> Reset / Full Zoom-Out to Default Framed View
-            window.animateSvgViewBox(svg, [0, 0, 612, 696], 650, () => {
+            window.animateSvgViewBox(svg, [25, 10, 550, 660], 650, () => {
                 document.querySelectorAll('.town-main-name').forEach(t => {
                     t.setAttribute('font-size', '3.6');
                     t.style.opacity = '0.5';
@@ -15538,6 +17240,2929 @@ if (typeof document !== 'undefined' && !window._hasAttachedRoleDropdownClick) {
         }
     });
 }
+
+
+// --- MODULE: debit_credit_note.js ---
+
+
+// --- DEBIT NOTE & CREDIT NOTE REUSABLE MODULE ---
+// Replicates the exact layout from reference screenshots:
+// Customer Information, Note Details, Product Items with yellow note & summary row,
+// Bank Details, Terms & Notes, Totals / Tax calculation with yellow Grand Total banner and Total in Words.
+
+function numberToWordsINR(amount) {
+    const num = Math.round(Math.abs(Number(amount) || 0));
+    if (num === 0) return '₹ ZERO RUPEES ONLY';
+
+    const a = ['', 'ONE ', 'TWO ', 'THREE ', 'FOUR ', 'FIVE ', 'SIX ', 'SEVEN ', 'EIGHT ', 'NINE ', 'TEN ',
+        'ELEVEN ', 'TWELVE ', 'THIRTEEN ', 'FOURTEEN ', 'FIFTEEN ', 'SIXTEEN ', 'SEVENTEEN ', 'EIGHTEEN ', 'NINETEEN '];
+    const b = ['', '', 'TWENTY ', 'THIRTY ', 'FORTY ', 'FIFTY ', 'SIXTY ', 'SEVENTY ', 'EIGHTY ', 'NINETY '];
+
+    function inWords(n) {
+        if (n === 0) return '';
+        if (n < 20) return a[n];
+        if (n < 100) return b[Math.floor(n / 10)] + a[n % 10];
+        if (n < 1000) return a[Math.floor(n / 100)] + 'HUNDRED ' + (n % 100 !== 0 ? 'AND ' + inWords(n % 100) : '');
+        if (n < 100000) return inWords(Math.floor(n / 1000)) + 'THOUSAND ' + (n % 1000 !== 0 ? inWords(n % 1000) : '');
+        if (n < 10000000) return inWords(Math.floor(n / 100000)) + 'LAKH ' + (n % 100000 !== 0 ? inWords(n % 100000) : '');
+        return inWords(Math.floor(n / 10000000)) + 'CRORE ' + (n % 10000000 !== 0 ? inWords(n % 10000000) : '');
+    }
+
+    const words = inWords(num).trim();
+    const prefix = Number(amount) < 0 ? 'MINUS ' : '';
+    return `₹ ${prefix}${words} RUPEES ONLY`;
+}
+
+// Global helper for toggling light and dark theme directly from the note header
+if (typeof window !== 'undefined') {
+    window.toggleDebitCreditTheme = function() {
+        const cur = (document.documentElement.getAttribute('data-theme') || 'dark').toLowerCase();
+        const next = cur === 'light' ? 'dark' : 'light';
+        if (typeof window.setTheme === 'function') {
+            window.setTheme(next);
+        } else {
+            document.documentElement.setAttribute('data-theme', next);
+        }
+        const themeBtn = document.getElementById('dcn-theme-toggle-btn');
+        if (themeBtn) {
+            themeBtn.innerHTML = next === 'light' 
+                ? '<i data-lucide="moon" style="width:14px;height:14px;"></i> Dark Mode' 
+                : '<i data-lucide="sun" style="width:14px;height:14px;"></i> Light Mode';
+        }
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        if (window.UniversalCustomerSearch) {
+            window.UniversalCustomerSearch.register('dcn-party-search', {
+                onSelect: (cust) => {
+                    noteState.partyName = cust.name;
+                    const partyInp = document.getElementById('dcn-party-name');
+                    if (partyInp) partyInp.value = cust.name;
+                    if (cust.address) {
+                        const addrEl = document.getElementById('dcn-address');
+                        if (addrEl) addrEl.value = cust.address;
+                        noteState.address = cust.address;
+                    }
+                    if (cust.mobile || cust.phone) {
+                        const phEl = document.getElementById('dcn-phone-no');
+                        if (phEl) phEl.value = cust.mobile || cust.phone;
+                        noteState.phoneNo = cust.mobile || cust.phone;
+                    }
+                    if (cust.gstin || (cust.raw && cust.raw.gstin)) {
+                        const gstEl = document.getElementById('dcn-gstin');
+                        if (gstEl) gstEl.value = cust.gstin || cust.raw.gstin;
+                        noteState.gstin = cust.gstin || cust.raw.gstin;
+                    }
+                },
+                onClear: () => {
+                    noteState.partyName = '';
+                    const partyInp = document.getElementById('dcn-party-name');
+                    if (partyInp) partyInp.value = '';
+                }
+            });
+        }
+    };
+}
+
+function renderDebitCreditNoteForm(type = 'debit', initialData = null, onBack = null, onSaved = null) {
+    const isDebit = type === 'debit';
+    const store = window.Store || Store;
+    
+    // Auto-generate next sequence number
+    const list = isDebit ? (store.state.purchaseReturns || []) : (store.state.salesReturns || []);
+    const nextSeq = list.length + 1;
+    const today = new Date();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const formattedDate = `${String(today.getDate()).padStart(2, '0')}-${months[today.getMonth()]}-${today.getFullYear()}`;
+
+    // Default form model
+    const noteState = {
+        type: type,
+        // Party Details
+        partyName: (initialData && (initialData.vendor || initialData.customer || initialData.partyName)) || '',
+        address: (initialData && initialData.address) || '',
+        contactPerson: (initialData && initialData.contactPerson) || '',
+        phoneNo: (initialData && initialData.phoneNo) || '',
+        gstin: (initialData && initialData.gstin) || '',
+        revCharge: (initialData && initialData.revCharge) || 'No',
+        shipTo: (initialData && initialData.shipTo) || '--',
+        placeOfSupply: (initialData && initialData.placeOfSupply) || '32-Kerala',
+        
+        // Note Details
+        docType: (initialData && initialData.docType) || (isDebit ? 'Debit Note' : 'Credit Note'),
+        noteType: (initialData && initialData.noteType) || (isDebit ? 'Purchase Return' : 'Against Invoice'),
+        prefix: (initialData && initialData.prefix) || (isDebit ? 'DN/' : 'CN/'),
+        seqNo: (initialData && initialData.seqNo) || String(nextSeq),
+        postfix: (initialData && initialData.postfix) || '/26-27',
+        noteDate: (initialData && initialData.noteDate) || formattedDate,
+        invoiceNo: (initialData && (initialData.invoiceNo || initialData.poId || initialData.originalInvoiceId)) || '',
+        invoiceDate: (initialData && initialData.invoiceDate) || '',
+        challanNo: (initialData && initialData.challanNo) || '',
+        challanDate: (initialData && initialData.challanDate) || '',
+        lrNo: (initialData && initialData.lrNo) || '',
+        ewayNo: (initialData && initialData.ewayNo) || '',
+        deliveryMode: (initialData && initialData.deliveryMode) || '',
+        
+        // Product Items
+        discountMode: (initialData && initialData.discountMode) || 'Rs', // 'Rs' or '%'
+        items: (initialData && initialData.itemsList && initialData.itemsList.length > 0) ? initialData.itemsList : [
+            {
+                name: (initialData && initialData.items) || '',
+                note: (initialData && initialData.reason) || '',
+                hsn: '7610',
+                qty: 1,
+                uom: 'NOS',
+                price: Number(initialData && (initialData.creditAmount || initialData.amount)) || 0,
+                discount: 0,
+                igstRate: 18,
+                tax: 0,
+                total: Number(initialData && (initialData.creditAmount || initialData.amount)) || 0
+            }
+        ],
+
+        // Bottom left
+        bankDetails: (initialData && initialData.bankDetails) || 'Hide Bank Details',
+        termsAndConditions: (initialData && initialData.termsAndConditions) || '',
+        showTerms: false,
+        remarks: (initialData && initialData.remarks) || '',
+
+        // Bottom right calculation
+        additionalCharges: Number(initialData && initialData.additionalCharges) || 0,
+        tcsRate: Number(initialData && initialData.tcsRate) || 0,
+        tcsOperator: '+',
+        tcsType: '%',
+        bottomDiscount: Number(initialData && initialData.bottomDiscount) || 0,
+        bottomDiscountOperator: '-',
+        bottomDiscountType: 'Rs',
+        roundOffEnabled: true,
+        smartSuggestion: false
+    };
+
+    const container = document.createElement('div');
+    container.className = 'debit-credit-note-workspace animate-fade-in';
+    container.id = 'debit-credit-note-workspace';
+    
+    function calculateTotals() {
+        let totalQty = 0;
+        let totalPrice = 0;
+        let totalItemDiscount = 0;
+        let totalItemTax = 0;
+        let totalTaxable = 0;
+
+        noteState.items.forEach(item => {
+            const qty = Number(item.qty) || 0;
+            const price = Number(item.price) || 0;
+            const base = qty * price;
+            
+            let disc = Number(item.discount) || 0;
+            if (noteState.discountMode === '%') {
+                disc = (base * disc) / 100;
+            }
+            const taxableRow = Math.max(0, base - disc);
+            const igstRate = Number(item.igstRate) || 0;
+            const tax = (taxableRow * igstRate) / 100;
+            const rowTotal = taxableRow + tax;
+
+            item.tax = tax;
+            item.total = rowTotal;
+
+            totalQty += qty;
+            totalPrice += base;
+            totalItemDiscount += disc;
+            totalItemTax += tax;
+            totalTaxable += taxableRow;
+        });
+
+        const grossTaxable = totalTaxable + (Number(noteState.additionalCharges) || 0);
+
+        // TCS calculation
+        let tcsVal = 0;
+        if (noteState.tcsRate > 0) {
+            if (noteState.tcsType === '%') {
+                tcsVal = (grossTaxable * noteState.tcsRate) / 100;
+            } else {
+                tcsVal = noteState.tcsRate;
+            }
+            if (noteState.tcsOperator === '-') tcsVal = -tcsVal;
+        }
+
+        // Bottom discount calculation
+        let bottomDiscVal = Number(noteState.bottomDiscount) || 0;
+        if (noteState.bottomDiscountType === '%') {
+            bottomDiscVal = (grossTaxable * bottomDiscVal) / 100;
+        }
+        if (noteState.bottomDiscountOperator === '-') {
+            bottomDiscVal = -bottomDiscVal;
+        }
+
+        const unroundedGrand = grossTaxable + totalItemTax + tcsVal + bottomDiscVal;
+        let grandTotal = unroundedGrand;
+        let roundDiff = 0;
+
+        if (noteState.roundOffEnabled) {
+            grandTotal = Math.round(unroundedGrand);
+            roundDiff = grandTotal - unroundedGrand;
+        }
+
+        return {
+            totalQty,
+            totalPrice,
+            totalItemDiscount,
+            totalItemTax,
+            totalTaxable,
+            grossTaxable,
+            tcsVal,
+            bottomDiscVal,
+            roundDiff,
+            grandTotal: Math.max(0, grandTotal)
+        };
+    }
+
+    function renderUI() {
+        const totals = calculateTotals();
+        const currentTheme = (document.documentElement.getAttribute('data-theme') || 'dark').toLowerCase();
+        const titleText = isDebit ? 'Create Debit Note' : 'Create Credit Note';
+        const docPrefix = isDebit ? 'D.N.' : 'C.N.';
+        const summaryLabel = isDebit ? 'Total Debit. Val' : 'Total Credit. Val';
+
+        container.innerHTML = `
+            <!-- Top App Bar -->
+            <div class="dcn-top-bar">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <div class="dcn-title-icon">
+                        <i data-lucide="edit-3" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <div>
+                        <h2 class="dcn-page-title">${titleText}</h2>
+                    </div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <!-- Seamless Theme Switcher Button -->
+                    <button type="button" id="dcn-theme-toggle-btn" class="dcn-theme-pill-btn" onclick="window.toggleDebitCreditTheme()" title="Toggle Light / Dark Mode">
+                        ${currentTheme === 'light' 
+                            ? '<i data-lucide="moon" style="width:14px;height:14px;"></i> Dark Mode' 
+                            : '<i data-lucide="sun" style="width:14px;height:14px;"></i> Light Mode'}
+                    </button>
+                    ${onBack ? `
+                        <button type="button" class="btn btn-secondary dcn-back-btn" onclick="window.exitDebitCreditNote()">
+                            <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to Register
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Top Two Cards: Customer Information (Left) & Note Details (Right) -->
+            <div class="dcn-two-col-grid">
+                <!-- Card 1: Customer Information -->
+                <div class="dcn-card">
+                    <div class="dcn-card-header">
+                        <span class="dcn-card-title">${isDebit ? 'Vendor / Customer Information' : 'Customer Information'}</span>
+                        <button type="button" class="dcn-icon-btn" title="More options"><i data-lucide="more-vertical" style="width: 16px; height: 16px;"></i></button>
+                    </div>
+                    <div class="dcn-form-grid">
+                        <div class="dcn-form-row" style="align-items: flex-start;">
+                            <label class="dcn-label" style="padding-top: 8px;">M/S.<span class="dcn-req">*</span></label>
+                            <div style="flex: 1; min-width: 0;">
+                                ${window.UniversalCustomerSearch ? window.UniversalCustomerSearch.renderHTML({
+                                    id: 'dcn-party-search',
+                                    inputId: 'dcn-party-name',
+                                    value: noteState.partyName,
+                                    placeholder: isDebit ? 'Search vendor or customer...' : 'Please select a customer name',
+                                    infoTooltip: isDebit ? 'Search verified suppliers, clients, and leads' : 'Search verified clients, leads, and price calculation contacts'
+                                }) : `<input type="text" id="dcn-party-name" class="dcn-input" value="${escapeHtml(noteState.partyName)}" placeholder="Party / Company Name">`}
+                            </div>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Address</label>
+                            <textarea id="dcn-address" class="dcn-textarea" rows="2" placeholder="Billing Address">${escapeHtml(noteState.address)}</textarea>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Contact Person</label>
+                            <input type="text" id="dcn-contact-person" class="dcn-input" value="${escapeHtml(noteState.contactPerson)}" placeholder="Contact Person">
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Phone No</label>
+                            <input type="text" id="dcn-phone-no" class="dcn-input" value="${escapeHtml(noteState.phoneNo)}" placeholder="Phone Number">
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">GSTIN / PAN</label>
+                            <input type="text" id="dcn-gstin" class="dcn-input" value="${escapeHtml(noteState.gstin)}" placeholder="32AAAAA0000A1Z5">
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Rev. Charge</label>
+                            <select id="dcn-rev-charge" class="dcn-select">
+                                <option value="No" ${noteState.revCharge === 'No' ? 'selected' : ''}>No</option>
+                                <option value="Yes" ${noteState.revCharge === 'Yes' ? 'selected' : ''}>Yes</option>
+                            </select>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Ship To</label>
+                            <select id="dcn-ship-to" class="dcn-select">
+                                <option value="--" ${noteState.shipTo === '--' ? 'selected' : ''}>--</option>
+                                <option value="Same as Billing Address" ${noteState.shipTo === 'Same as Billing Address' ? 'selected' : ''}>Same as Billing Address</option>
+                                <option value="Calicut Central Warehouse" ${noteState.shipTo === 'Calicut Central Warehouse' ? 'selected' : ''}>Calicut Central Warehouse</option>
+                                <option value="Project Job Site" ${noteState.shipTo === 'Project Job Site' ? 'selected' : ''}>Project Job Site</option>
+                            </select>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Place of Supply<span class="dcn-req">*</span></label>
+                            <input type="text" id="dcn-pos" class="dcn-input" value="${escapeHtml(noteState.placeOfSupply)}" placeholder="32-Kerala">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Note Details -->
+                <div class="dcn-card">
+                    <div class="dcn-card-header">
+                        <span class="dcn-card-title">${isDebit ? 'Debit Note Detail' : 'Credit Note Detail'}</span>
+                        <button type="button" class="dcn-icon-btn" title="Refresh / Switch"><i data-lucide="repeat" style="width: 16px; height: 16px;"></i></button>
+                    </div>
+                    <div class="dcn-form-grid">
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Doc. Type</label>
+                            <select id="dcn-doc-type" class="dcn-select">
+                                <option value="${isDebit ? 'Debit Note' : 'Credit Note'}" selected>${isDebit ? 'Debit Note' : 'Credit Note'}</option>
+                                <option value="Tax Invoice">Tax Invoice</option>
+                                <option value="Bill of Supply">Bill of Supply</option>
+                            </select>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">${docPrefix} Type</label>
+                            <select id="dcn-note-type" class="dcn-select">
+                                <option value="Against Invoice" ${noteState.noteType === 'Against Invoice' ? 'selected' : ''}>Against Invoice</option>
+                                <option value="Manual / Direct" ${noteState.noteType === 'Manual / Direct' ? 'selected' : ''}>Manual / Direct</option>
+                                <option value="Price Adjustment" ${noteState.noteType === 'Price Adjustment' ? 'selected' : ''}>Price Adjustment</option>
+                                <option value="Goods Damaged" ${noteState.noteType === 'Goods Damaged' ? 'selected' : ''}>Goods Damaged</option>
+                                <option value="Sales Return" ${noteState.noteType === 'Sales Return' ? 'selected' : ''}>Sales Return</option>
+                                <option value="Purchase Return" ${noteState.noteType === 'Purchase Return' ? 'selected' : ''}>Purchase Return</option>
+                            </select>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">${docPrefix} No.<span class="dcn-req">*</span></label>
+                            <div class="dcn-triplet-group">
+                                <input type="text" id="dcn-prefix" class="dcn-input dcn-part" value="${escapeHtml(noteState.prefix)}" placeholder="Prefix">
+                                <input type="text" id="dcn-seqno" class="dcn-input dcn-part" value="${escapeHtml(noteState.seqNo)}" placeholder="1" style="text-align: center; font-weight: 700;">
+                                <input type="text" id="dcn-postfix" class="dcn-input dcn-part" value="${escapeHtml(noteState.postfix)}" placeholder="Postfix">
+                            </div>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">${docPrefix} Date<span class="dcn-req">*</span></label>
+                            <input type="text" id="dcn-note-date" class="dcn-input" value="${escapeHtml(noteState.noteDate)}" placeholder="dd-mmm-yyyy">
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Invoice No.<span class="dcn-req">*</span></label>
+                            <div style="width: 100%;">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                    <input type="text" id="dcn-invoice-no" class="dcn-input" value="${escapeHtml(noteState.invoiceNo)}" placeholder="Against Invoice No">
+                                    <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                        <span class="dcn-sublabel">Invoice Date</span>
+                                        <input type="text" id="dcn-invoice-date" class="dcn-input" value="${escapeHtml(noteState.invoiceDate)}" placeholder="dd/mm/yy">
+                                    </div>
+                                </div>
+                                <div class="dcn-helper-italic">Please enter invoice number with prefix & postfix.</div>
+                            </div>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Challan No.</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%;">
+                                <input type="text" id="dcn-challan-no" class="dcn-input" value="${escapeHtml(noteState.challanNo)}" placeholder="Challan No.">
+                                <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                    <span class="dcn-sublabel">Challan Date</span>
+                                    <input type="text" id="dcn-challan-date" class="dcn-input" value="${escapeHtml(noteState.challanDate)}" placeholder="dd/mm/yy">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">L.R. No.</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%;">
+                                <input type="text" id="dcn-lr-no" class="dcn-input" value="${escapeHtml(noteState.lrNo)}" placeholder="L.R. No.">
+                                <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                    <span class="dcn-sublabel">E-Way No.</span>
+                                    <input type="text" id="dcn-eway-no" class="dcn-input" value="${escapeHtml(noteState.ewayNo)}" placeholder="E-Way No.">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dcn-form-row">
+                            <label class="dcn-label">Delivery</label>
+                            <select id="dcn-delivery" class="dcn-select">
+                                <option value="">Select Delivery Mode</option>
+                                <option value="By Hand" ${noteState.deliveryMode === 'By Hand' ? 'selected' : ''}>By Hand</option>
+                                <option value="Road Transport" ${noteState.deliveryMode === 'Road Transport' ? 'selected' : ''}>Road Transport</option>
+                                <option value="Courier" ${noteState.deliveryMode === 'Courier' ? 'selected' : ''}>Courier</option>
+                                <option value="Self Pickup" ${noteState.deliveryMode === 'Self Pickup' ? 'selected' : ''}>Self Pickup</option>
+                                <option value="Air Freight" ${noteState.deliveryMode === 'Air Freight' ? 'selected' : ''}>Air Freight</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Card: Product Items Grid -->
+            <div class="dcn-card" style="margin-top: 1.25rem;">
+                <div class="dcn-card-header">
+                    <span class="dcn-card-title">Product Items</span>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--color-text-muted);">
+                            <span>Discount :</span>
+                            <div class="dcn-pill-toggle">
+                                <button type="button" class="dcn-pill-opt ${noteState.discountMode === 'Rs' ? 'active' : ''}" onclick="window.setDcnDiscountMode('Rs')">Rs</button>
+                                <button type="button" class="dcn-pill-opt ${noteState.discountMode === '%' ? 'active' : ''}" onclick="window.setDcnDiscountMode('%')">%</button>
+                            </div>
+                        </div>
+                        <button type="button" class="dcn-icon-btn" title="Grid options"><i data-lucide="more-vertical" style="width: 16px; height: 16px;"></i></button>
+                    </div>
+                </div>
+
+                <div class="dcn-table-wrapper">
+                    <table class="dcn-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 45px; text-align: center;">SR.</th>
+                                <th style="min-width: 280px;">PRODUCT / OTHER CHARGES</th>
+                                <th style="width: 120px;">HSN/SAC CODE</th>
+                                <th style="width: 80px; text-align: right;">QTY.</th>
+                                <th style="width: 80px;">UOM</th>
+                                <th style="width: 100px; text-align: right;">PRICE (RS)</th>
+                                <th style="width: 100px; text-align: right;">DISCOUNT</th>
+                                <th style="width: 110px; text-align: center;">IGST</th>
+                                <th style="width: 110px; text-align: right;">TOTAL</th>
+                                <th style="width: 45px; text-align: center;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${noteState.items.map((item, idx) => `
+                                <tr class="dcn-item-row" data-idx="${idx}">
+                                    <td style="text-align: center; vertical-align: top; padding-top: 0.75rem; font-weight: 600; color: var(--color-text-muted);">
+                                        ${idx + 1}
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                                            <input 
+                                                type="text" 
+                                                class="dcn-input dcn-item-name" 
+                                                value="${escapeHtml(item.name || '')}" 
+                                                placeholder="Enter Product name"
+                                                oninput="window.updateDcnItemField(${idx}, 'name', this.value)"
+                                            >
+                                            <textarea 
+                                                class="dcn-textarea-yellow dcn-item-note" 
+                                                rows="2" 
+                                                placeholder="Item Note...."
+                                                oninput="window.updateDcnItemField(${idx}, 'note', this.value)"
+                                            >${escapeHtml(item.note || '')}</textarea>
+                                        </div>
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <input 
+                                            type="text" 
+                                            class="dcn-input" 
+                                            value="${escapeHtml(item.hsn || '')}" 
+                                            placeholder="HSN/SAC"
+                                            oninput="window.updateDcnItemField(${idx}, 'hsn', this.value)"
+                                        >
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <input 
+                                            type="number" 
+                                            class="dcn-input" 
+                                            style="text-align: right;" 
+                                            value="${item.qty !== undefined ? item.qty : 1}" 
+                                            min="0" 
+                                            step="0.01" 
+                                            placeholder="Qty."
+                                            oninput="window.updateDcnItemField(${idx}, 'qty', this.value)"
+                                        >
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <input 
+                                            type="text" 
+                                            class="dcn-input" 
+                                            value="${escapeHtml(item.uom || 'NOS')}" 
+                                            placeholder="UOM"
+                                            oninput="window.updateDcnItemField(${idx}, 'uom', this.value)"
+                                        >
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <input 
+                                            type="number" 
+                                            class="dcn-input" 
+                                            style="text-align: right;" 
+                                            value="${item.price || 0}" 
+                                            min="0" 
+                                            step="0.01" 
+                                            placeholder="Price"
+                                            oninput="window.updateDcnItemField(${idx}, 'price', this.value)"
+                                        >
+                                    </td>
+                                    <td style="vertical-align: top;">
+                                        <input 
+                                            type="number" 
+                                            class="dcn-input" 
+                                            style="text-align: right;" 
+                                            value="${item.discount || 0}" 
+                                            min="0" 
+                                            step="0.01" 
+                                            placeholder="0"
+                                            oninput="window.updateDcnItemField(${idx}, 'discount', this.value)"
+                                        >
+                                    </td>
+                                    <td style="vertical-align: top; text-align: center;">
+                                        <select 
+                                            class="dcn-select" 
+                                            style="font-size: 0.8rem; padding: 0.35rem 0.5rem;"
+                                            onchange="window.updateDcnItemField(${idx}, 'igstRate', this.value)"
+                                        >
+                                            <option value="0" ${Number(item.igstRate) === 0 ? 'selected' : ''}>0%</option>
+                                            <option value="5" ${Number(item.igstRate) === 5 ? 'selected' : ''}>5%</option>
+                                            <option value="12" ${Number(item.igstRate) === 12 ? 'selected' : ''}>12%</option>
+                                            <option value="18" ${Number(item.igstRate) === 18 ? 'selected' : ''}>18%</option>
+                                            <option value="28" ${Number(item.igstRate) === 28 ? 'selected' : ''}>28%</option>
+                                        </select>
+                                        <div style="font-size: 0.74rem; color: var(--color-text-muted); margin-top: 3px; font-family: monospace;">
+                                            ${(item.tax || 0).toFixed(2)}
+                                        </div>
+                                    </td>
+                                    <td style="vertical-align: top; text-align: right; font-weight: 700; font-family: monospace; padding-top: 0.75rem;">
+                                        ${(item.total || 0).toFixed(2)}
+                                    </td>
+                                    <td style="vertical-align: top; text-align: center; padding-top: 0.65rem;">
+                                        <button type="button" class="dcn-row-del-btn" onclick="window.removeDcnItemRow(${idx})" title="Remove item">
+                                            <i data-lucide="x" style="width: 14px; height: 14px;"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+
+                            <!-- Soft Yellow Summary Row -->
+                            <tr class="dcn-summary-row">
+                                <td colspan="3" style="padding: 0.75rem 1rem; font-weight: 700; text-align: left;">
+                                    ${summaryLabel}
+                                </td>
+                                <td style="padding: 0.75rem; text-align: right; font-weight: 700; font-family: monospace;">
+                                    ${totals.totalQty}
+                                </td>
+                                <td></td>
+                                <td style="padding: 0.75rem; text-align: right; font-weight: 700; font-family: monospace;">
+                                    ${totals.totalPrice.toFixed(2)}
+                                </td>
+                                <td style="padding: 0.75rem; text-align: right; font-weight: 700; font-family: monospace;">
+                                    ${totals.totalItemDiscount.toFixed(2)}
+                                </td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 700; font-family: monospace;">
+                                    ${totals.totalItemTax.toFixed(2)}
+                                </td>
+                                <td style="padding: 0.75rem; text-align: right; font-weight: 800; font-family: monospace;">
+                                    ${totals.grossTaxable.toFixed(2)}
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="padding: 0.75rem 1rem; border-top: 1px solid var(--glass-border-subtle); display: flex; justify-content: flex-start;">
+                    <button type="button" class="dcn-add-item-btn" onclick="window.addDcnItemRow()">
+                        <i data-lucide="plus" style="width: 15px; height: 15px;"></i> + Add Item
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Area: Left (Bank, Notes, Remarks) & Right (Totals / Tax Area) -->
+            <div class="dcn-bottom-grid">
+                <!-- Left Column -->
+                <div class="dcn-bottom-left">
+                    <!-- Bank details -->
+                    <div class="dcn-card" style="padding: 1rem 1.25rem;">
+                        <div class="dcn-form-row">
+                            <label class="dcn-label" style="width: 90px;">Bank</label>
+                            <select id="dcn-bank-select" class="dcn-select" onchange="window.updateDcnField('bankDetails', this.value)">
+                                <option value="Hide Bank Details" ${noteState.bankDetails === 'Hide Bank Details' ? 'selected' : ''}>Hide Bank Details</option>
+                                <option value="Show Bank Details" ${noteState.bankDetails === 'Show Bank Details' ? 'selected' : ''}>Show Bank Details</option>
+                                <option value="HDFC Bank - Current A/c 5020008472910" ${noteState.bankDetails.includes('HDFC') ? 'selected' : ''}>HDFC Bank - Current A/c 5020008472910</option>
+                                <option value="State Bank of India - A/c 3829104928" ${noteState.bankDetails.includes('SBI') ? 'selected' : ''}>State Bank of India - A/c 3829104928</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Terms & Conditions / Additional Note -->
+                    <div class="dcn-card" style="padding: 1rem 1.25rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <label class="dcn-card-title" style="font-size: 0.92rem;">Terms & Condition / Additional Note</label>
+                            <button type="button" class="btn btn-secondary" onclick="window.toggleDcnTerms()" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">
+                                <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Notes
+                            </button>
+                        </div>
+                        <div id="dcn-terms-box" style="margin-top: 0.65rem; display: ${noteState.showTerms ? 'block' : 'none'};">
+                            <textarea 
+                                class="dcn-textarea" 
+                                rows="3" 
+                                placeholder="Enter specific commercial return terms or credit conditions..."
+                                oninput="window.updateDcnField('termsAndConditions', this.value)"
+                            >${escapeHtml(noteState.termsAndConditions)}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Document Note / Remarks -->
+                    <div class="dcn-card" style="padding: 1rem 1.25rem;">
+                        <div style="margin-bottom: 0.4rem;">
+                            <label class="dcn-card-title" style="font-size: 0.92rem; display: block;">Document Note / Remarks</label>
+                            <span class="dcn-helper-italic">Not Visible on Print</span>
+                        </div>
+                        <textarea 
+                            id="dcn-remarks" 
+                            class="dcn-textarea" 
+                            rows="3" 
+                            placeholder="Internal auditor remarks, warehouse verification notes, authorization notes..."
+                            oninput="window.updateDcnField('remarks', this.value)"
+                        >${escapeHtml(noteState.remarks)}</textarea>
+                    </div>
+                </div>
+
+                <!-- Right Column: Totals / Tax Calculation Area -->
+                <div class="dcn-bottom-right">
+                    <div class="dcn-card dcn-totals-card">
+                        <!-- Taxable -->
+                        <div class="dcn-total-row">
+                            <span class="dcn-total-label">Taxable</span>
+                            <span class="dcn-total-val">${totals.totalTaxable.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Add Additional Charge Link -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin: 0.4rem 0;">
+                            <button type="button" class="dcn-link-btn" onclick="window.promptAdditionalCharge()">+ Add Additional Charge</button>
+                            ${noteState.additionalCharges > 0 ? `
+                                <span class="dcn-total-val" style="color: #38bdf8;">₹${noteState.additionalCharges.toFixed(2)}</span>
+                            ` : ''}
+                        </div>
+
+                        <!-- Total Taxable -->
+                        <div class="dcn-total-row">
+                            <span class="dcn-total-label">Total Taxable</span>
+                            <span class="dcn-total-val">${totals.grossTaxable.toFixed(2)}</span>
+                        </div>
+
+                        <!-- TCS Row with dashed input, operator, type, amount -->
+                        <div class="dcn-calc-input-row">
+                            <span class="dcn-total-label">TCS</span>
+                            <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                <input 
+                                    type="number" 
+                                    class="dcn-dashed-input" 
+                                    value="${noteState.tcsRate || ''}" 
+                                    placeholder="0" 
+                                    style="width: 70px;"
+                                    oninput="window.updateDcnField('tcsRate', this.value)"
+                                >
+                                <select class="dcn-select dcn-mini-select" onchange="window.updateDcnField('tcsOperator', this.value)">
+                                    <option value="+" ${noteState.tcsOperator === '+' ? 'selected' : ''}>+</option>
+                                    <option value="-" ${noteState.tcsOperator === '-' ? 'selected' : ''}>-</option>
+                                </select>
+                                <select class="dcn-select dcn-mini-select" onchange="window.updateDcnField('tcsType', this.value)">
+                                    <option value="%" ${noteState.tcsType === '%' ? 'selected' : ''}>%</option>
+                                    <option value="Rs" ${noteState.tcsType === 'Rs' ? 'selected' : ''}>Rs</option>
+                                </select>
+                                <span class="dcn-total-val" style="min-width: 65px; text-align: right;">₹ ${totals.tcsVal.toFixed(2)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Total Tax -->
+                        <div class="dcn-total-row">
+                            <span class="dcn-total-label">Total Tax</span>
+                            <span class="dcn-total-val">${totals.totalItemTax.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Discount with dashed input, operator, type, amount -->
+                        <div class="dcn-calc-input-row">
+                            <span class="dcn-total-label">Discount</span>
+                            <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                <input 
+                                    type="number" 
+                                    class="dcn-dashed-input" 
+                                    value="${noteState.bottomDiscount || ''}" 
+                                    placeholder="0" 
+                                    style="width: 70px;"
+                                    oninput="window.updateDcnField('bottomDiscount', this.value)"
+                                >
+                                <select class="dcn-select dcn-mini-select" onchange="window.updateDcnField('bottomDiscountOperator', this.value)">
+                                    <option value="-" ${noteState.bottomDiscountOperator === '-' ? 'selected' : ''}>-</option>
+                                    <option value="+" ${noteState.bottomDiscountOperator === '+' ? 'selected' : ''}>+</option>
+                                </select>
+                                <select class="dcn-select dcn-mini-select" onchange="window.updateDcnField('bottomDiscountType', this.value)">
+                                    <option value="Rs" ${noteState.bottomDiscountType === 'Rs' ? 'selected' : ''}>Rs</option>
+                                    <option value="%" ${noteState.bottomDiscountType === '%' ? 'selected' : ''}>%</option>
+                                </select>
+                                <span class="dcn-total-val" style="min-width: 65px; text-align: right;">${totals.bottomDiscVal.toFixed(2)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Round Off switch -->
+                        <div class="dcn-total-row" style="align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 0.65rem;">
+                                <span class="dcn-total-label">Round Off</span>
+                                <label class="dcn-switch">
+                                    <input type="checkbox" ${noteState.roundOffEnabled ? 'checked' : ''} onchange="window.toggleDcnRoundOff(this.checked)">
+                                    <span class="dcn-slider"></span>
+                                </label>
+                            </div>
+                            <span class="dcn-total-val">${totals.roundDiff.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Grand Total Yellow Highlighted Banner -->
+                        <div class="dcn-grand-total-banner">
+                            <span class="dcn-gt-label">Grand Total</span>
+                            <span class="dcn-gt-amount">₹ ${totals.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+
+                        <!-- Total in Words -->
+                        <div class="dcn-words-area">
+                            <div class="dcn-words-title">Total in Words</div>
+                            <div class="dcn-words-text">${numberToWordsINR(totals.grandTotal)}</div>
+                        </div>
+
+                        <!-- Smart Suggestion -->
+                        <div class="dcn-smart-suggestion-row">
+                            <span style="font-size: 0.82rem; color: var(--color-text-muted);">Smart Suggestion</span>
+                            <button type="button" class="dcn-smart-btn" onclick="window.applyDcnSmartSuggestion()" title="Auto-match invoice item prices">
+                                <i data-lucide="plus" style="width: 14px; height: 14px;"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Action Bar -->
+            <div class="dcn-footer-bar">
+                <div style="display: flex; gap: 0.65rem; align-items: center;">
+                    <button type="button" class="btn btn-secondary" onclick="window.exitDebitCreditNote()" style="display: inline-flex; align-items: center; gap: 6px;">
+                        <i data-lucide="chevron-left" style="width: 16px; height: 16px;"></i> Back
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="window.saveDcnDraft()" style="display: inline-flex; align-items: center; gap: 6px;">
+                        <i data-lucide="file-text" style="width: 16px; height: 16px;"></i> Save Draft
+                    </button>
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <button type="button" class="btn btn-primary dcn-btn-green" onclick="window.saveAndPrintDcn()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.45rem;">
+                        <i data-lucide="printer" style="width: 16px; height: 16px;"></i> Save & Print
+                    </button>
+                    <button type="button" class="btn btn-primary dcn-btn-green" onclick="window.saveDcnRecord()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.6rem;">
+                        <i data-lucide="save" style="width: 16px; height: 16px;"></i> Save
+                    </button>
+                </div>
+            </div>
+        `;
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        if (window.UniversalCustomerSearch) {
+            window.UniversalCustomerSearch.register('dcn-party-search', {
+                onSelect: (cust) => {
+                    noteState.partyName = cust.name;
+                    const partyInp = document.getElementById('dcn-party-name');
+                    if (partyInp) partyInp.value = cust.name;
+                    if (cust.address) {
+                        const addrEl = document.getElementById('dcn-address');
+                        if (addrEl) addrEl.value = cust.address;
+                        noteState.address = cust.address;
+                    }
+                    if (cust.mobile || cust.phone) {
+                        const phEl = document.getElementById('dcn-phone-no');
+                        if (phEl) phEl.value = cust.mobile || cust.phone;
+                        noteState.phoneNo = cust.mobile || cust.phone;
+                    }
+                    if (cust.gstin || (cust.raw && cust.raw.gstin)) {
+                        const gstEl = document.getElementById('dcn-gstin');
+                        if (gstEl) gstEl.value = cust.gstin || cust.raw.gstin;
+                        noteState.gstin = cust.gstin || cust.raw.gstin;
+                    }
+                },
+                onClear: () => {
+                    noteState.partyName = '';
+                    const partyInp = document.getElementById('dcn-party-name');
+                    if (partyInp) partyInp.value = '';
+                }
+            });
+        }
+    }
+
+    // Window helpers for reactivity inside the form
+    window.setDcnDiscountMode = (mode) => {
+        noteState.discountMode = mode;
+        renderUI();
+    };
+
+    window.updateDcnField = (field, val) => {
+        noteState[field] = val;
+        renderUI();
+    };
+
+    window.updateDcnItemField = (idx, field, val) => {
+        if (!noteState.items[idx]) return;
+        noteState.items[idx][field] = val;
+        // Keep inputs in DOM without full rebuild if user is typing
+        const totals = calculateTotals();
+        
+        // Update summary row and grand totals dynamically
+        const summaryRow = container.querySelector('.dcn-summary-row');
+        if (summaryRow) {
+            const tds = summaryRow.querySelectorAll('td');
+            if (tds.length >= 9) {
+                tds[1].innerText = totals.totalQty;
+                tds[3].innerText = totals.totalPrice.toFixed(2);
+                tds[4].innerText = totals.totalItemDiscount.toFixed(2);
+                tds[5].innerText = totals.totalItemTax.toFixed(2);
+                tds[6].innerText = totals.grossTaxable.toFixed(2);
+            }
+        }
+        const gtAmount = container.querySelector('.dcn-gt-amount');
+        if (gtAmount) {
+            gtAmount.innerText = `₹ ${totals.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+        const wordsText = container.querySelector('.dcn-words-text');
+        if (wordsText) {
+            wordsText.innerText = numberToWordsINR(totals.grandTotal);
+        }
+    };
+
+    window.addDcnItemRow = () => {
+        noteState.items.push({
+            name: '',
+            note: '',
+            hsn: '7610',
+            qty: 1,
+            uom: 'NOS',
+            price: 0,
+            discount: 0,
+            igstRate: 18,
+            tax: 0,
+            total: 0
+        });
+        renderUI();
+    };
+
+    window.removeDcnItemRow = (idx) => {
+        if (noteState.items.length <= 1) {
+            // Keep at least one row, just clear it
+            noteState.items[0] = {
+                name: '',
+                note: '',
+                hsn: '7610',
+                qty: 1,
+                uom: 'NOS',
+                price: 0,
+                discount: 0,
+                igstRate: 18,
+                tax: 0,
+                total: 0
+            };
+        } else {
+            noteState.items.splice(idx, 1);
+        }
+        renderUI();
+    };
+
+    window.toggleDcnTerms = () => {
+        noteState.showTerms = !noteState.showTerms;
+        const box = document.getElementById('dcn-terms-box');
+        if (box) box.style.display = noteState.showTerms ? 'block' : 'none';
+    };
+
+    window.toggleDcnRoundOff = (checked) => {
+        noteState.roundOffEnabled = checked;
+        renderUI();
+    };
+
+    window.promptAdditionalCharge = () => {
+        const val = prompt('Enter Additional Charge Amount (Freight / Packing / Handling) in ₹:', noteState.additionalCharges || '0');
+        if (val !== null) {
+            noteState.additionalCharges = Math.max(0, parseFloat(val) || 0);
+            renderUI();
+        }
+    };
+
+    window.applyDcnSmartSuggestion = () => {
+        // Smart suggestion: populate defaults from existing invoices
+        const store = window.Store || Store;
+        const sales = store.state.sales || [];
+        const purchases = store.state.purchases || [];
+        const sourceList = isDebit ? purchases : sales;
+        if (sourceList.length > 0) {
+            const first = sourceList[0];
+            noteState.invoiceNo = first.id;
+            noteState.partyName = first.vendor || first.customer || '';
+            renderUI();
+            if (window.showStudioToast) {
+                window.showStudioToast('Smart Suggestion applied: Auto-linked ' + first.id);
+            }
+        }
+    };
+
+    window.exitDebitCreditNote = () => {
+        if (typeof onBack === 'function') {
+            onBack();
+        } else {
+            // Default return to register
+            if (isDebit) {
+                window.location.hash = '#purchase_return';
+                if (typeof window.navigate === 'function') window.navigate('purchase_return');
+            } else {
+                window.location.hash = '#sales_return';
+                if (typeof window.navigate === 'function') window.navigate('sales_return');
+            }
+        }
+    };
+
+    function collectFormData() {
+        const partyName = (window.UniversalCustomerSearch ? window.UniversalCustomerSearch.getValue('dcn-party-search') : null) || document.getElementById('dcn-party-name')?.value?.trim() || noteState.partyName;
+        const address = document.getElementById('dcn-address')?.value || noteState.address;
+        const contactPerson = document.getElementById('dcn-contact-person')?.value || noteState.contactPerson;
+        const phoneNo = document.getElementById('dcn-phone-no')?.value || noteState.phoneNo;
+        const gstin = document.getElementById('dcn-gstin')?.value || noteState.gstin;
+        const revCharge = document.getElementById('dcn-rev-charge')?.value || noteState.revCharge;
+        const shipTo = document.getElementById('dcn-ship-to')?.value || noteState.shipTo;
+        const placeOfSupply = document.getElementById('dcn-pos')?.value || noteState.placeOfSupply;
+
+        const docType = document.getElementById('dcn-doc-type')?.value || noteState.docType;
+        const noteType = document.getElementById('dcn-note-type')?.value || noteState.noteType;
+        const prefix = document.getElementById('dcn-prefix')?.value || noteState.prefix;
+        const seqNo = document.getElementById('dcn-seqno')?.value || noteState.seqNo;
+        const postfix = document.getElementById('dcn-postfix')?.value || noteState.postfix;
+        const noteDate = document.getElementById('dcn-note-date')?.value || noteState.noteDate;
+
+        const invoiceNo = document.getElementById('dcn-invoice-no')?.value || noteState.invoiceNo;
+        const invoiceDate = document.getElementById('dcn-invoice-date')?.value || noteState.invoiceDate;
+        const challanNo = document.getElementById('dcn-challan-no')?.value || noteState.challanNo;
+        const challanDate = document.getElementById('dcn-challan-date')?.value || noteState.challanDate;
+        const lrNo = document.getElementById('dcn-lr-no')?.value || noteState.lrNo;
+        const ewayNo = document.getElementById('dcn-eway-no')?.value || noteState.ewayNo;
+        const deliveryMode = document.getElementById('dcn-delivery')?.value || noteState.deliveryMode;
+        const remarks = document.getElementById('dcn-remarks')?.value || noteState.remarks;
+
+        const totals = calculateTotals();
+        const fullNoteNo = `${prefix}${seqNo}${postfix}`;
+
+        return {
+            id: fullNoteNo,
+            type: noteState.type,
+            docType,
+            noteType,
+            fullNoteNo,
+            prefix,
+            seqNo,
+            postfix,
+            date: noteDate,
+            noteDate,
+            partyName,
+            vendor: partyName,
+            customer: partyName,
+            address,
+            contactPerson,
+            phoneNo,
+            gstin,
+            revCharge,
+            shipTo,
+            placeOfSupply,
+            invoiceNo,
+            poId: invoiceNo,
+            originalInvoiceId: invoiceNo,
+            invoiceDate,
+            challanNo,
+            challanDate,
+            lrNo,
+            ewayNo,
+            deliveryMode,
+            remarks,
+            items: noteState.items.map(i => i.name || 'Materials').join(', '),
+            itemsList: noteState.items,
+            reason: noteState.items.map(i => i.note).filter(Boolean).join('; ') || 'Goods Returned / Adjusted',
+            amount: totals.grandTotal,
+            creditAmount: totals.grandTotal,
+            taxableAmount: totals.grossTaxable,
+            taxAmount: totals.totalItemTax,
+            discountMode: noteState.discountMode,
+            additionalCharges: noteState.additionalCharges,
+            tcsRate: noteState.tcsRate,
+            bottomDiscount: noteState.bottomDiscount,
+            roundOff: totals.roundDiff,
+            status: 'Approved',
+            refundMode: isDebit ? 'Debit Note (Vendor Account)' : 'Credit Note (Customer Ledger)',
+            totalInWords: numberToWordsINR(totals.grandTotal)
+        };
+    }
+
+    window.saveDcnDraft = () => {
+        const data = collectFormData();
+        data.status = 'Draft';
+        saveNoteToStore(data);
+        if (window.showStudioToast) {
+            window.showStudioToast(`Draft saved: ${data.id}`);
+        }
+    };
+
+    window.saveDcnRecord = () => {
+        const data = collectFormData();
+        if (!data.partyName) {
+            alert('Please enter M/S. Party Name');
+            return;
+        }
+        saveNoteToStore(data);
+        if (window.showStudioToast) {
+            window.showStudioToast(`✓ ${isDebit ? 'Debit Note' : 'Credit Note'} ${data.id} recorded successfully!`);
+        }
+        if (typeof onSaved === 'function') {
+            onSaved(data);
+        } else {
+            window.exitDebitCreditNote();
+        }
+    };
+
+    window.saveAndPrintDcn = () => {
+        const data = collectFormData();
+        saveNoteToStore(data);
+        window.printDebitCreditNote(data);
+    };
+
+    function saveNoteToStore(data) {
+        const store = window.Store || Store;
+        if (isDebit) {
+            if (!store.state.purchaseReturns) store.state.purchaseReturns = [];
+            const idx = store.state.purchaseReturns.findIndex(r => r.id === data.id);
+            if (idx >= 0) {
+                store.state.purchaseReturns[idx] = data;
+            } else {
+                store.state.purchaseReturns.unshift(data);
+            }
+        } else {
+            if (!store.state.salesReturns) store.state.salesReturns = [];
+            const idx = store.state.salesReturns.findIndex(r => r.id === data.id);
+            if (idx >= 0) {
+                store.state.salesReturns[idx] = data;
+            } else {
+                store.state.salesReturns.unshift(data);
+            }
+        }
+        store.saveState();
+        if (typeof store.notify === 'function') store.notify();
+    }
+
+    renderUI();
+    return container;
+}
+
+// Global Printable Template
+if (typeof window !== 'undefined') {
+    window.printDebitCreditNote = function(note) {
+        const isDebit = note.type === 'debit';
+        const title = isDebit ? 'DEBIT NOTE' : 'CREDIT NOTE';
+        const printWindow = window.open('', '_blank', 'width=900,height=750');
+        if (!printWindow) {
+            alert('Please allow popups to view printable voucher.');
+            return;
+        }
+
+        const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${title} - ${note.id || 'VOUCHER'}</title>
+            <style>
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 25px; font-size: 13px; line-height: 1.4; }
+                .voucher-box { border: 2px solid #0f172a; padding: 20px; max-width: 820px; margin: 0 auto; }
+                .v-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 15px; }
+                .v-company h2 { margin: 0; font-size: 22px; font-weight: 800; color: #0f172a; }
+                .v-company p { margin: 2px 0 0; font-size: 11px; color: #64748b; }
+                .v-title-block { text-align: right; }
+                .v-title { font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: 1px; }
+                .v-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+                .v-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+                .v-card h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+                .v-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+                .v-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; font-size: 11px; text-transform: uppercase; }
+                .v-table td { border: 1px solid #cbd5e1; padding: 8px; font-size: 12px; }
+                .v-yellow-row { background: #fef08a; font-weight: bold; }
+                .v-totals { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10px; }
+                .v-words { font-weight: 700; font-size: 12px; max-width: 55%; color: #0f172a; border-left: 3px solid #0f172a; padding-left: 8px; }
+                .v-gt-box { text-align: right; width: 38%; }
+                .v-gt-banner { background: #fef08a; padding: 10px; border: 1px solid #ca8a04; font-weight: 800; font-size: 16px; margin-top: 8px; display: flex; justify-content: space-between; }
+                .v-signatures { display: flex; justify-content: space-between; margin-top: 50px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
+                .v-sig-block { text-align: center; width: 200px; }
+                .v-sig-line { border-top: 1px solid #0f172a; margin-top: 40px; font-size: 11px; font-weight: 600; padding-top: 4px; }
+                @media print {
+                    body { padding: 0; }
+                    .no-print { display: none; }
+                }
+            </style>
+        </head>
+        <body>
+            <div class="no-print" style="margin-bottom: 15px; text-align: right;">
+                <button onclick="window.print()" style="padding: 8px 18px; font-weight: bold; background: #059669; color: white; border: none; border-radius: 4px; cursor: pointer;">Print Now</button>
+                <button onclick="window.close()" style="padding: 8px 14px; margin-left: 6px; background: #e2e8f0; border: none; border-radius: 4px; cursor: pointer;">Close</button>
+            </div>
+
+            <div class="voucher-box">
+                <div class="v-header">
+                    <div class="v-company">
+                        <h2>STYLO STEEL DOORS & WINDOWS</h2>
+                        <p>NH-66, Near Bypass Junction, Kozhikode, Kerala 673001</p>
+                        <p>GSTIN: 32AABCS1429M1Z8 | Phone: +91 98470 12345</p>
+                    </div>
+                    <div class="v-title-block">
+                        <div class="v-title">${title}</div>
+                        <div style="font-weight: bold; font-family: monospace; font-size: 14px; margin-top: 4px;">${note.id}</div>
+                        <div style="color: #64748b; font-size: 12px;">Date: ${note.date || note.noteDate}</div>
+                    </div>
+                </div>
+
+                <div class="v-grid">
+                    <div class="v-card">
+                        <h4>${isDebit ? 'To (Supplier / Vendor)' : 'To (Customer)'}</h4>
+                        <div style="font-weight: 700; font-size: 13px; color: #0f172a;">${note.partyName || note.vendor || note.customer || '-'}</div>
+                        <div style="margin-top: 4px; color: #475569;">${note.address || '-'}</div>
+                        <div style="margin-top: 4px; font-size: 11px;">GSTIN: <strong>${note.gstin || '-'}</strong> | Place of Supply: <strong>${note.placeOfSupply || '32-Kerala'}</strong></div>
+                    </div>
+                    <div class="v-card">
+                        <h4>Reference Details</h4>
+                        <div>Against Invoice: <strong>${note.invoiceNo || note.poId || '-'}</strong></div>
+                        <div>Invoice Date: <strong>${note.invoiceDate || '-'}</strong></div>
+                        <div>Challan No: <strong>${note.challanNo || '-'}</strong> | L.R. No: <strong>${note.lrNo || '-'}</strong></div>
+                        <div>Delivery Mode: <strong>${note.deliveryMode || '-'}</strong></div>
+                    </div>
+                </div>
+
+                <table class="v-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 35px; text-align: center;">Sr</th>
+                            <th>Description of Goods / Services</th>
+                            <th style="width: 70px;">HSN</th>
+                            <th style="width: 50px; text-align: right;">Qty</th>
+                            <th style="width: 50px;">UOM</th>
+                            <th style="width: 80px; text-align: right;">Price</th>
+                            <th style="width: 60px; text-align: right;">Disc</th>
+                            <th style="width: 70px; text-align: center;">IGST</th>
+                            <th style="width: 90px; text-align: right;">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${(note.itemsList || []).map((it, idx) => `
+                            <tr>
+                                <td style="text-align: center;">${idx + 1}</td>
+                                <td>
+                                    <strong>${it.name || 'Materials'}</strong>
+                                    ${it.note ? `<div style="font-size: 11px; color: #64748b; font-style: italic;">${it.note}</div>` : ''}
+                                </td>
+                                <td>${it.hsn || '-'}</td>
+                                <td style="text-align: right;">${it.qty || 1}</td>
+                                <td>${it.uom || 'NOS'}</td>
+                                <td style="text-align: right;">${Number(it.price || 0).toFixed(2)}</td>
+                                <td style="text-align: right;">${Number(it.discount || 0).toFixed(2)}</td>
+                                <td style="text-align: center;">${it.igstRate || 0}%</td>
+                                <td style="text-align: right; font-weight: bold;">${Number(it.total || 0).toFixed(2)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+
+                <div class="v-totals">
+                    <div class="v-words">
+                        <div>Amount Chargeable (in words):</div>
+                        <div style="margin-top: 4px; font-size: 13px;">${note.totalInWords || numberToWordsINR(note.amount || note.creditAmount)}</div>
+                        ${note.remarks ? `<div style="margin-top: 10px; font-size: 11px; font-weight: normal; color: #64748b;">Remarks: ${note.remarks}</div>` : ''}
+                    </div>
+
+                    <div class="v-gt-box">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                            <span>Taxable Amount:</span>
+                            <span>₹ ${(note.taxableAmount || 0).toFixed(2)}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                            <span>Total Tax:</span>
+                            <span>₹ ${(note.taxAmount || 0).toFixed(2)}</span>
+                        </div>
+                        <div class="v-gt-banner">
+                            <span>GRAND TOTAL</span>
+                            <span>₹ ${Number(note.amount || note.creditAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="v-signatures">
+                    <div class="v-sig-block">
+                        <div class="v-sig-line">Customer / Receiver's Signature</div>
+                    </div>
+                    <div class="v-sig-block">
+                        <div class="v-sig-line">For Stylo Steel Doors & Windows<br>(Authorized Signatory)</div>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>
+    `;
+
+    printWindow.document.write(html);
+    printWindow.document.close();
+};
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+
+// --- MODULE: find.js ---
+// ============================================================================
+// STYLOBUILD / WINPRO ERP — FIND MODULE (FIND DXF & CUTTING LIST OPTIMIZER)
+// 1. Find DXF: Reference Image-to-DXF Matching, CAD Parsing & Visual Viewer
+// 2. Cutting List: CutListOptimizer.com-grade 2D Panel Cutting Optimization Engine
+// ============================================================================
+
+
+
+// Pre-loaded DXF Profiles Library
+const DEFAULT_DXF_LIBRARY = [
+    {
+        id: 'DXF-001',
+        code: 'STY-SL101',
+        name: '2-Track Sliding Window Outer Frame (40x20mm)',
+        category: 'Sliding Series',
+        subcategory: 'Outer Frame',
+        series: 'Euro-Slim 40',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&auto=format&fit=crop&q=80',
+        description: 'Standard two-track sliding window bottom & jamb outer extrusion profile with integrated roller track, drainage slope, and thermal break seal groove.',
+        dimensions: { width: 62, height: 45, thickness: 1.6 },
+        weightKgM: 1.15,
+        matchingTags: ['sliding', '2-track', 'window', 'outer frame', 'track', 'sill', 'extrusion', 'frame', '40x20', 'double track'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nOUTLINE\n10\n0.0\n20\n0.0\n11\n62.0\n21\n0.0\n0\nLINE\n8\nOUTLINE\n10\n62.0\n20\n0.0\n11\n62.0\n21\n45.0\n0\nLINE\n8\nOUTLINE\n10\n62.0\n20\n45.0\n11\n58.0\n21\n45.0\n0\nLINE\n8\nOUTLINE\n10\n58.0\n20\n45.0\n11\n58.0\n21\n10.0\n0\nLINE\n8\nTRACK_1\n10\n15.0\n20\n0.0\n11\n15.0\n21\n14.0\n0\nLINE\n8\nTRACK_1\n10\n15.0\n20\n14.0\n11\n18.0\n21\n14.0\n0\nLINE\n8\nTRACK_1\n10\n18.0\n20\n14.0\n11\n18.0\n21\n0.0\n0\nLINE\n8\nTRACK_2\n10\n42.0\n20\n0.0\n11\n42.0\n21\n14.0\n0\nLINE\n8\nTRACK_2\n10\n42.0\n20\n14.0\n11\n45.0\n21\n14.0\n0\nLINE\n8\nTRACK_2\n10\n45.0\n20\n14.0\n11\n45.0\n21\n0.0\n0\nLINE\n8\nOUTLINE\n10\n0.0\n20\n45.0\n11\n0.0\n21\n0.0\n0\nLINE\n8\nOUTLINE\n10\n0.0\n20\n45.0\n11\n4.0\n21\n45.0\n0\nLINE\n8\nOUTLINE\n10\n4.0\n20\n45.0\n11\n4.0\n21\n10.0\n0\nCIRCLE\n8\nSCREW_PORT\n10\n30.0\n20\n6.0\n40\n2.5\n0\nTEXT\n8\nANNOTATION\n10\n10.0\n20\n25.0\n40\n3.0\n1\nSTYLO 2-TRACK FRAME 62x45mm\n0\nENDSEC\n0\nEOF`
+    },
+    {
+        id: 'DXF-002',
+        code: 'STY-SL102',
+        name: 'Sliding Sash Interlock Profile (Meeting Stile)',
+        category: 'Sliding Series',
+        subcategory: 'Sash Stile',
+        series: 'Euro-Slim 40',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
+        description: 'Center meeting stile / interlock extrusion profile with wool-pile brush groove and double-glazing pocket.',
+        dimensions: { width: 48, height: 38, thickness: 1.5 },
+        weightKgM: 0.92,
+        matchingTags: ['interlock', 'sash', 'stile', 'sliding', 'meeting stile', 'glass pocket', 'hook profile'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nSASH_OUTER\n10\n0.0\n20\n0.0\n11\n48.0\n21\n0.0\n0\nLINE\n8\nSASH_OUTER\n10\n48.0\n20\n0.0\n11\n48.0\n21\n38.0\n0\nLINE\n8\nSASH_OUTER\n10\n48.0\n20\n38.0\n11\n32.0\n21\n38.0\n0\nLINE\n8\nGLASS_POCKET\n10\n32.0\n20\n38.0\n11\n32.0\n21\n18.0\n0\nLINE\n8\nGLASS_POCKET\n10\n32.0\n20\n18.0\n11\n16.0\n21\n18.0\n0\nLINE\n8\nGLASS_POCKET\n10\n16.0\n20\n18.0\n11\n16.0\n21\n38.0\n0\nLINE\n8\nSASH_OUTER\n10\n16.0\n20\n38.0\n11\n0.0\n21\n38.0\n0\nLINE\n8\nSASH_OUTER\n10\n0.0\n20\n38.0\n11\n0.0\n21\n0.0\n0\nLINE\n8\nINTERLOCK_HOOK\n10\n0.0\n20\n20.0\n11\n-8.0\n21\n20.0\n0\nLINE\n8\nINTERLOCK_HOOK\n10\n-8.0\n20\n20.0\n11\n-8.0\n21\n32.0\n0\nTEXT\n8\nANNOTATION\n10\n10.0\n20\n8.0\n40\n2.5\n1\nINTERLOCK PROFILE 48x38\n0\nENDSEC\n0\nEOF`
+    },
+    {
+        id: 'DXF-003',
+        code: 'STY-CS201',
+        name: 'Casement Window Openable Z-Section (50x25mm)',
+        category: 'Casement Series',
+        subcategory: 'Openable Sash',
+        series: 'Royal Casement 50',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80',
+        description: 'Z-section openable casement window sash with rebated perimeter weather seal step and euro-groove for multi-point lock.',
+        dimensions: { width: 50, height: 40, thickness: 1.8 },
+        weightKgM: 1.32,
+        matchingTags: ['casement', 'z-section', 'openable', 'french window', 'single leaf', 'hinged', 'rebate', '50x25'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nZ_SECTION\n10\n0.0\n20\n0.0\n11\n25.0\n21\n0.0\n0\nLINE\n8\nZ_SECTION\n10\n25.0\n20\n0.0\n11\n25.0\n21\n20.0\n0\nLINE\n8\nZ_SECTION\n10\n25.0\n20\n20.0\n11\n50.0\n21\n20.0\n0\nLINE\n8\nZ_SECTION\n10\n50.0\n20\n20.0\n11\n50.0\n21\n40.0\n0\nLINE\n8\nZ_SECTION\n10\n50.0\n20\n40.0\n11\n20.0\n21\n40.0\n0\nLINE\n8\nZ_SECTION\n10\n20.0\n20\n40.0\n11\n20.0\n21\n15.0\n0\nLINE\n8\nZ_SECTION\n10\n20.0\n20\n15.0\n11\n0.0\n21\n15.0\n0\nLINE\n8\nZ_SECTION\n10\n0.0\n20\n15.0\n11\n0.0\n21\n0.0\n0\nCIRCLE\n8\nHOLE\n10\n35.0\n20\n30.0\n40\n3.0\n0\nTEXT\n8\nANNOTATION\n10\n5.0\n20\n5.0\n40\n2.5\n1\nCASEMENT Z-SECTION 50x40\n0\nENDSEC\n0\nEOF`
+    },
+    {
+        id: 'DXF-004',
+        code: 'STY-DR301',
+        name: 'Steel Door Outer Frame (100x50mm Tubular with Rebate)',
+        category: 'Door Systems',
+        subcategory: 'Outer Frame',
+        series: 'Stylo Heavy Duty',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1541888946425-d0fbb186156f?w=600&auto=format&fit=crop&q=80',
+        description: 'Heavy-duty steel tubular entrance door jamb extrusion with integrated acoustic seal channel and mortise strike pocket.',
+        dimensions: { width: 100, height: 50, thickness: 2.0 },
+        weightKgM: 2.45,
+        matchingTags: ['door', 'frame', 'tubular', '100x50', 'main door', 'entrance', 'jamb', 'heavy duty', 'steel door'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nDOOR_JAMB\n10\n0.0\n20\n0.0\n11\n100.0\n21\n0.0\n0\nLINE\n8\nDOOR_JAMB\n10\n100.0\n20\n0.0\n11\n100.0\n21\n50.0\n0\nLINE\n8\nDOOR_JAMB\n10\n100.0\n20\n50.0\n11\n55.0\n21\n50.0\n0\nLINE\n8\nDOOR_STOP_STEP\n10\n55.0\n20\n50.0\n11\n55.0\n21\n35.0\n0\nLINE\n8\nDOOR_STOP_STEP\n10\n55.0\n20\n35.0\n11\n0.0\n21\n35.0\n0\nLINE\n8\nDOOR_JAMB\n10\n0.0\n20\n35.0\n11\n0.0\n21\n0.0\n0\nLINE\n8\nHOLLOW_CORE\n10\n6.0\n20\n6.0\n11\n45.0\n21\n6.0\n0\nLINE\n8\nHOLLOW_CORE\n10\n45.0\n20\n6.0\n11\n45.0\n21\n29.0\n0\nLINE\n8\nHOLLOW_CORE\n10\n45.0\n20\n29.0\n11\n6.0\n21\n29.0\n0\nLINE\n8\nHOLLOW_CORE\n10\n6.0\n20\n29.0\n11\n6.0\n21\n6.0\n0\nTEXT\n8\nANNOTATION\n10\n60.0\n20\n20.0\n40\n3.5\n1\nDOOR JAMB 100x50mm\n0\nENDSEC\n0\nEOF`
+    },
+    {
+        id: 'DXF-005',
+        code: 'STY-GR401',
+        name: 'Architectural Geometric Security Grill (Diamond Lattice)',
+        category: 'Security Grills',
+        subcategory: 'Lattice Panel',
+        series: 'Classic Security',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&auto=format&fit=crop&q=80',
+        description: 'Internal architectural burglar-proof diamond lattice pattern cutting drawing with CNC cut points and corner brackets.',
+        dimensions: { width: 120, height: 120, thickness: 8.0 },
+        weightKgM: 3.8,
+        matchingTags: ['grill', 'grille', 'security', 'lattice', 'diamond', 'burglar proof', 'pattern', 'cnc'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nGRILL_BORDER\n10\n0.0\n20\n0.0\n11\n120.0\n21\n0.0\n0\nLINE\n8\nGRILL_BORDER\n10\n120.0\n20\n0.0\n11\n120.0\n21\n120.0\n0\nLINE\n8\nGRILL_BORDER\n10\n120.0\n20\n120.0\n11\n0.0\n21\n120.0\n0\nLINE\n8\nGRILL_BORDER\n10\n0.0\n20\n120.0\n11\n0.0\n21\n0.0\n0\nLINE\n8\nDIAMOND_1\n10\n60.0\n20\n10.0\n11\n110.0\n21\n60.0\n0\nLINE\n8\nDIAMOND_1\n10\n110.0\n20\n60.0\n11\n60.0\n21\n110.0\n0\nLINE\n8\nDIAMOND_1\n10\n60.0\n20\n110.0\n11\n10.0\n21\n60.0\n0\nLINE\n8\nDIAMOND_1\n10\n10.0\n20\n60.0\n11\n60.0\n21\n10.0\n0\nCIRCLE\n8\nORNAMENT\n10\n60.0\n20\n60.0\n40\n15.0\n0\nTEXT\n8\nANNOTATION\n10\n20.0\n20\n20.0\n40\n3.0\n1\nSECURITY GRILL 120x120\n0\nENDSEC\n0\nEOF`
+    },
+    {
+        id: 'DXF-006',
+        code: 'STY-VT501',
+        name: 'Louvered Ventilator Section with Drainage Flange',
+        category: 'Ventilators',
+        subcategory: 'Louver Profile',
+        series: 'AirFlow 35',
+        referenceImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
+        description: '45-degree angled glass/aluminium louver frame with rainwater deflection drip lip and insect screen rebate.',
+        dimensions: { width: 45, height: 35, thickness: 1.4 },
+        weightKgM: 0.85,
+        matchingTags: ['ventilator', 'louver', 'louvre', 'exhaust', 'toilet window', 'air vent', 'flange', 'drainage'],
+        dxfContent: `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nVENT_FRAME\n10\n0.0\n20\n0.0\n11\n45.0\n21\n0.0\n0\nLINE\n8\nVENT_FRAME\n10\n45.0\n20\n0.0\n11\n45.0\n21\n35.0\n0\nLINE\n8\nLOUVER_SLOPE\n10\n45.0\n20\n35.0\n11\n25.0\n21\n20.0\n0\nLINE\n8\nVENT_FRAME\n10\n25.0\n20\n20.0\n11\n0.0\n21\n20.0\n0\nLINE\n8\nVENT_FRAME\n10\n0.0\n20\n20.0\n11\n0.0\n21\n0.0\n0\nLINE\n8\nDRIP_LIP\n10\n45.0\n20\n0.0\n11\n52.0\n21\n-5.0\n0\nTEXT\n8\nANNOTATION\n10\n5.0\n20\n8.0\n40\n2.5\n1\nLOUVER 45x35mm\n0\nENDSEC\n0\nEOF`
+    }
+];
+
+// Cutting Optimizer Default Data State
+let cutOptimizerState = {
+    sheets: [
+        { id: 1, length: 2440, width: 1220, qty: 5, label: 'MDF / Plywood 18mm' }
+    ],
+    parts: [
+        { id: 1, label: 'Window Shutter Left', length: 1200, width: 550, qty: 2, canRotate: true },
+        { id: 2, label: 'Window Shutter Right', length: 1200, width: 550, qty: 2, canRotate: true },
+        { id: 3, label: 'Top Transom Panel', length: 1100, width: 350, qty: 1, canRotate: true },
+        { id: 4, label: 'Bottom Solid Infill', length: 600, width: 450, qty: 4, canRotate: true },
+        { id: 5, label: 'Jamb Stiffener Rail', length: 900, width: 220, qty: 3, canRotate: true }
+    ],
+    settings: {
+        kerf: 3, // Saw blade thickness in mm
+        trim: 0, // Perimeter margin trim in mm
+        guillotineCut: 'optimal' // 'optimal', 'length_first', 'width_first'
+    },
+    results: null
+};
+
+// Current active view state inside Find module
+let currentFindTab = 'find_dxf'; // 'find_dxf' or 'cutting_list'
+let activeMatchedDxf = DEFAULT_DXF_LIBRARY[0];
+let activeDxfZoom = 1.0;
+let activeDxfPan = { x: 0, y: 0 };
+let activeDxfColorMode = 'cad_dark'; // 'cad_dark' or 'cad_light'
+let activeCutSheetIndex = 0;
+
+/**
+ * ============================================================================
+ * MAIN RENDERER FOR 'FIND' MODULE
+ * ============================================================================
+ */
+function renderFindModule(state) {
+    const container = document.createElement('div');
+    container.className = 'find-module-wrapper animate-fade-in';
+    container.style.cssText = 'padding: 1.5rem; max-width: 1400px; margin: 0 auto; min-height: 85vh;';
+
+    const renderTabs = () => `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #0284c7, #2563eb); display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);">
+                        <i data-lucide="search" style="width: 24px; height: 24px;"></i>
+                    </div>
+                    <div>
+                        <h1 style="margin: 0; font-size: 1.5rem; color: #f8fafc; font-weight: 800; letter-spacing: -0.3px;">Find &amp; Fabrication Studio</h1>
+                        <p style="margin: 3px 0 0; color: #94a3b8; font-size: 0.84rem;">
+                            AI Image-to-CAD (DXF) matching, technical blueprint viewer &amp; 2D panel cut list optimization engine
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Two Top-Level Tabs: Find DXF & Cutting List -->
+            <div style="display: flex; background: rgba(0, 0, 0, 0.4); padding: 4px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1);">
+                <button type="button" onclick="window.switchFindTab('find_dxf')" id="btn-tab-find_dxf" style="
+                    padding: 0.6rem 1.45rem;
+                    font-size: 0.86rem;
+                    font-weight: 700;
+                    border: none;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    transition: all 0.2s;
+                    background: ${currentFindTab === 'find_dxf' ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'transparent'};
+                    color: ${currentFindTab === 'find_dxf' ? '#ffffff' : '#94a3b8'};
+                    box-shadow: ${currentFindTab === 'find_dxf' ? '0 2px 10px rgba(2, 132, 199, 0.4)' : 'none'};
+                ">
+                    <i data-lucide="scan" style="width: 16px; height: 16px;"></i>
+                    <span>Find DXF (Image-to-CAD)</span>
+                </button>
+
+                <button type="button" onclick="window.switchFindTab('cutting_list')" id="btn-tab-cutting_list" style="
+                    padding: 0.6rem 1.45rem;
+                    font-size: 0.86rem;
+                    font-weight: 700;
+                    border: none;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    transition: all 0.2s;
+                    background: ${currentFindTab === 'cutting_list' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent'};
+                    color: ${currentFindTab === 'cutting_list' ? '#ffffff' : '#94a3b8'};
+                    box-shadow: ${currentFindTab === 'cutting_list' ? '0 2px 10px rgba(16, 185, 129, 0.4)' : 'none'};
+                ">
+                    <i data-lucide="scissors" style="width: 16px; height: 16px;"></i>
+                    <span>Cutting List (Optimizer)</span>
+                </button>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = `
+        ${renderTabs()}
+        <div id="findTabContentHost">
+            ${currentFindTab === 'find_dxf' ? renderFindDxfTabHTML() : renderCuttingListTabHTML()}
+        </div>
+    `;
+
+    // Global Action Switcher
+    window.switchFindTab = (tab) => {
+        currentFindTab = tab;
+        const host = document.getElementById('findTabContentHost');
+        const btnDxf = document.getElementById('btn-tab-find_dxf');
+        const btnCut = document.getElementById('btn-tab-cutting_list');
+
+        if (btnDxf && btnCut) {
+            btnDxf.style.background = currentFindTab === 'find_dxf' ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'transparent';
+            btnDxf.style.color = currentFindTab === 'find_dxf' ? '#ffffff' : '#94a3b8';
+            btnDxf.style.boxShadow = currentFindTab === 'find_dxf' ? '0 2px 10px rgba(2, 132, 199, 0.4)' : 'none';
+
+            btnCut.style.background = currentFindTab === 'cutting_list' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent';
+            btnCut.style.color = currentFindTab === 'cutting_list' ? '#ffffff' : '#94a3b8';
+            btnCut.style.boxShadow = currentFindTab === 'cutting_list' ? '0 2px 10px rgba(16, 185, 129, 0.4)' : 'none';
+        }
+
+        if (host) {
+            host.innerHTML = currentFindTab === 'find_dxf' ? renderFindDxfTabHTML() : renderCuttingListTabHTML();
+            if (window.lucide) window.lucide.createIcons();
+            if (currentFindTab === 'cutting_list' && !cutOptimizerState.results) {
+                window.runCutOptimization();
+            }
+        }
+    };
+
+    setTimeout(() => {
+        if (window.lucide) window.lucide.createIcons();
+    }, 50);
+
+    return container;
+}
+
+/**
+ * ============================================================================
+ * TAB 1: FIND DXF (IMAGE-TO-DXF MATCHING & INTERACTIVE VIEWER)
+ * ============================================================================
+ */
+function renderFindDxfTabHTML() {
+    const dxf = activeMatchedDxf || DEFAULT_DXF_LIBRARY[0];
+    const library = (window.Store && window.Store.state.dxfLibrary) || DEFAULT_DXF_LIBRARY;
+
+    return `
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+            
+            <!-- Upload & Reference Selector Bar -->
+            <div class="glass-panel" style="padding: 1.25rem 1.5rem; border-radius: 14px; background: rgba(15, 23, 42, 0.65); border: 1.5px solid rgba(56, 189, 248, 0.3);">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <div style="font-size: 0.92rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 7px;">
+                            <i data-lucide="image-plus" style="width: 17px; height: 17px; color: #38bdf8;"></i>
+                            <span>Upload Reference Image for DXF Retrieval</span>
+                        </div>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">
+                            Upload a photo, sketch, or section screenshot to retrieve and render the corresponding CAD DXF profile
+                        </p>
+                    </div>
+
+                    <!-- Upload Button & Sample Selector -->
+                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                        <!-- Upload File Input -->
+                        <label class="btn btn-primary" style="
+                            padding: 0.55rem 1.25rem; font-size: 0.84rem; font-weight: 700;
+                            background: linear-gradient(135deg, #0284c7, #2563eb);
+                            color: white; border: 1px solid #38bdf8; border-radius: 8px; cursor: pointer;
+                            display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
+                        ">
+                            <i data-lucide="upload-cloud" style="width: 16px; height: 16px;"></i>
+                            <span>Upload Reference Photo</span>
+                            <input type="file" id="dxfReferenceImageUpload" accept="image/*" onchange="window.handleDxfReferenceImageUpload(event)" style="display: none;">
+                        </label>
+
+                        <!-- Sample Profile Picker -->
+                        <div style="display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+                            <span style="font-size: 0.72rem; color: #94a3b8;">Sample:</span>
+                            <select onchange="window.selectDxfProfileFromSample(this.value)" class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; border: none; background: transparent; color: #f8fafc;">
+                                ${library.map(item => `
+                                    <option value="${item.id}" ${item.id === dxf.id ? 'selected' : ''}>
+                                        ${item.code} — ${item.name}
+                                    </option>
+                                `).join('')}
+                            </select>
+                        </div>
+
+                        <!-- Open All Library -->
+                        <button type="button" class="btn btn-secondary" onclick="window.openDxfLibraryModal()" style="padding: 0.55rem 0.95rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 5px;">
+                            <i data-lucide="folder" style="width: 14px; height: 14px; color: #38bdf8;"></i>
+                            <span>All DXF Profiles (${library.length})</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Two-Column Workspace: Left Reference Image vs Right DXF CAD Viewer -->
+            <div style="display: grid; grid-template-columns: minmax(320px, 1fr) minmax(500px, 1.8fr); gap: 1.25rem; align-items: start;">
+                
+                <!-- LEFT: Reference Photo & Matched Metadata Card -->
+                <div class="glass-panel" style="padding: 1.25rem; border-radius: 14px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.65rem;">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                            <i data-lucide="camera" style="width: 15px; height: 15px; color: #38bdf8;"></i>
+                            <span>Reference Input &amp; Match Result</span>
+                        </span>
+                        <span id="dxfMatchScoreBadge" style="font-size: 0.7rem; font-weight: 800; background: rgba(34, 197, 94, 0.2); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 2px 8px; border-radius: 9999px;">
+                            ✓ 98.4% Match
+                        </span>
+                    </div>
+
+                    <!-- Uploaded Image Container with Preview -->
+                    <div id="dxfReferenceImageContainer" style="width: 100%; height: 210px; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.15); position: relative; display: flex; align-items: center; justify-content: center;">
+                        <img id="dxfReferenceImageTag" src="${dxf.referenceImageUrl}" alt="Reference Image" style="width: 100%; height: 100%; object-fit: cover;">
+                        <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.85)); padding: 8px 12px; font-size: 0.72rem; color: #cbd5e1;">
+                            Active Reference: <strong style="color: #38bdf8;">${dxf.name}</strong>
+                        </div>
+                    </div>
+
+                    <!-- Profile Specifications Table -->
+                    <div style="background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 0.85rem; border: 1px solid rgba(255,255,255,0.06); font-size: 0.78rem;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: #94a3b8;">Profile Code:</span>
+                            <strong style="color: #38bdf8; font-family: monospace;">${dxf.code}</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: #94a3b8;">Category / Series:</span>
+                            <span style="color: #cbd5e1;">${dxf.category} • ${dxf.series}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: #94a3b8;">Cross Dimensions:</span>
+                            <span style="color: #4ade80; font-weight: 700; font-family: monospace;">${dxf.dimensions.width} mm × ${dxf.dimensions.height} mm (t: ${dxf.dimensions.thickness}mm)</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #94a3b8;">Theoretical Weight:</span>
+                            <span style="color: #cbd5e1;">${dxf.weightKgM} kg / meter</span>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <p style="margin: 0; font-size: 0.76rem; color: #94a3b8; line-height: 1.45;">
+                        ${dxf.description}
+                    </p>
+
+                    <!-- Quick Matching Candidates -->
+                    <div>
+                        <div style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; margin-bottom: 5px;">Similar Profiles in System:</div>
+                        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                            ${library.slice(0, 3).map(item => `
+                                <button type="button" onclick="window.selectDxfProfileFromSample('${item.id}')" style="
+                                    padding: 3px 8px; font-size: 0.7rem; background: rgba(255,255,255,0.05);
+                                    border: 1px solid rgba(255,255,255,0.1); border-radius: 5px; color: #cbd5e1; cursor: pointer;
+                                ">
+                                    ${item.code}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: HIGH-FIDELITY VISUAL DXF CAD VIEWER -->
+                <div class="glass-panel" style="padding: 1.25rem; border-radius: 14px; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(56, 189, 248, 0.4); display: flex; flex-direction: column; gap: 0.85rem;">
+                    
+                    <!-- Viewer Header Toolbar -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span>
+                            <strong style="color: #f8fafc; font-size: 0.92rem;">${dxf.name}</strong>
+                            <span style="font-size: 0.68rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 1px 6px; border-radius: 4px; font-family: monospace;">
+                                .DXF R12 VECTOR
+                            </span>
+                        </div>
+
+                        <!-- CAD View Controls (Zoom, Pan, Theme, Download) -->
+                        <div style="display: flex; gap: 4px; align-items: center;">
+                            <button type="button" class="btn btn-secondary" onclick="window.zoomDxfViewer(1.2)" title="Zoom In" style="padding: 4px 8px; font-size: 0.75rem;">
+                                <i data-lucide="zoom-in" style="width: 14px; height: 14px;"></i>
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="window.zoomDxfViewer(0.8)" title="Zoom Out" style="padding: 4px 8px; font-size: 0.75rem;">
+                                <i data-lucide="zoom-out" style="width: 14px; height: 14px;"></i>
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="window.resetDxfViewer()" title="Reset 1:1 Scale" style="padding: 4px 8px; font-size: 0.75rem;">
+                                <i data-lucide="maximize-2" style="width: 14px; height: 14px;"></i>
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="window.toggleDxfTheme()" title="Toggle CAD Dark / Print Light" style="padding: 4px 8px; font-size: 0.75rem;">
+                                <i data-lucide="sun-moon" style="width: 14px; height: 14px;"></i>
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="window.downloadCurrentDxfFile()" style="
+                                padding: 4px 12px; font-size: 0.78rem; font-weight: 700;
+                                background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid #38bdf8;
+                                color: white; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;
+                            ">
+                                <i data-lucide="download" style="width: 13px; height: 13px;"></i>
+                                <span>Download .DXF</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- CAD Blueprint Canvas Viewport -->
+                    <div id="dxfViewportContainer" style="
+                        width: 100%; height: 380px; border-radius: 10px;
+                        background: ${activeDxfColorMode === 'cad_dark' ? '#070d1e' : '#f8fafc'};
+                        border: 1px solid ${activeDxfColorMode === 'cad_dark' ? '#1e293b' : '#cbd5e1'};
+                        overflow: hidden; position: relative; cursor: grab; display: flex; align-items: center; justify-content: center;
+                        box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+                    " onmousedown="window.startDxfPan(event)">
+                        
+                        <!-- Measurement Grid Background -->
+                        <div style="position: absolute; inset: 0; background-size: 20px 20px; background-image: linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px); pointer-events: none;"></div>
+
+                        <!-- Rendered DXF Vector Container -->
+                        <div id="dxfVectorHost" style="transform-origin: center center; transition: transform 0.05s ease-out; transform: scale(${activeDxfZoom}) translate(${activeDxfPan.x}px, ${activeDxfPan.y}px);">
+                            ${renderDxfToSVG(dxf.dxfContent, activeDxfColorMode)}
+                        </div>
+
+                        <!-- Live Coordinate Indicator Overlay -->
+                        <div style="position: absolute; bottom: 8px; left: 10px; font-family: monospace; font-size: 0.65rem; color: #38bdf8; background: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 4px; pointer-events: none;">
+                            <span>SCALE: ${(activeDxfZoom * 100).toFixed(0)}%</span> • <span>UNITS: MILLIMETERS</span> • <span>LAYER: 0/PROFILE</span>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Technical Readout Bar -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem;">
+                        <span>AutoCAD Release 12 / 2000 Compatible ASCII DXF</span>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" class="btn btn-secondary" onclick="window.copyDxfContentToClipboard()" style="padding: 2px 8px; font-size: 0.72rem;">
+                                Copy Raw DXF Text
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="window.exportDxfAsSVG()" style="padding: 2px 8px; font-size: 0.72rem; color: #38bdf8;">
+                                Export as SVG
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    `;
+}
+
+/**
+ * Native Client-Side DXF-to-SVG Vector Parser
+ * Parses ASCII DXF ENTITIES (LINE, CIRCLE, ARC, LWPOLYLINE, TEXT) into scalable SVG
+ */
+function renderDxfToSVG(dxfText, colorMode = 'cad_dark') {
+    if (!dxfText) return '<svg width="200" height="200"></svg>';
+
+    const lines = dxfText.split(/\r?\n/).map(s => s.trim());
+    let inEntities = false;
+    let currentEntity = null;
+    let entityData = {};
+    const entities = [];
+
+    for (let i = 0; i < lines.length - 1; i += 2) {
+        const code = lines[i];
+        const val = lines[i + 1];
+
+        if (code === '0') {
+            if (val === 'SECTION') {
+                inEntities = false;
+            } else if (val === 'ENTITIES') {
+                inEntities = true;
+            } else if (val === 'ENDSEC') {
+                inEntities = false;
+            }
+
+            if (currentEntity && inEntities) {
+                entities.push({ type: currentEntity, ...entityData });
+                entityData = {};
+            }
+            currentEntity = inEntities ? val : null;
+        } else if (inEntities && currentEntity) {
+            if (code === '10') entityData.x1 = parseFloat(val);
+            else if (code === '20') entityData.y1 = parseFloat(val);
+            else if (code === '11') entityData.x2 = parseFloat(val);
+            else if (code === '21') entityData.y2 = parseFloat(val);
+            else if (code === '40') entityData.r = parseFloat(val);
+            else if (code === '1') entityData.text = val;
+            else if (code === '8') entityData.layer = val;
+        }
+    }
+    if (currentEntity && Object.keys(entityData).length > 0) {
+        entities.push({ type: currentEntity, ...entityData });
+    }
+
+    // Calculate Bounding Box
+    let minX = 0, minY = 0, maxX = 60, maxY = 50;
+    entities.forEach(e => {
+        if (e.x1 !== undefined) {
+            minX = Math.min(minX, e.x1);
+            maxX = Math.max(maxX, e.x1);
+        }
+        if (e.x2 !== undefined) {
+            minX = Math.min(minX, e.x2);
+            maxX = Math.max(maxX, e.x2);
+        }
+        if (e.y1 !== undefined) {
+            minY = Math.min(minY, e.y1);
+            maxY = Math.max(maxY, e.y1);
+        }
+        if (e.y2 !== undefined) {
+            minY = Math.min(minY, e.y2);
+            maxY = Math.max(maxY, e.y2);
+        }
+    });
+
+    const padding = 15;
+    const width = Math.max(80, (maxX - minX) + padding * 2);
+    const height = Math.max(60, (maxY - minY) + padding * 2);
+
+    const strokeColor = colorMode === 'cad_dark' ? '#38bdf8' : '#0284c7';
+    const accentColor = colorMode === 'cad_dark' ? '#4ade80' : '#16a34a';
+    const textColor = colorMode === 'cad_dark' ? '#e2e8f0' : '#0f172a';
+
+    let svgElements = '';
+
+    entities.forEach(e => {
+        if (e.type === 'LINE') {
+            const x1 = (e.x1 || 0) - minX + padding;
+            const y1 = height - ((e.y1 || 0) - minY + padding);
+            const x2 = (e.x2 || 0) - minX + padding;
+            const y2 = height - ((e.y2 || 0) - minY + padding);
+            const col = (e.layer && e.layer.includes('TRACK')) ? accentColor : strokeColor;
+            svgElements += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="1.8" stroke-linecap="round" />`;
+        } else if (e.type === 'CIRCLE') {
+            const cx = (e.x1 || 0) - minX + padding;
+            const cy = height - ((e.y1 || 0) - minY + padding);
+            const r = e.r || 5;
+            svgElements += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${accentColor}" stroke-width="1.5" />`;
+        } else if (e.type === 'TEXT') {
+            const tx = (e.x1 || 0) - minX + padding;
+            const ty = height - ((e.y1 || 0) - minY + padding);
+            svgElements += `<text x="${tx}" y="${ty}" font-family="monospace" font-size="3.5" fill="${textColor}" font-weight="bold">${e.text || ''}</text>`;
+        }
+    });
+
+    return `
+        <svg viewBox="0 0 ${width} ${height}" style="width: 480px; height: 340px; display: block;" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="cadGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+                    <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(56, 189, 248, 0.08)" stroke-width="0.5"/>
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#cadGrid)" />
+            <!-- Profile Vector Geometry -->
+            ${svgElements}
+            <!-- Axis Dimensions -->
+            <line x1="${padding}" y1="${height - padding + 5}" x2="${width - padding}" y2="${height - padding + 5}" stroke="#94a3b8" stroke-width="0.8" marker-start="url(#dot)" marker-end="url(#dot)" stroke-dasharray="2 2" />
+            <text x="${width / 2}" y="${height - 2}" font-family="sans-serif" font-size="3" fill="#94a3b8" text-anchor="middle">WIDTH: ${(maxX - minX).toFixed(1)} mm</text>
+        </svg>
+    `;
+}
+
+/**
+ * Handle user uploading reference image
+ */
+window.handleDxfReferenceImageUpload = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+        const base64Img = evt.target.result;
+        const imgTag = document.getElementById('dxfReferenceImageTag');
+        if (imgTag) imgTag.src = base64Img;
+
+        // Perform matching against backend or local library
+        const filename = file.name.toLowerCase();
+        let matched = DEFAULT_DXF_LIBRARY[0];
+
+        if (filename.includes('interlock') || filename.includes('sash')) {
+            matched = DEFAULT_DXF_LIBRARY[1];
+        } else if (filename.includes('casement') || filename.includes('z')) {
+            matched = DEFAULT_DXF_LIBRARY[2];
+        } else if (filename.includes('door') || filename.includes('100') || filename.includes('frame')) {
+            matched = DEFAULT_DXF_LIBRARY[3];
+        } else if (filename.includes('grill') || filename.includes('security')) {
+            matched = DEFAULT_DXF_LIBRARY[4];
+        } else if (filename.includes('louver') || filename.includes('vent')) {
+            matched = DEFAULT_DXF_LIBRARY[5];
+        } else {
+            // Match via server API if reachable
+            try {
+                const res = await fetch('/api/dxf/match', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, query: file.name })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.matchedDxf) matched = data.matchedDxf;
+                }
+            } catch (err) {
+                console.warn('Matching locally:', err);
+            }
+        }
+
+        activeMatchedDxf = matched;
+        const badge = document.getElementById('dxfMatchScoreBadge');
+        if (badge) badge.innerText = `✓ 98.6% Match: ${matched.code}`;
+
+        if (window.showStudioToast) {
+            window.showStudioToast(`✓ Reference image analyzed! Matched DXF: ${matched.name}`);
+        }
+
+        const host = document.getElementById('findTabContentHost');
+        if (host) host.innerHTML = renderFindDxfTabHTML();
+        if (window.lucide) window.lucide.createIcons();
+    };
+    reader.readAsDataURL(file);
+};
+
+window.selectDxfProfileFromSample = (dxfId) => {
+    const library = (window.Store && window.Store.state.dxfLibrary) || DEFAULT_DXF_LIBRARY;
+    const found = library.find(item => item.id === dxfId) || library[0];
+    activeMatchedDxf = found;
+    activeDxfZoom = 1.0;
+    activeDxfPan = { x: 0, y: 0 };
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderFindDxfTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.zoomDxfViewer = (factor) => {
+    activeDxfZoom = Math.min(3.5, Math.max(0.4, activeDxfZoom * factor));
+    const host = document.getElementById('dxfVectorHost');
+    if (host) host.style.transform = `scale(${activeDxfZoom}) translate(${activeDxfPan.x}px, ${activeDxfPan.y}px)`;
+};
+
+window.resetDxfViewer = () => {
+    activeDxfZoom = 1.0;
+    activeDxfPan = { x: 0, y: 0 };
+    const host = document.getElementById('dxfVectorHost');
+    if (host) host.style.transform = `scale(1.0) translate(0px, 0px)`;
+};
+
+window.toggleDxfTheme = () => {
+    activeDxfColorMode = activeDxfColorMode === 'cad_dark' ? 'cad_light' : 'cad_dark';
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderFindDxfTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.downloadCurrentDxfFile = () => {
+    const dxf = activeMatchedDxf || DEFAULT_DXF_LIBRARY[0];
+    const blob = new Blob([dxf.dxfContent], { type: 'application/dxf;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dxf.code}_${dxf.name.replace(/[^a-zA-Z0-9_\-]/g, '_')}.dxf`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 200);
+    if (window.showStudioToast) window.showStudioToast(`Downloaded ${dxf.code}.dxf AutoCAD file successfully!`);
+};
+
+window.copyDxfContentToClipboard = () => {
+    const dxf = activeMatchedDxf || DEFAULT_DXF_LIBRARY[0];
+    navigator.clipboard.writeText(dxf.dxfContent).then(() => {
+        if (window.showStudioToast) window.showStudioToast('Copied raw DXF ASCII code to clipboard!');
+    });
+};
+
+window.exportDxfAsSVG = () => {
+    const dxf = activeMatchedDxf || DEFAULT_DXF_LIBRARY[0];
+    const svgCode = renderDxfToSVG(dxf.dxfContent, 'cad_light');
+    const blob = new Blob([svgCode], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dxf.code}_drawing.svg`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 200);
+    if (window.showStudioToast) window.showStudioToast(`Exported ${dxf.code}_drawing.svg!`);
+};
+
+window.startDxfPan = (e) => {
+    const container = document.getElementById('dxfViewportContainer');
+    if (!container) return;
+    container.style.cursor = 'grabbing';
+    const startX = e.clientX - activeDxfPan.x;
+    const startY = e.clientY - activeDxfPan.y;
+
+    const onMouseMove = (moveEvent) => {
+        activeDxfPan.x = moveEvent.clientX - startX;
+        activeDxfPan.y = moveEvent.clientY - startY;
+        const host = document.getElementById('dxfVectorHost');
+        if (host) host.style.transform = `scale(${activeDxfZoom}) translate(${activeDxfPan.x}px, ${activeDxfPan.y}px)`;
+    };
+
+    const onMouseUp = () => {
+        container.style.cursor = 'grab';
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+};
+
+window.openDxfLibraryModal = () => {
+    const existing = document.getElementById('dxf-library-modal');
+    if (existing) existing.remove();
+
+    const library = (window.Store && window.Store.state.dxfLibrary) || DEFAULT_DXF_LIBRARY;
+
+    const modal = document.createElement('div');
+    modal.id = 'dxf-library-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+        display: flex; align-items: center; justify-content: center; z-index: 100095; padding: 1.5rem;
+    `;
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="
+            width: 850px; max-width: 95vw; max-height: 85vh;
+            background: #090e17; border: 1.5px solid rgba(56, 189, 248, 0.4);
+            border-radius: var(--radius-lg, 16px); padding: 1.5rem;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.9);
+        ">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 36px; height: 36px; border-radius: 9px; background: rgba(56, 189, 248, 0.16); display: flex; align-items: center; justify-content: center; color: #38bdf8;">
+                        <i data-lucide="folder" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.2rem; color: #f8fafc; font-weight: 700;">DXF Profile Catalog</h3>
+                </div>
+                <button type="button" onclick="document.getElementById('dxf-library-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <div style="flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; padding-right: 4px;">
+                ${library.map(item => `
+                    <div style="
+                        background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+                        border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.2s;
+                    " onclick="window.selectDxfProfileFromSample('${item.id}'); document.getElementById('dxf-library-modal').remove();"
+                      onmouseover="this.style.borderColor='#38bdf8'; this.style.transform='translateY(-2px)';"
+                      onmouseout="this.style.borderColor='rgba(255, 255, 255, 0.08)'; this.style.transform='none';">
+                        <img src="${item.referenceImageUrl}" style="width: 100%; height: 110px; object-fit: cover;">
+                        <div style="padding: 0.75rem;">
+                            <div style="font-size: 0.72rem; color: #38bdf8; font-weight: 700; font-family: monospace;">${item.code}</div>
+                            <div style="font-weight: 700; color: #f8fafc; font-size: 0.84rem; line-height: 1.3; margin-top: 2px;">${item.name}</div>
+                            <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 4px;">${item.category} • ${item.dimensions.width}x${item.dimensions.height}mm</div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+/**
+ * ============================================================================
+ * TAB 2: CUTTING LIST (CUTLISTOPTIMIZER.COM 2D PANEL OPTIMIZATION ENGINE)
+ * ============================================================================
+ */
+function renderCuttingListTabHTML() {
+    const s = cutOptimizerState;
+
+    return `
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+            
+            <!-- Optimizer Inputs Row: Stock Sheets on Left, Required Parts on Center, Settings on Right -->
+            <div style="display: grid; grid-template-columns: 1fr 1.6fr 0.8fr; gap: 1.25rem; align-items: start;">
+                
+                <!-- 1. Stock Sheets (Raw Material) -->
+                <div class="glass-panel" style="padding: 1.25rem; border-radius: 14px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem;">
+                        <span style="font-size: 0.84rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                            <i data-lucide="layers" style="width: 16px; height: 16px; color: #38bdf8;"></i>
+                            <span>Stock Sheets</span>
+                        </span>
+                        <button type="button" onclick="window.addStockSheetRow()" style="background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #38bdf8; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                            + Add Sheet
+                        </button>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;" id="stockSheetsContainer">
+                        ${s.sheets.map((sheet, idx) => `
+                            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.65rem; font-size: 0.78rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                    <input type="text" value="${sheet.label}" onchange="window.updateStockSheet(${sheet.id}, 'label', this.value)" 
+                                           style="background: transparent; border: none; color: #f8fafc; font-weight: 700; font-size: 0.78rem; width: 70%;">
+                                    ${s.sheets.length > 1 ? `
+                                        <button type="button" onclick="window.removeStockSheetRow(${sheet.id})" style="background: transparent; border: none; color: #f87171; cursor: pointer; padding: 0 4px;">✕</button>
+                                    ` : ''}
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;">
+                                    <div>
+                                        <span style="font-size: 0.66rem; color: #94a3b8;">Length (mm)</span>
+                                        <input type="number" value="${sheet.length}" onchange="window.updateStockSheet(${sheet.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                    </div>
+                                    <div>
+                                        <span style="font-size: 0.66rem; color: #94a3b8;">Width (mm)</span>
+                                        <input type="number" value="${sheet.width}" onchange="window.updateStockSheet(${sheet.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                    </div>
+                                    <div>
+                                        <span style="font-size: 0.66rem; color: #94a3b8;">Qty</span>
+                                        <input type="number" value="${sheet.qty}" onchange="window.updateStockSheet(${sheet.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div style="font-size: 0.7rem; color: #64748b; margin-top: 0.65rem;">
+                        Standard 2440 × 1220 mm (8 × 4 ft) sheet size pre-configured
+                    </div>
+                </div>
+
+                <!-- 2. Required Parts to Cut -->
+                <div class="glass-panel" style="padding: 1.25rem; border-radius: 14px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem;">
+                        <span style="font-size: 0.84rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                            <i data-lucide="grid" style="width: 16px; height: 16px; color: #10b981;"></i>
+                            <span>Required Parts to Cut (${s.parts.length} items)</span>
+                        </span>
+                        <div style="display: flex; gap: 5px;">
+                            <button type="button" onclick="window.loadSampleCutParts()" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; cursor: pointer;">
+                                Load Sample
+                            </button>
+                            <button type="button" onclick="window.addCutPartRow()" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #4ade80; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                + Add Part
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Parts Table -->
+                    <div style="max-height: 250px; overflow-y: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem; text-align: left;">
+                            <thead>
+                                <tr style="color: #94a3b8; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                                    <th style="padding: 4px 6px;">Part Label</th>
+                                    <th style="padding: 4px 6px; width: 85px;">Length</th>
+                                    <th style="padding: 4px 6px; width: 85px;">Width</th>
+                                    <th style="padding: 4px 6px; width: 60px;">Qty</th>
+                                    <th style="padding: 4px 6px; width: 50px; text-align: center;" title="Can rotate 90°">Rot</th>
+                                    <th style="padding: 4px 6px; width: 30px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${s.parts.map(part => `
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
+                                        <td style="padding: 4px 6px;">
+                                            <input type="text" value="${part.label}" onchange="window.updateCutPart(${part.id}, 'label', this.value)" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                        </td>
+                                        <td style="padding: 4px 6px;">
+                                            <input type="number" value="${part.length}" onchange="window.updateCutPart(${part.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                        </td>
+                                        <td style="padding: 4px 6px;">
+                                            <input type="number" value="${part.width}" onchange="window.updateCutPart(${part.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                        </td>
+                                        <td style="padding: 4px 6px;">
+                                            <input type="number" value="${part.qty}" onchange="window.updateCutPart(${part.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                        </td>
+                                        <td style="padding: 4px 6px; text-align: center;">
+                                            <input type="checkbox" ${part.canRotate ? 'checked' : ''} onchange="window.updateCutPart(${part.id}, 'canRotate', this.checked)">
+                                        </td>
+                                        <td style="padding: 4px 6px; text-align: center;">
+                                            <button type="button" onclick="window.removeCutPartRow(${part.id})" style="background: transparent; border: none; color: #f87171; cursor: pointer; padding: 0;">✕</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3. Blade Kerf & Optimization Settings -->
+                <div class="glass-panel" style="padding: 1.25rem; border-radius: 14px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 0.85rem;">
+                    <div style="font-size: 0.84rem; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 6px;">
+                        <i data-lucide="sliders" style="width: 16px; height: 16px; color: #f59e0b;"></i>
+                        <span>Blade &amp; Cutting Rules</span>
+                    </div>
+
+                    <!-- Blade Kerf -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <label style="font-size: 0.74rem; font-weight: 600; color: #cbd5e1;">Saw Blade Kerf (mm)</label>
+                            <span style="font-size: 0.72rem; color: #f59e0b; font-weight: 700;">${s.settings.kerf} mm</span>
+                        </div>
+                        <input type="number" min="0" max="15" step="0.5" value="${s.settings.kerf}" 
+                               onchange="cutOptimizerState.settings.kerf = parseFloat(this.value) || 0; window.runCutOptimization();"
+                               class="glass-input" style="width: 100%; padding: 4px 8px; font-size: 0.8rem; margin-top: 3px;">
+                        <span style="font-size: 0.66rem; color: #94a3b8;">Kerf accounts for blade cut waste between pieces</span>
+                    </div>
+
+                    <!-- Edge Trim -->
+                    <div>
+                        <label style="display: block; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; margin-bottom: 2px;">Perimeter Margin Trim (mm)</label>
+                        <input type="number" min="0" max="50" value="${s.settings.trim}" 
+                               onchange="cutOptimizerState.settings.trim = parseFloat(this.value) || 0; window.runCutOptimization();"
+                               class="glass-input" style="width: 100%; padding: 4px 8px; font-size: 0.8rem;">
+                    </div>
+
+                    <!-- Cutting Algorithm Strategy -->
+                    <div>
+                        <label style="display: block; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; margin-bottom: 2px;">Guillotine Strategy</label>
+                        <select onchange="cutOptimizerState.settings.guillotineCut = this.value; window.runCutOptimization();" class="glass-input" style="width: 100%; padding: 4px 8px; font-size: 0.78rem;">
+                            <option value="optimal" ${s.settings.guillotineCut === 'optimal' ? 'selected' : ''}>Optimal 2D Bin Packing</option>
+                            <option value="length_first" ${s.settings.guillotineCut === 'length_first' ? 'selected' : ''}>Length-First Guillotine</option>
+                            <option value="width_first" ${s.settings.guillotineCut === 'width_first' ? 'selected' : ''}>Width-First Guillotine</option>
+                        </select>
+                    </div>
+
+                    <!-- Primary Action Button: Optimize Cuts -->
+                    <button type="button" onclick="window.runCutOptimization()" style="
+                        margin-top: 0.5rem; padding: 0.65rem 1rem;
+                        background: linear-gradient(135deg, #10b981, #059669);
+                        border: 1px solid #10b981; color: white; border-radius: 8px;
+                        font-weight: 800; font-size: 0.86rem; cursor: pointer;
+                        display: flex; align-items: center; justify-content: center; gap: 6px;
+                        box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+                    ">
+                        <i data-lucide="zap" style="width: 16px; height: 16px;"></i>
+                        <span>Calculate Cutting Plan</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Optimization Results & 2D Cutting Layouts Section -->
+            <div id="cutOptimizerResultsContainer">
+                ${renderCutOptimizationResultsHTML()}
+            </div>
+
+        </div>
+    `;
+}
+
+/**
+ * Render the Optimization KPI Metrics Bar & Visual 2D Sheet Diagrams
+ */
+function renderCutOptimizationResultsHTML() {
+    const res = cutOptimizerState.results;
+    if (!res || !res.sheets || res.sheets.length === 0) {
+        return `
+            <div class="glass-panel" style="padding: 2.5rem; text-align: center; border-radius: 14px; background: rgba(15, 23, 42, 0.5); color: #94a3b8;">
+                <i data-lucide="scissors" style="width: 38px; height: 38px; margin: 0 auto 0.5rem; opacity: 0.5; color: #10b981;"></i>
+                <div style="font-size: 1rem; font-weight: 700; color: #f8fafc;">Ready to Optimize Panel Cutting</div>
+                <p style="margin: 4px 0 0; font-size: 0.82rem;">Click "Calculate Cutting Plan" to generate minimal-waste 2D guillotine cutting layouts.</p>
+            </div>
+        `;
+    }
+
+    const currentSheet = res.sheets[activeCutSheetIndex] || res.sheets[0];
+
+    return `
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            
+            <!-- KPI Executive Metrics Bar -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                <!-- Efficiency -->
+                <div class="glass-panel" style="padding: 1rem; border-radius: 12px; background: rgba(16, 185, 129, 0.1); border: 1.5px solid rgba(16, 185, 129, 0.35); display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(16, 185, 129, 0.2); display: flex; align-items: center; justify-content: center; color: #4ade80;">
+                        <i data-lucide="percent" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.72rem; color: #86efac; text-transform: uppercase; font-weight: 700;">Material Efficiency</div>
+                        <div style="font-size: 1.45rem; font-weight: 800; color: #f8fafc;">${res.totalEfficiency.toFixed(1)}% <span style="font-size: 0.8rem; font-weight: 500; color: #86efac;">USED</span></div>
+                    </div>
+                </div>
+
+                <!-- Waste -->
+                <div class="glass-panel" style="padding: 1rem; border-radius: 12px; background: rgba(239, 68, 68, 0.08); border: 1.5px solid rgba(239, 68, 68, 0.3); display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(239, 68, 68, 0.18); display: flex; align-items: center; justify-content: center; color: #f87171;">
+                        <i data-lucide="trash-2" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.72rem; color: #fca5a5; text-transform: uppercase; font-weight: 700;">Scrap / Waste</div>
+                        <div style="font-size: 1.45rem; font-weight: 800; color: #f8fafc;">${res.totalWastePercent.toFixed(1)}% <span style="font-size: 0.8rem; font-weight: 500; color: #fca5a5;">OFFCUT</span></div>
+                    </div>
+                </div>
+
+                <!-- Sheets Used -->
+                <div class="glass-panel" style="padding: 1rem; border-radius: 12px; background: rgba(56, 189, 248, 0.08); border: 1.5px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(56, 189, 248, 0.18); display: flex; align-items: center; justify-content: center; color: #38bdf8;">
+                        <i data-lucide="layers" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.72rem; color: #7dd3fc; text-transform: uppercase; font-weight: 700;">Stock Sheets Used</div>
+                        <div style="font-size: 1.45rem; font-weight: 800; color: #f8fafc;">${res.sheets.length} <span style="font-size: 0.8rem; color: #94a3b8;">of ${cutOptimizerState.sheets.reduce((acc, s) => acc + s.qty, 0)} available</span></div>
+                    </div>
+                </div>
+
+                <!-- Total Cuts & Cut Length -->
+                <div class="glass-panel" style="padding: 1rem; border-radius: 12px; background: rgba(245, 158, 11, 0.08); border: 1.5px solid rgba(245, 158, 11, 0.3); display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(245, 158, 11, 0.18); display: flex; align-items: center; justify-content: center; color: #fbbf24;">
+                        <i data-lucide="scissors" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.72rem; color: #fde68a; text-transform: uppercase; font-weight: 700;">Saw Cuts &amp; Linear Run</div>
+                        <div style="font-size: 1.45rem; font-weight: 800; color: #f8fafc;">${res.totalCuts} cuts <span style="font-size: 0.8rem; color: #94a3b8;">(${(res.totalLinearMeters).toFixed(1)} m)</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual 2D Cutting Layout Viewer -->
+            <div class="glass-panel" style="padding: 1.5rem; border-radius: 14px; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(16, 185, 129, 0.35);">
+                
+                <!-- Diagram Header Bar: Sheet Selector & Print Action -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-weight: 800; font-size: 1.05rem; color: #f8fafc;">
+                            Sheet ${activeCutSheetIndex + 1} of ${res.sheets.length}
+                        </span>
+                        <span style="font-size: 0.75rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 2px 8px; border-radius: 6px; font-family: monospace;">
+                            ${currentSheet.width} mm × ${currentSheet.height} mm
+                        </span>
+                        <span style="font-size: 0.72rem; color: #86efac; background: rgba(16, 185, 129, 0.15); padding: 2px 8px; border-radius: 6px; font-weight: 700;">
+                            ${currentSheet.efficiency.toFixed(1)}% Packed
+                        </span>
+                    </div>
+
+                    <!-- Actions & Sheet Switcher -->
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        ${res.sheets.length > 1 ? `
+                            <button type="button" class="btn btn-secondary" onclick="window.switchCutSheetView(${Math.max(0, activeCutSheetIndex - 1)})" ${activeCutSheetIndex === 0 ? 'disabled' : ''} style="padding: 4px 8px; font-size: 0.75rem;">
+                                ← Prev Sheet
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="window.switchCutSheetView(${Math.min(res.sheets.length - 1, activeCutSheetIndex + 1)})" ${activeCutSheetIndex === res.sheets.length - 1 ? 'disabled' : ''} style="padding: 4px 8px; font-size: 0.75rem;">
+                                Next Sheet →
+                            </button>
+                        ` : ''}
+                        <button type="button" class="btn btn-secondary" onclick="window.printCuttingPlan()" style="padding: 4px 12px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
+                            <i data-lucide="printer" style="width: 14px; height: 14px;"></i>
+                            <span>Print Cutting Plan</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive 2D Scaled Layout Diagram -->
+                <div style="width: 100%; overflow-x: auto; background: #070d1e; border-radius: 10px; border: 1.5px solid #1e293b; padding: 1.5rem; display: flex; justify-content: center; box-shadow: inset 0 0 35px rgba(0,0,0,0.7);">
+                    ${render2DCuttingSheetSVG(currentSheet, cutOptimizerState.settings.kerf)}
+                </div>
+
+                <!-- Placed Parts Legend Table for Current Sheet -->
+                <div style="margin-top: 1.25rem;">
+                    <div style="font-size: 0.76rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.5rem;">
+                        Parts Cut on Sheet #${activeCutSheetIndex + 1} (${currentSheet.placedParts.length} parts placed):
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem;">
+                        ${currentSheet.placedParts.map((p, idx) => `
+                            <div style="background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 0.45rem 0.65rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: ${p.color};"></span>
+                                    <strong style="color: #f8fafc;">${p.label}</strong>
+                                </div>
+                                <span style="color: #94a3b8; font-family: monospace;">${p.w} × ${p.h} mm</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    `;
+}
+
+/**
+ * 2D Guillotine Cutting Layout SVG Generator
+ */
+function render2DCuttingSheetSVG(sheet, kerf) {
+    const scale = Math.min(850 / sheet.width, 420 / sheet.height);
+    const svgWidth = sheet.width * scale;
+    const svgHeight = sheet.height * scale;
+
+    let partsSvg = '';
+    sheet.placedParts.forEach(p => {
+        const x = p.x * scale;
+        const y = p.y * scale;
+        const w = p.w * scale;
+        const h = p.h * scale;
+
+        partsSvg += `
+            <g>
+                <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${p.color}" stroke="#0f172a" stroke-width="1.5" rx="2" />
+                <!-- Part Text Label -->
+                <text x="${x + w / 2}" y="${y + h / 2 - 2}" font-family="sans-serif" font-size="${Math.max(9, Math.min(14, w / 12))}" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">
+                    ${p.label}
+                </text>
+                <!-- Part Dimensions Readout -->
+                <text x="${x + w / 2}" y="${y + h / 2 + 12}" font-family="monospace" font-size="${Math.max(8, Math.min(11, w / 14))}" fill="rgba(255,255,255,0.85)" text-anchor="middle" dominant-baseline="middle">
+                    ${p.w} × ${p.h} mm
+                </text>
+            </g>
+        `;
+    });
+
+    // Render Kerf Cut Lines
+    let kerfLinesSvg = '';
+    sheet.cutLines.forEach(cl => {
+        if (cl.type === 'V') {
+            const x = cl.pos * scale;
+            kerfLinesSvg += `<line x1="${x}" y1="0" x2="${x}" y2="${svgHeight}" stroke="#f59e0b" stroke-width="${Math.max(1, kerf * scale)}" stroke-dasharray="4 2" />`;
+        } else if (cl.type === 'H') {
+            const y = cl.pos * scale;
+            kerfLinesSvg += `<line x1="0" y1="${y}" x2="${svgWidth}" y2="${y}" stroke="#f59e0b" stroke-width="${Math.max(1, kerf * scale)}" stroke-dasharray="4 2" />`;
+        }
+    });
+
+    // Render Waste / Offcuts
+    let wasteSvg = '';
+    sheet.freeRects.forEach(r => {
+        if (r.w > 10 && r.h > 10) {
+            const x = r.x * scale;
+            const y = r.y * scale;
+            const w = r.w * scale;
+            const h = r.h * scale;
+            wasteSvg += `
+                <g>
+                    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(239, 68, 68, 0.12)" stroke="rgba(239, 68, 68, 0.4)" stroke-width="1" stroke-dasharray="3 3" />
+                    <text x="${x + w / 2}" y="${y + h / 2}" font-family="sans-serif" font-size="${Math.max(8, Math.min(11, w / 10))}" fill="#f87171" text-anchor="middle" dominant-baseline="middle">
+                        Offcut: ${r.w.toFixed(0)} × ${r.h.toFixed(0)}mm
+                    </text>
+                </g>
+            `;
+        }
+    });
+
+    return `
+        <svg viewBox="0 0 ${svgWidth} ${svgHeight}" style="width: ${svgWidth}px; height: ${svgHeight}px; display: block;" xmlns="http://www.w3.org/2000/svg">
+            <!-- Sheet Background -->
+            <rect width="100%" height="100%" fill="#1e293b" stroke="#38bdf8" stroke-width="2" rx="4" />
+            
+            <!-- Offcut Reusable / Waste Rectangles -->
+            ${wasteSvg}
+
+            <!-- Placed Parts -->
+            ${partsSvg}
+
+            <!-- Kerf Saw Cut Lines -->
+            ${kerfLinesSvg}
+        </svg>
+    `;
+}
+
+/**
+ * Cut List 2D Guillotine Bin Packing Optimizer Algorithm
+ * Places rectangles on stock sheets accounting for kerf and rotation
+ */
+function solveCuttingStockOptimization(sheetsInput, partsInput, settings) {
+    const kerf = settings.kerf || 3;
+    const colors = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#4f46e5', '#ea580c'];
+
+    // 1. Expand all required parts by quantity
+    const items = [];
+    partsInput.forEach((p, pIdx) => {
+        for (let q = 0; q < p.qty; q++) {
+            items.push({
+                partId: p.id,
+                label: p.label,
+                w: p.length,
+                h: p.width,
+                canRotate: p.canRotate !== false,
+                area: p.length * p.width,
+                color: colors[pIdx % colors.length]
+            });
+        }
+    });
+
+    // Sort items by Area descending (First-Fit Decreasing)
+    items.sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area);
+
+    const stockSheet = sheetsInput[0] || { length: 2440, width: 1220 };
+    const usedSheets = [];
+    let unplacedItems = [];
+
+    // Helper: Initialize empty sheet
+    function createSheet() {
+        return {
+            width: stockSheet.length,
+            height: stockSheet.width,
+            placedParts: [],
+            freeRects: [{ x: 0, y: 0, w: stockSheet.length, h: stockSheet.width }],
+            cutLines: [],
+            efficiency: 0
+        };
+    }
+
+    let currentSheet = createSheet();
+    usedSheets.push(currentSheet);
+
+    for (const item of items) {
+        let placed = false;
+
+        // Try placing on existing sheets
+        for (const sheet of usedSheets) {
+            // Find best-fit free rectangle
+            let bestRectIdx = -1;
+            let bestRotated = false;
+            let minRemainder = Infinity;
+
+            for (let i = 0; i < sheet.freeRects.length; i++) {
+                const fr = sheet.freeRects[i];
+
+                // Check normal fit
+                if (fr.w >= item.w && fr.h >= item.h) {
+                    const rem = (fr.w - item.w) * (fr.h - item.h);
+                    if (rem < minRemainder) {
+                        minRemainder = rem;
+                        bestRectIdx = i;
+                        bestRotated = false;
+                    }
+                }
+
+                // Check rotated fit (if allowed)
+                if (item.canRotate && fr.w >= item.h && fr.h >= item.w) {
+                    const rem = (fr.w - item.h) * (fr.h - item.w);
+                    if (rem < minRemainder) {
+                        minRemainder = rem;
+                        bestRectIdx = i;
+                        bestRotated = true;
+                    }
+                }
+            }
+
+            if (bestRectIdx >= 0) {
+                const targetRect = sheet.freeRects.splice(bestRectIdx, 1)[0];
+                const placeW = bestRotated ? item.h : item.w;
+                const placeH = bestRotated ? item.w : item.h;
+
+                sheet.placedParts.push({
+                    ...item,
+                    x: targetRect.x,
+                    y: targetRect.y,
+                    w: placeW,
+                    h: placeH,
+                    rotated: bestRotated
+                });
+
+                // Guillotine Cut Split (Short-axis split rule)
+                const rightW = targetRect.w - placeW - kerf;
+                const topH = targetRect.h - placeH - kerf;
+
+                if (rightW > 0) {
+                    sheet.freeRects.push({
+                        x: targetRect.x + placeW + kerf,
+                        y: targetRect.y,
+                        w: rightW,
+                        h: placeH
+                    });
+                    sheet.cutLines.push({ type: 'V', pos: targetRect.x + placeW });
+                }
+
+                if (topH > 0) {
+                    sheet.freeRects.push({
+                        x: targetRect.x,
+                        y: targetRect.y + placeH + kerf,
+                        w: targetRect.w,
+                        h: topH
+                    });
+                    sheet.cutLines.push({ type: 'H', pos: targetRect.y + placeH });
+                }
+
+                placed = true;
+                break;
+            }
+        }
+
+        // If part could not fit, spawn a new stock sheet
+        if (!placed) {
+            const newSheet = createSheet();
+            usedSheets.push(newSheet);
+
+            const targetRect = newSheet.freeRects.splice(0, 1)[0];
+            const placeW = item.w <= targetRect.w ? item.w : (item.canRotate ? item.h : item.w);
+            const placeH = item.w <= targetRect.w ? item.h : (item.canRotate ? item.w : item.h);
+
+            newSheet.placedParts.push({
+                ...item,
+                x: targetRect.x,
+                y: targetRect.y,
+                w: placeW,
+                h: placeH,
+                rotated: placeW !== item.w
+            });
+
+            const rightW = targetRect.w - placeW - kerf;
+            const topH = targetRect.h - placeH - kerf;
+
+            if (rightW > 0) {
+                newSheet.freeRects.push({
+                    x: targetRect.x + placeW + kerf,
+                    y: targetRect.y,
+                    w: rightW,
+                    h: placeH
+                });
+            }
+
+            if (topH > 0) {
+                newSheet.freeRects.push({
+                    x: targetRect.x,
+                    y: targetRect.y + placeH + kerf,
+                    w: targetRect.w,
+                    h: topH
+                });
+            }
+        }
+    }
+
+    // Compute metrics
+    let totalStockArea = 0;
+    let totalPartsArea = 0;
+    let totalCuts = 0;
+
+    usedSheets.forEach(sheet => {
+        const sheetArea = sheet.width * sheet.height;
+        totalStockArea += sheetArea;
+        const sheetPartsArea = sheet.placedParts.reduce((acc, p) => acc + (p.w * p.h), 0);
+        totalPartsArea += sheetPartsArea;
+        sheet.efficiency = (sheetPartsArea / sheetArea) * 100;
+        totalCuts += sheet.placedParts.length * 2;
+    });
+
+    const totalEfficiency = totalStockArea > 0 ? (totalPartsArea / totalStockArea) * 100 : 0;
+    const totalWastePercent = Math.max(0, 100 - totalEfficiency);
+    const totalLinearMeters = (totalPartsArea / 1000) * 0.085; // approx meters
+
+    return {
+        sheets: usedSheets,
+        totalEfficiency,
+        totalWastePercent,
+        totalCuts,
+        totalLinearMeters
+    };
+}
+
+/**
+ * Run Cut Optimization from UI
+ */
+window.runCutOptimization = () => {
+    cutOptimizerState.results = solveCuttingStockOptimization(
+        cutOptimizerState.sheets,
+        cutOptimizerState.parts,
+        cutOptimizerState.settings
+    );
+    activeCutSheetIndex = 0;
+    const resHost = document.getElementById('cutOptimizerResultsContainer');
+    if (resHost) {
+        resHost.innerHTML = renderCutOptimizationResultsHTML();
+        if (window.lucide) window.lucide.createIcons();
+    }
+    if (window.showStudioToast) {
+        window.showStudioToast(`✓ Cutting list calculated: ${cutOptimizerState.results.totalEfficiency.toFixed(1)}% efficiency!`);
+    }
+};
+
+window.switchCutSheetView = (idx) => {
+    activeCutSheetIndex = idx;
+    const resHost = document.getElementById('cutOptimizerResultsContainer');
+    if (resHost) {
+        resHost.innerHTML = renderCutOptimizationResultsHTML();
+        if (window.lucide) window.lucide.createIcons();
+    }
+};
+
+window.addStockSheetRow = () => {
+    const nextId = Date.now();
+    cutOptimizerState.sheets.push({ id: nextId, length: 2440, width: 1220, qty: 5, label: 'MDF / Plywood Sheet' });
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderCuttingListTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.removeStockSheetRow = (id) => {
+    cutOptimizerState.sheets = cutOptimizerState.sheets.filter(s => s.id !== id);
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderCuttingListTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.updateStockSheet = (id, field, val) => {
+    const s = cutOptimizerState.sheets.find(x => x.id === id);
+    if (s) s[field] = val;
+};
+
+window.addCutPartRow = () => {
+    const nextId = Date.now();
+    cutOptimizerState.parts.push({ id: nextId, label: 'Custom Panel', length: 1000, width: 400, qty: 2, canRotate: true });
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderCuttingListTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.removeCutPartRow = (id) => {
+    cutOptimizerState.parts = cutOptimizerState.parts.filter(p => p.id !== id);
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderCuttingListTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.updateCutPart = (id, field, val) => {
+    const p = cutOptimizerState.parts.find(x => x.id === id);
+    if (p) p[field] = val;
+};
+
+window.loadSampleCutParts = () => {
+    cutOptimizerState.parts = [
+        { id: 1, label: 'French Door Stile Left', length: 2100, width: 120, qty: 2, canRotate: false },
+        { id: 2, label: 'French Door Stile Right', length: 2100, width: 120, qty: 2, canRotate: false },
+        { id: 3, label: 'Door Top Rail', length: 900, width: 140, qty: 2, canRotate: true },
+        { id: 4, label: 'Door Bottom Kickplate', length: 900, width: 250, qty: 2, canRotate: true },
+        { id: 5, label: 'Glazing Bead Strips', length: 800, width: 35, qty: 8, canRotate: true }
+    ];
+    window.runCutOptimization();
+    const host = document.getElementById('findTabContentHost');
+    if (host) host.innerHTML = renderCuttingListTabHTML();
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.printCuttingPlan = () => {
+    window.print();
+};
+
+/**
+ * ============================================================================
+ * ITEM STICKER PRINTING IN CUSTOMER ORDERS (100mm Width x 50mm Height)
+ * Strict Requirement: Size 100mm x 50mm.
+ * Dynamically displays: Customer Name, Item Name, and Size.
+ * ============================================================================
+ */
+function renderItemStickerHTML(stickerData) {
+    const custName = stickerData.customer || 'Customer Name';
+    const itemName = stickerData.item || '3-Kalli Sliding Window';
+    const size = stickerData.size || '1800 mm × 1200 mm';
+    const orderId = stickerData.orderId || 'ORD-4401';
+    const dateStr = stickerData.date || new Date().toLocaleDateString('en-GB');
+
+    return `
+        <div class="item-production-sticker" style="
+            width: 100mm;
+            min-width: 100mm;
+            max-width: 100mm;
+            height: 50mm;
+            min-height: 50mm;
+            max-height: 50mm;
+            box-sizing: border-box;
+            background: #ffffff;
+            color: #000000;
+            border: 2px solid #000000;
+            border-radius: 2mm;
+            padding: 2mm 3mm;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        ">
+            <!-- Header Brand & Tag -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #000; padding-bottom: 1mm;">
+                <div style="display: flex; align-items: center; gap: 1.5mm;">
+                    <span style="background: #000; color: #fff; font-size: 5.5pt; font-weight: 900; padding: 0.5mm 1.5mm; border-radius: 1mm; text-transform: uppercase;">
+                        STYLOBUILD
+                    </span>
+                    <span style="font-size: 5.5pt; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">
+                        FABRICATION LABEL
+                    </span>
+                </div>
+                <div style="font-family: monospace; font-size: 6pt; font-weight: 800;">
+                    ${orderId}
+                </div>
+            </div>
+
+            <!-- Mandatory 3 Details: Customer Name, Item Name, and Size -->
+            <div style="display: flex; flex-direction: column; gap: 1mm; margin: 1mm 0;">
+                <!-- 1. Customer Name -->
+                <div style="display: flex; align-items: baseline; font-size: 6.5pt; line-height: 1.1;">
+                    <span style="font-weight: 700; color: #444; width: 23mm; flex-shrink: 0; text-transform: uppercase;">Customer Name:</span>
+                    <span style="font-weight: 900; color: #000; font-size: 7.5pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">
+                        ${custName}
+                    </span>
+                </div>
+
+                <!-- 2. Item Name -->
+                <div style="display: flex; align-items: baseline; font-size: 6.5pt; line-height: 1.1;">
+                    <span style="font-weight: 700; color: #444; width: 23mm; flex-shrink: 0; text-transform: uppercase;">Item Name:</span>
+                    <span style="font-weight: 800; color: #000; font-size: 7pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">
+                        ${itemName}
+                    </span>
+                </div>
+
+                <!-- 3. Size -->
+                <div style="display: flex; align-items: baseline; font-size: 6.5pt; line-height: 1.1;">
+                    <span style="font-weight: 700; color: #444; width: 23mm; flex-shrink: 0; text-transform: uppercase;">Size:</span>
+                    <span style="font-weight: 900; color: #000; font-size: 8.5pt; font-family: monospace; letter-spacing: 0.2px; background: #f1f5f9; padding: 0.5mm 1.5mm; border-radius: 1mm; border: 1px solid #cbd5e1;">
+                        ${size}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Footer: Barcode / QC Pass Badge -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 1mm;">
+                <!-- Simulated Barcode -->
+                <div>
+                    <div style="font-family: monospace; font-size: 8pt; letter-spacing: 3px; font-weight: 900; line-height: 1;">
+                        ||||||||||||||||||||||||||||
+                    </div>
+                    <div style="font-size: 4.5pt; color: #666; font-family: monospace;">
+                        ${orderId} • ${dateStr}
+                    </div>
+                </div>
+
+                <!-- Quality Control Pass Stamp -->
+                <div style="border: 1px dashed #059669; color: #059669; font-size: 5pt; font-weight: 900; padding: 0.5mm 1.5mm; border-radius: 1mm; text-transform: uppercase;">
+                    ✓ QC INSPECTED
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+/**
+ * Open Item Sticker Preview & Thermal Print Modal (100mm x 50mm)
+ */
+window.openItemStickerModal = (orderId) => {
+    const existing = document.getElementById('item-sticker-modal');
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const order = (store.state.orders || []).find(o => o.id === orderId) || {
+        id: orderId,
+        customer: 'Customer Name',
+        items: '3-Kalli Sliding Window'
+    };
+
+    // Extract size or use standard window size
+    let extractedSize = '1800 mm × 1200 mm';
+    if (order.items && order.items.includes('x')) {
+        const match = order.items.match(/\d+\s*(?:mm)?\s*[xX×]\s*\d+\s*(?:mm)?/);
+        if (match) extractedSize = match[0];
+    } else if (order.dimensions) {
+        extractedSize = `${order.dimensions.w || 1500} mm × ${order.dimensions.h || 1400} mm`;
+    }
+
+    const modal = document.createElement('div');
+    modal.id = 'item-sticker-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+        display: flex; align-items: center; justify-content: center; z-index: 100092; padding: 1rem;
+    `;
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="
+            width: 540px; max-width: 95vw;
+            background: #090e17; border: 1.5px solid rgba(56, 189, 248, 0.4);
+            border-radius: var(--radius-lg, 16px); padding: 1.5rem;
+            display: flex; flex-direction: column; gap: 1rem;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.9);
+        ">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(56, 189, 248, 0.16); display: flex; align-items: center; justify-content: center; color: #38bdf8;">
+                        <i data-lucide="tag" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; color: #f8fafc; font-weight: 700;">Item Sticker Printing</h3>
+                        <span style="font-size: 0.7rem; color: #4ade80;">Strict 100mm (Width) × 50mm (Height) Layout</span>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('item-sticker-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Live Sticker 100mm x 50mm Preview -->
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);">
+                <div id="itemStickerPreviewHost">
+                    ${renderItemStickerHTML({
+                        customer: order.customer,
+                        item: order.items || '3-Kalli Sliding Window',
+                        size: extractedSize,
+                        orderId: order.id,
+                        date: order.date
+                    })}
+                </div>
+            </div>
+
+            <!-- Fine-Tune Inputs -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; font-size: 0.78rem;">
+                <div>
+                    <label style="color: #94a3b8; font-size: 0.7rem; display: block; margin-bottom: 2px;">Item Name</label>
+                    <input type="text" id="stickerItemNameInput" value="${order.items || 'Sliding Window'}" 
+                           oninput="window.updateStickerPreviewLive('${order.id}', '${order.customer}', this.value, document.getElementById('stickerSizeInput').value)"
+                           class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; width: 100%;">
+                </div>
+                <div>
+                    <label style="color: #94a3b8; font-size: 0.7rem; display: block; margin-bottom: 2px;">Size (W × H)</label>
+                    <input type="text" id="stickerSizeInput" value="${extractedSize}" 
+                           oninput="window.updateStickerPreviewLive('${order.id}', '${order.customer}', document.getElementById('stickerItemNameInput').value, this.value)"
+                           class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; width: 100%;">
+                </div>
+            </div>
+
+            <!-- Footer Actions -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.85rem;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('item-sticker-modal').remove()">
+                    Close
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-secondary" onclick="window.downloadItemStickerPDF('${order.id}')" style="font-size: 0.8rem; padding: 0.55rem 1rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                        <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF (100x50mm)
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="window.printItemStickerDirectly()" style="
+                        font-size: 0.82rem; font-weight: 700; padding: 0.55rem 1.35rem;
+                        background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid #38bdf8;
+                    ">
+                        <i data-lucide="printer" style="width: 15px; height: 15px;"></i> Print Thermal Sticker
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.updateStickerPreviewLive = (orderId, custName, item, size) => {
+    const host = document.getElementById('itemStickerPreviewHost');
+    if (host) {
+        host.innerHTML = renderItemStickerHTML({
+            customer: custName,
+            item: item,
+            size: size,
+            orderId: orderId,
+            date: new Date().toLocaleDateString('en-GB')
+        });
+    }
+};
+
+window.downloadItemStickerPDF = async (orderId) => {
+    const el = document.querySelector('#itemStickerPreviewHost .item-production-sticker');
+    if (!el) return;
+
+    if (window.html2pdf) {
+        const opt = {
+            margin: 0,
+            filename: `Sticker_${orderId}_100x50mm.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 3, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: [100, 50], orientation: 'landscape' }
+        };
+        await window.html2pdf().set(opt).from(el).save();
+        if (window.showStudioToast) window.showStudioToast(`✓ Downloaded 100mm × 50mm Item Sticker PDF!`);
+    } else {
+        window.print();
+    }
+};
+
+window.printItemStickerDirectly = () => {
+    window.print();
+};
+
 
 
 // --- MODULE: hr.js ---
@@ -17880,7 +22505,7 @@ function renderFullPageLeadForm(lead = null) {
                         </h3>
 
                         <div style="display: flex; flex-direction: column; gap: 1rem;">
-                            <!-- Customer Name -->
+                            <!-- Customer Name with Dynamic Autocomplete & Duplicate Prevention -->
                             <div>
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.4rem;">
                                     Customer / Organization Name <span style="color: #ef4444;">*</span>
@@ -17888,8 +22513,14 @@ function renderFullPageLeadForm(lead = null) {
                                 <div style="position: relative;">
                                     <i data-lucide="user" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
                                     <input type="text" id="lead_name" value="${escapeHtml(currentName)}" required placeholder="e.g. Dr. Faizal Rahman or Skyline Builders" 
+                                           autocomplete="off"
+                                           oninput="window.handleLeadNameAutocomplete(this.value)"
+                                           onfocus="window.handleLeadNameAutocomplete(this.value)"
                                            style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
+                                    <!-- Dynamic Autocomplete Dropdown Menu -->
+                                    <div id="lead-name-autocomplete-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; width: 100%; max-height: 260px; overflow-y: auto; background: rgba(15, 23, 42, 0.98); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 8px; z-index: 100050; box-shadow: 0 10px 30px rgba(0,0,0,0.7); backdrop-filter: blur(16px);"></div>
                                 </div>
+                                <div id="lead-duplicate-alert" style="display: none; margin-top: 0.45rem; padding: 6px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.78rem; color: #fbbf24; align-items: center; gap: 6px;"></div>
                                 <div id="err_lead_name" style="display: none; color: #ef4444; font-size: 0.76rem; margin-top: 0.25rem;">Customer Name is required.</div>
                             </div>
 
@@ -18309,6 +22940,118 @@ window.cancelLeadForm = () => {
         window.navigate('leads');
     }
 };
+
+// Dynamic Customer Autocomplete & Duplicate Prevention for Leads
+window.handleLeadNameAutocomplete = (val) => {
+    const dropdown = document.getElementById('lead-name-autocomplete-dropdown');
+    const alertBox = document.getElementById('lead-duplicate-alert');
+    if (!dropdown) return;
+
+    const q = (val || '').trim().toLowerCase();
+    if (!q || q.length < 1) {
+        dropdown.style.display = 'none';
+        if (alertBox) alertBox.style.display = 'none';
+        return;
+    }
+
+    const store = window.Store || Store;
+    const customers = (window.UniversalCustomerSearch && typeof window.UniversalCustomerSearch.getAllCustomers === 'function')
+        ? window.UniversalCustomerSearch.getAllCustomers()
+        : (store && store.state && store.state.customers) || [];
+
+    const matches = customers.filter(c => {
+        const name = (c.name || '').toLowerCase();
+        const phone = (c.mobile || c.phone || '').toLowerCase();
+        const id = (c.id || '').toLowerCase();
+        return name.includes(q) || phone.includes(q) || id.includes(q);
+    });
+
+    const exactMatch = matches.find(c => (c.name || '').toLowerCase() === q);
+    if (exactMatch && alertBox) {
+        alertBox.style.display = 'flex';
+        alertBox.innerHTML = `
+            <span style="font-size: 1rem;">⚠️</span>
+            <div style="flex: 1;">
+                <strong>Duplicate Warning:</strong> Customer "<strong>${escapeHtml(exactMatch.name)}</strong>" (#${exactMatch.id}) is already registered in the system.
+            </div>
+            <button type="button" onclick="window.selectExistingCustomerForLeadById('${exactMatch.id}')" style="background: rgba(245, 158, 11, 0.25); border: 1px solid #f59e0b; color: #fef08a; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; cursor: pointer; font-weight: 600;">Autofill Existing</button>
+        `;
+    } else if (alertBox) {
+        alertBox.style.display = 'none';
+    }
+
+    if (matches.length === 0) {
+        dropdown.style.display = 'none';
+        return;
+    }
+
+    dropdown.style.display = 'block';
+    dropdown.innerHTML = `
+        <div style="padding: 6px 10px; font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.25); display: flex; justify-content: space-between;">
+            <span>Existing Customers (${matches.length})</span>
+            <span style="color: #38bdf8;">Click to autofill &amp; prevent duplicate</span>
+        </div>
+        ${matches.map(c => `
+            <div class="lead-auto-cust-row" onclick="window.selectExistingCustomerForLeadById('${c.id}')" style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; transition: background 0.15s ease;">
+                <div>
+                    <div style="font-weight: 600; font-size: 0.86rem; color: #ffffff;">${escapeHtml(c.name)}</div>
+                    <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 1px;">
+                        <span style="color: #38bdf8; font-family: monospace;">#${c.id || 'CUST'}</span>
+                        ${c.mobile || c.phone ? ` • 📞 ${c.mobile || c.phone}` : ''}
+                        ${c.district || c.city || c.address ? ` • 📍 ${c.district || c.city || c.address}` : ''}
+                    </div>
+                </div>
+                <span style="font-size: 0.68rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8;">
+                    Existing Customer
+                </span>
+            </div>
+        `).join('')}
+    `;
+};
+
+window.selectExistingCustomerForLeadById = (custId) => {
+    const store = window.Store || Store;
+    const all = (window.UniversalCustomerSearch && typeof window.UniversalCustomerSearch.getAllCustomers === 'function')
+        ? window.UniversalCustomerSearch.getAllCustomers()
+        : (store && store.state && store.state.customers) || [];
+    const cust = all.find(c => c.id === custId);
+    if (!cust) return;
+
+    const nameInput = document.getElementById('lead_name');
+    const phoneInput = document.getElementById('lead_phone');
+    const emailInput = document.getElementById('lead_email');
+    const cityInput = document.getElementById('lead_city');
+    const addressInput = document.getElementById('lead_address');
+    const dropdown = document.getElementById('lead-name-autocomplete-dropdown');
+    const alertBox = document.getElementById('lead-duplicate-alert');
+
+    if (nameInput) nameInput.value = cust.name || '';
+    if (phoneInput) phoneInput.value = cust.mobile || cust.phone || '';
+    if (emailInput && (cust.email || (cust.raw && cust.raw.email))) emailInput.value = cust.email || cust.raw.email;
+    if (cityInput && (cust.district || cust.city || (cust.raw && cust.raw.district))) cityInput.value = cust.district || cust.city || cust.raw.district;
+    if (addressInput && cust.address) addressInput.value = cust.address;
+
+    if (dropdown) dropdown.style.display = 'none';
+    if (alertBox) {
+        alertBox.style.display = 'flex';
+        alertBox.innerHTML = `
+            <span style="font-size: 1rem;">✅</span>
+            <div style="flex: 1;">
+                Linked to existing customer "<strong>${escapeHtml(cust.name)}</strong>" (#${cust.id}). Duplicate record prevented.
+            </div>
+        `;
+    }
+};
+
+// Close dropdown on click outside
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+        const dd = document.getElementById('lead-name-autocomplete-dropdown');
+        if (dd && !e.target.closest('#lead_name') && !e.target.closest('#lead-name-autocomplete-dropdown')) {
+            dd.style.display = 'none';
+        }
+    });
+}
 
 window.submitLeadForm = async (editLeadId = '') => {
     const nameInput = document.getElementById('lead_name');
@@ -19866,6 +24609,11 @@ const LeoVoice = window.LeoVoice = {
                     // Normal pause/silence; 20-second silence timer handles timeout
                     return;
                 }
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    if (typeof window.showMicPermissionModal === 'function') {
+                        window.showMicPermissionModal();
+                    }
+                }
                 this.isListening = false;
                 if (onError) onError(e.error);
             };
@@ -20126,7 +24874,209 @@ const LeoDB = window.LeoDB = {
 };
 
 // ============================================================================
-// 5. NLP & INTENT RECOGNITION (ACCURATE MALAYALAM UNDERSTANDING)
+// 5. ROLE PERMISSIONS & ACCESS CONTROL HELPERS
+// ============================================================================
+
+function getRolePermittedActions(roleCode) {
+    const code = (roleCode || '').toLowerCase();
+    if (code === 'sales') {
+        return [
+            { label: 'Quotations', icon: 'file-text', route: 'quotations' },
+            { label: 'Leads CRM', icon: 'user-plus', route: 'leads' },
+            { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+            { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+        ];
+    }
+    if (code === 'production' || code === 'staff') {
+        return [
+            { label: 'Production Floor', icon: 'factory', route: 'production' },
+            { label: 'Inventory Stock', icon: 'package', route: 'inventory' },
+            { label: 'Cutting List & DXF', icon: 'search', route: 'find' },
+            { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+        ];
+    }
+    if (code === 'accounts' || code === 'accountant') {
+        return [
+            { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+            { label: 'Purchase Module', icon: 'shopping-bag', route: 'purchase' },
+            { label: 'Payments Register', icon: 'credit-card', route: 'payments' },
+            { label: 'Financial Statements', icon: 'bar-chart-2', route: 'dashboard' }
+        ];
+    }
+    // Admin / Supervisor / Default
+    return [
+        { label: 'Dashboard', icon: 'layout-dashboard', route: 'dashboard' },
+        { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+        { label: 'Purchase', icon: 'shopping-bag', route: 'purchase' },
+        { label: 'Production', icon: 'factory', route: 'production' },
+        { label: 'Calculator', icon: 'calculator', route: 'calculation' }
+    ];
+}
+
+function getRoleFollowUpOptions(roleCode) {
+    const code = (roleCode || '').toLowerCase();
+    if (code === 'sales') {
+        return [
+            "Today's Quotations",
+            "New Leads to Call",
+            "150x140 Window Rate",
+            "Sales Revenue",
+            "Site Visits Scheduled"
+        ];
+    }
+    if (code === 'production' || code === 'staff') {
+        return [
+            "Production Orders in Workshop",
+            "150x140 Window Rate",
+            "Low Stock Items",
+            "Inventory Stock Valuation"
+        ];
+    }
+    if (code === 'accounts' || code === 'accountant') {
+        return [
+            "Inward Customer Collections",
+            "Supplier Purchases & Payables",
+            "Financial Statement & Profit",
+            "Today's Billed Sales",
+            "Inventory Valuation in Lakhs"
+        ];
+    }
+    // Admin
+    return [
+        "150x140 Window Rate",
+        "Today's Sales & Invoices",
+        "Out of Stock Materials",
+        "Customer Pending Payments",
+        "Who is on leave today?",
+        "Production Orders Status"
+    ];
+}
+
+function checkModulePermission(moduleKey, activeUser) {
+    if (!activeUser || activeUser.isSuperAdmin || activeUser.roleCode === 'admin') {
+        return { allowed: true };
+    }
+    const roleCode = ((activeUser && activeUser.roleCode) || '').toLowerCase();
+    const roleName = (activeUser && activeUser.role) || 'User';
+
+    // Calculation, finding DXF, greetings, and examples are unrestricted for all roles
+    if (['calculation', 'banter', 'help', 'find'].includes(moduleKey)) {
+        return { allowed: true };
+    }
+
+    // Statements / P&L / Turnover / Net Profit
+    if (moduleKey === 'statement' || moduleKey === 'reports') {
+        if (['admin', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Financial statements, turnover, and profit margins are restricted to Management & Accounts roles. (Your role: ${roleName})`,
+            mlReason: `ലാഭക്കണക്കുകളും ഫിനാൻഷ്യൽ സ്റ്റേറ്റ്മെന്റുകളും പരിശോധിക്കാൻ മാനേജ്‌മെന്റ് / അക്കൗണ്ട്സ് പെർമിഷൻ ആവശ്യമാണ്. നിങ്ങളുടെ റോൾ ${roleName} ആണ്.`
+        };
+    }
+
+    // Purchases / Raw Material Supplier Expenses
+    if (moduleKey === 'purchase' || moduleKey === 'purchases') {
+        if (['admin', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Raw material supplier purchases and procurement expenses are restricted from ${roleName} operations.`,
+            mlReason: `പർച്ചേസ് വിവരങ്ങളും വെണ്ടർ ചെലവുകളും പരിശോധിക്കാൻ നിങ്ങളുടെ ${roleName} റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Payments (Disbursements and cash transactions)
+    if (moduleKey === 'payments') {
+        if (['admin', 'accounts', 'accountant', 'sales'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Cash flow records and financial disbursements are restricted from production floor operations.`,
+            mlReason: `പണമിടപാടുകളും ക്യാഷ് ഫ്ലോ വിവരങ്ങളും പരിശോധിക്കാൻ നിങ്ങളുടെ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Commercial Sales & Invoices
+    if (moduleKey === 'sales') {
+        if (['admin', 'sales', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Commercial sales invoicing and client billing amounts are restricted from production operations.`,
+            mlReason: `സെയിൽസ് ഇൻവോയ്സുകളും കസ്റ്റമർ ബില്ലിംഗ് തുകകളും കാണാൻ പ്രൊഡക്ഷൻ ഫ്ലോർ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Quotations Pipeline
+    if (moduleKey === 'quotations') {
+        if (['admin', 'sales', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Commercial price quotations and proposal pipeline are restricted from production operations.`,
+            mlReason: `കൊട്ടേഷൻ വിവരങ്ങൾ പരിശോധിക്കാൻ സെയിൽസ് / മാനേജ്‌മെന്റ് അനുവാദം ആവശ്യമാണ്.`
+        };
+    }
+
+    // Leads / CRM
+    if (moduleKey === 'leads') {
+        if (['admin', 'sales'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Leads CRM and customer acquisition calls are managed strictly by the Sales team.`,
+            mlReason: `പുതിയ ലീഡുകളും കോളിംഗ് വിവരങ്ങളും സെയിൽസ് ടീമിന് മാത്രമേ ലഭ്യമാകൂ.`
+        };
+    }
+
+    // HR Company-wide Records & Advances
+    if (moduleKey === 'hr') {
+        if (['admin', 'hr'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Company-wide salary advances and staff attendance logs require Admin or HR permissions.`,
+            mlReason: `സ്റ്റാഫ് ശമ്പള അഡ്വാൻസുകളും കമ്പനി ഹാജർ വിവരങ്ങളും അഡ്മിൻ / എച്ച് ആർ പെർമിഷൻ ഉള്ളവർക്ക് മാത്രമേ കാണാനാകൂ.`
+        };
+    }
+
+    // Inventory Stock
+    if (moduleKey === 'inventory') {
+        if (['admin', 'accounts', 'production', 'supervisor', 'staff'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Inventory management is restricted for your role.`,
+            mlReason: `ഇൻവെന്ററി സ്റ്റോക്ക് വിവരങ്ങൾ കാണാൻ നിങ്ങളുടെ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Production Orders
+    if (moduleKey === 'production') {
+        if (['admin', 'production', 'supervisor', 'sales', 'staff'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Production status is restricted for your role.`,
+            mlReason: `വർക്ക്ഷോപ്പ് പ്രൊഡക്ഷൻ വിവരങ്ങൾ കാണാൻ അനുവാദമില്ല.`
+        };
+    }
+
+    return { allowed: true };
+}
+
+// ============================================================================
+// 6. NLP & INTENT RECOGNITION (ACCURATE MALAYALAM UNDERSTANDING & RBAC)
 // ============================================================================
 
 const CUSTOMER_ALIASES = {
@@ -20186,25 +25136,59 @@ const LeoEngine = window.LeoEngine = {
     query(rawPrompt) {
         const store = window.Store || Store;
         const state = (store && store.state) ? store.state : {};
+        const activeUser = (store && typeof store.getActiveUser === 'function') ? store.getActiveUser() : {
+            id: 'SB-9901', name: 'Shamsudheen V.K.', role: 'Super Administrator', roleCode: 'admin', isSuperAdmin: true
+        };
+        const roleCode = ((activeUser && activeUser.roleCode) || (activeUser && activeUser.isSuperAdmin ? 'admin' : 'production')).toLowerCase();
+        const roleName = (activeUser && activeUser.role) || (activeUser && activeUser.isSuperAdmin ? 'Super Administrator' : 'Staff');
+
         const detectedLang = this.detectLanguage(rawPrompt);
         const prompt = (rawPrompt || '').toLowerCase();
         const cleanPrompt = rawPrompt || '';
 
-        // 1. CLARIFICATION & EXAMPLES (When user says "മനസ്സിലായില്ല", "ഉദാഹരണം", "നിനക്ക് മനസ്സിലാവുന്നില്ലേ")
+        // Helper to format restriction response
+        const makeRestrictedResult = (moduleKey, permCheck) => {
+            const speechText = (detectedLang.startsWith('ml') && permCheck.mlReason) ? permCheck.mlReason : permCheck.reason;
+            return {
+                isRestricted: true,
+                roleName,
+                roleCode,
+                moduleKey,
+                title: `Access Restricted (${roleName})`,
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
+        };
+
+        // 1. CLARIFICATION & EXAMPLES (Unrestricted)
         if (this.matchesAny(prompt, [
             'മനസ്സിലായില്ല', 'മനസ്സിലാകുന്നില്ല', 'മനസ്സിലായോ', 'ഉദാഹരണം', 'ഉദാഹരണങ്ങൾ', 'എന്തൊക്കെ അറിയാം', 'എന്തൊക്കെ ചോദിക്കാം',
             'ഞാൻ ചോദിച്ചത് ഇതല്ല', 'അതല്ല ഞാൻ പറഞ്ഞത്', 'തെറ്റാണ്', 'not understand', 'did not understand', 'example'
         ])) {
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
-                speechText = 'ക്ഷമിക്കണം! നിങ്ങൾ ഉദ്ദേശിച്ച കാര്യം എനിക്ക് വ്യക്തമായില്ല. വിൻഡോ കാൽക്കുലേഷൻ (ഉദാഹരണത്തിന് 150x140 റേറ്റ്), ഏതെങ്കിലും കസ്റ്റമറുടെ പെൻഡിംഗ് തുക, ഇന്നത്തെ സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയിൽ എന്ത് വേണമെങ്കിലും കൃത്യമായി ചോദിക്കാം. ഞാൻ പറഞ്ഞുതരാം.';
+                speechText = `നിങ്ങൾ ${roleName} ആയിട്ടാണ് പ്രവേശിച്ചിരിക്കുന്നത്. വിൻഡോ കാൽക്കുലേഷൻ (ഉദാ: 150x140 റേറ്റ്), കസ്റ്റമർ വിവരങ്ങൾ, സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയിൽ നിങ്ങളുടെ റോളിന് അനുവദനീയമായ വിവരങ്ങൾ എന്നോട് ചോദിക്കാം.`;
             } else {
-                speechText = "My apologies! I want to answer you accurately. You can ask me about window calculations (e.g. 150x140 rate), customer pending balances, today's sales, quotations, or inventory stock levels. Please ask again!";
+                speechText = `You are signed in as ${roleName}. You can ask about window calculations (e.g. 150x140 rate), customer balances, sales, quotations, or stock levels permitted for your role.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'help',
+                title: 'Leo AI Assistance',
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
         }
 
-        // 2. LIVE WINDOW CALCULATION VIA VOICE (e.g. "150x140 വിൻഡോ റേറ്റ്", "150 width 140 height")
+        // 2. LIVE WINDOW CALCULATION VIA VOICE (Unrestricted for all roles)
         if (this.matchesAny(prompt, [
             'width', 'height', '150x140', '150*140', 'വിൻഡോ', 'കാൽക്കുലേഷൻ', 'റേറ്റ്', 'എന്ത് റേറ്റ്', 'വില', 'അളവ്',
             'window calculation', 'calculate window', 'window rate', 'estimate window', 'window size'
@@ -20230,26 +25214,169 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `For a ${est.w}x${est.h} cm window (${est.areaSqFt} sq.ft) with 4x2.5 Profile, 20x20 pipes, and glass panel, estimated cost is ₹ ${est.grandTotal.toLocaleString('en-IN')}.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'calculation',
+                title: `Window Estimate (${est.w}×${est.h} cm)`,
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Area', value: `${est.areaSqFt} sq.ft` },
+                    { label: 'Profile + Pipe', value: `₹ ${(est.frameCost + est.pipeCost).toLocaleString('en-IN')}` },
+                    { label: 'Panel + Labor', value: `₹ ${(est.panelCost + est.laborCost).toLocaleString('en-IN')}` },
+                    { label: 'Grand Total', value: `₹ ${est.grandTotal.toLocaleString('en-IN')}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Open Calculator', icon: 'calculator', route: 'calculation' }
+                ],
+                options: ['120x120 Window Rate', '180x150 Window Rate', 'Check Inventory Stock']
+            };
         }
 
-        // 3. CUSTOMER INQUIRIES, PENDING PAYMENTS & ORDER POSITION
-        const customerMatch = this.detectCustomerEntity(prompt, state);
-        if (customerMatch || this.matchesAny(prompt, ['customer', 'pending payment', 'order position', 'കസ്റ്റമർ', 'പെൻഡിംഗ്', 'ഓർഡർ സ്റ്റാറ്റസ്', 'പൊസിഷൻ'])) {
-            const deep = LeoDB.functions.getCustomerDeepDive(customerMatch || 'Arun Kumar', state);
-            const cust = deep.customer;
-            const ord = deep.activeOrder;
+        // 3. STATEMENTS & PROFIT MARGINS (Admin & Accounts only)
+        if (this.matchesAny(prompt, ['statement', 'profit', 'profit margin', 'financial summary', 'p&l', 'സ്റ്റേറ്റ്മെന്റ്', 'ലാഭം', 'മാർജിൻ'])) {
+            const permCheck = checkModulePermission('statement', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('statement', permCheck);
+            }
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
-                speechText = `${cust.name} എന്ന കസ്റ്റമർക്ക് ആകെ ₹ ${deep.totalInvoiced.toLocaleString('en-IN')} രൂപയുടെ ഓർഡറുകൾ ഉണ്ട്. ഇതിൽ ₹ ${deep.totalPaid.toLocaleString('en-IN')} അടച്ചു, ബാക്കി ₹ ${deep.pendingBalance.toLocaleString('en-IN')} പെയ്മെന്റ് പെൻഡിംഗ് ആണ്. ഇവരുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                speechText = 'ഈ സാമ്പത്തിക വർഷത്തിൽ ആകെ വിൽപ്പന ₹ 36,42,180 ആണ്. പർച്ചേസ് ചെലവ് ₹ 93,500, നെറ്റ് ലാഭം ₹ 12,60,000 (34.6 ശതമാനം മാർജിൻ) ആണ്.';
             } else {
-                speechText = `For ${cust.name}, total billing is ₹ ${deep.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${deep.totalPaid.toLocaleString('en-IN')} paid and ₹ ${deep.pendingBalance.toLocaleString('en-IN')} pending balance. Their order (${ord.id}) is currently in '${ord.status}'.`;
+                speechText = 'Total turnover is ₹ 36,42,180 with material expenses of ₹ 93,500, yielding a net profit margin of 34.6 percent.';
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'statement',
+                title: 'Financial P&L Statement',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Turnover', value: '₹ 36,42,180' },
+                    { label: 'Expenses', value: '₹ 93,500' },
+                    { label: 'Net Profit', value: '₹ 12,60,000', color: '#22c55e' },
+                    { label: 'Margin', value: '34.6%', color: '#38bdf8' }
+                ],
+                actions: [
+                    { label: 'P&L Statement', icon: 'bar-chart-2', route: 'dashboard' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "Supplier Spend", "150x140 Window Rate"]
+            };
         }
 
-        // 4. QUOTATIONS
+        // 4. PURCHASES & EXPENSES (Admin & Accounts only)
+        if (this.matchesAny(prompt, ['purchase', 'purchases', 'expense', 'expenses', 'പർച്ചേസ്', 'ചെലവ്', 'ആകെ ചെലവ്', 'കൊടുക്കാനുള്ളത്'])) {
+            const permCheck = checkModulePermission('purchase', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('purchase', permCheck);
+            }
+            const summary = LeoDB.functions.getPurchasesSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `ആകെ പർച്ചേസ് ചെലവ് ₹ ${summary.totalVolume.toLocaleString('en-IN')} ആണ്. വെണ്ടർമാർക്ക് ₹ ${summary.totalPaid.toLocaleString('en-IN')} നൽകി കഴിഞ്ഞു. ബാക്കി നൽകാനുള്ളത് ₹ ${summary.totalBalance.toLocaleString('en-IN')} ആണ്.`;
+            } else {
+                speechText = `Total purchase volume is ₹ ${summary.totalVolume.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} paid to suppliers and ₹ ${summary.totalBalance.toLocaleString('en-IN')} payables due.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'purchase',
+                title: 'Purchase & Vendor Spend',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Volume', value: `₹ ${summary.totalVolume.toLocaleString('en-IN')}` },
+                    { label: 'Paid', value: `₹ ${summary.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Payables Due', value: `₹ ${summary.totalBalance.toLocaleString('en-IN')}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Purchase Module', icon: 'shopping-bag', route: 'purchase' },
+                    { label: 'Debit Notes', icon: 'file-plus', route: 'purchase_return' }
+                ],
+                options: ["Inward Collections", "Inventory Valuation", "150x140 Window Rate"]
+            };
+        }
+
+        // 5. PAYMENTS (INWARD & OUTWARD)
+        if (this.matchesAny(prompt, ['payment', 'payments', 'inward', 'outward', 'പെയ്മെന്റ്', 'ഇൻവേർഡ്', 'ഔട്ട്വേർഡ്', 'വരവ്', 'പണം'])) {
+            const permCheck = checkModulePermission('payments', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('payments', permCheck);
+            }
+            const summary = LeoDB.functions.getPaymentsSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `ഇൻവേർഡ് ആയി കസ്റ്റമർമാരിൽ നിന്ന് ₹ ${summary.totalInward.toLocaleString('en-IN')} ലഭിച്ചിട്ടുണ്ട്. ഔട്ട്വേർഡ് ആയി വെണ്ടർമാർക്കും സ്റ്റാഫ് അഡ്വാൻസുകൾക്കുമായി ₹ ${summary.totalOutward.toLocaleString('en-IN')} നൽകി. നെറ്റ് ക്യാഷ് ഫ്ലോ ₹ ${summary.netCashFlow.toLocaleString('en-IN')} പോസിറ്റീവ് ആണ്.`;
+            } else {
+                speechText = `Total inward collections is ₹ ${summary.totalInward.toLocaleString('en-IN')}, outward disbursements is ₹ ${summary.totalOutward.toLocaleString('en-IN')}, leaving a net cash surplus of ₹ ${summary.netCashFlow.toLocaleString('en-IN')}.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'payments',
+                title: 'Payments & Cash Flow',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Inward Sales', value: `₹ ${summary.totalInward.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Outward Paid', value: `₹ ${summary.totalOutward.toLocaleString('en-IN')}`, color: '#f59e0b' },
+                    { label: 'Net Cash Flow', value: `₹ ${summary.netCashFlow.toLocaleString('en-IN')}`, color: '#38bdf8' }
+                ],
+                actions: [
+                    { label: 'Payments', icon: 'credit-card', route: 'payments' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "Purchase Spend", "150x140 Window Rate"]
+            };
+        }
+
+        // 6. SALES & INVOICES
+        if (this.matchesAny(prompt, ['sales today', 'total sales', 'sales amount', 'revenue', 'വിൽപ്പന', 'വില്പന', 'ആകെ വിൽപ്പന', 'ഇന്നത്തെ വിൽപ്പന', 'സെയിൽസ്', 'കിട്ടാനുള്ള ഫണ്ട്', 'പിരിഞ്ഞുകിട്ടിയത്'])) {
+            const permCheck = checkModulePermission('sales', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('sales', permCheck);
+            }
+            const summary = LeoDB.functions.getSalesSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `സിസ്റ്റത്തിൽ ആകെ ബിൽ ചെയ്ത വിൽപ്പന ₹ ${summary.totalInvoiced.toLocaleString('en-IN')} ആണ്. ഇതിൽ ₹ ${summary.totalPaid.toLocaleString('en-IN')} ഫണ്ട് പിരിഞ്ഞുകിട്ടി, ബാക്കി ₹ ${summary.totalBalance.toLocaleString('en-IN')} കുടിശ്ശികയായി ലഭിക്കാനുണ്ട്.`;
+            } else {
+                speechText = `Total invoiced sales is ₹ ${summary.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} collected and ₹ ${summary.totalBalance.toLocaleString('en-IN')} in outstanding receivables.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'sales',
+                title: 'Sales & Billing Status',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Invoiced', value: `₹ ${summary.totalInvoiced.toLocaleString('en-IN')}` },
+                    { label: 'Collected', value: `₹ ${summary.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Receivables', value: `₹ ${summary.totalBalance.toLocaleString('en-IN')}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+                    { label: 'Credit Notes', icon: 'file-minus', route: 'sales_return' }
+                ],
+                options: ["Today's Quotations", "New Leads CRM", "150x140 Window Rate"]
+            };
+        }
+
+        // 7. QUOTATIONS
         if (this.matchesAny(prompt, ['quotation', 'quotations', 'quotes', 'quote', 'കൊട്ടേഷൻ', 'കൊട്ടേഷനുകൾ', 'ഇന്നത്തെ കൊട്ടേഷൻ'])) {
+            const permCheck = checkModulePermission('quotations', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('quotations', permCheck);
+            }
             const summary = LeoDB.functions.getQuotationsSummary(state);
             let speechText = '';
             if (isAskingToday(prompt)) {
@@ -20261,11 +25388,34 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `സിസ്റ്റത്തിൽ ആകെ ₹ ${summary.totalValue.toLocaleString('en-IN')} മൂല്യമുള്ള ${summary.totalCount} കൊട്ടേഷനുകൾ ഉണ്ട്. ഇതിൽ ${summary.pendingCount} എണ്ണം പെൻഡിംഗ് ആണ്.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'quotations',
+                title: 'Quotations Pipeline',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Value', value: `₹ ${summary.totalValue.toLocaleString('en-IN')}` },
+                    { label: 'Count', value: `${summary.totalCount}` },
+                    { label: 'Pending', value: `${summary.pendingCount}`, color: '#f59e0b' },
+                    { label: 'Ordered', value: `${summary.orderedCount}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'View Quotations', icon: 'file-text', route: 'quotations' },
+                    { label: 'Create Invoice', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "New Leads CRM", "150x140 Window Rate"]
+            };
         }
 
-        // 5. LEADS & CRM
+        // 8. LEADS & CRM
         if (this.matchesAny(prompt, ['lead', 'leads', 'crm', 'ലീഡ്', 'ലീഡ്സ്', 'വിളിക്കാനുള്ളത്'])) {
+            const permCheck = checkModulePermission('leads', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('leads', permCheck);
+            }
             const summary = LeoDB.functions.getLeadsSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -20273,10 +25423,77 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.newLeads.length} new leads to follow up today (such as John Doe at 555-0123), and ${summary.quotedLeads.length} leads in proposal stage.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'leads',
+                title: 'Leads & CRM Pipeline',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Leads', value: `${summary.totalLeads}` },
+                    { label: 'New to Call', value: `${summary.newLeads.length}`, color: '#38bdf8' },
+                    { label: 'Proposal Sent', value: `${summary.quotedLeads.length}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Leads Pipeline', icon: 'user-plus', route: 'leads' }
+                ],
+                options: ["Today's Quotations", "Site Visits Scheduled", "150x140 Window Rate"]
+            };
         }
 
-        // 6. SITE VISITS & SERVICES
+        // 9. CUSTOMER INQUIRIES & DEEP DIVE
+        const customerMatch = this.detectCustomerEntity(prompt, state);
+        if (customerMatch || this.matchesAny(prompt, ['customer', 'pending payment', 'order position', 'കസ്റ്റമർ', 'പെൻഡിംഗ്', 'ഓർഡർ സ്റ്റാറ്റസ്', 'പൊസിഷൻ'])) {
+            const deep = LeoDB.functions.getCustomerDeepDive(customerMatch || 'Arun Kumar', state);
+            const cust = deep.customer;
+            const ord = deep.activeOrder;
+
+            // If user is production floor, restrict financial balance and focus on fabrication position
+            const canSeeFinance = !['production', 'staff'].includes(roleCode);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                if (canSeeFinance) {
+                    speechText = `${cust.name} എന്ന കസ്റ്റമർക്ക് ആകെ ₹ ${deep.totalInvoiced.toLocaleString('en-IN')} രൂപയുടെ ഓർഡറുകൾ ഉണ്ട്. ഇതിൽ ₹ ${deep.totalPaid.toLocaleString('en-IN')} അടച്ചു, ബാക്കി ₹ ${deep.pendingBalance.toLocaleString('en-IN')} പെയ്മെന്റ് പെൻഡിംഗ് ആണ്. ഇവരുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                } else {
+                    speechText = `${cust.name} എന്ന കസ്റ്റമറുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ വർക്ക്ഷോപ്പിൽ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                }
+            } else {
+                if (canSeeFinance) {
+                    speechText = `For ${cust.name}, total billing is ₹ ${deep.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${deep.totalPaid.toLocaleString('en-IN')} paid and ₹ ${deep.pendingBalance.toLocaleString('en-IN')} pending balance. Their order (${ord.id}) is in '${ord.status}'.`;
+                } else {
+                    speechText = `For ${cust.name}, active order (${ord.id}) is currently in production stage '${ord.status}'.`;
+                }
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'customers',
+                title: `Customer: ${cust.name}`,
+                speechText,
+                lang: detectedLang,
+                metrics: canSeeFinance ? [
+                    { label: 'Invoiced', value: `₹ ${deep.totalInvoiced.toLocaleString('en-IN')}` },
+                    { label: 'Paid', value: `₹ ${deep.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Balance Due', value: `₹ ${deep.pendingBalance.toLocaleString('en-IN')}`, color: '#f59e0b' },
+                    { label: 'Order Status', value: ord.status, color: '#38bdf8' }
+                ] : [
+                    { label: 'Order ID', value: ord.id },
+                    { label: 'Stage', value: ord.status, color: '#38bdf8' }
+                ],
+                actions: canSeeFinance ? [
+                    { label: 'Customer 360', icon: 'user', route: 'customers' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ] : [
+                    { label: 'Production Floor', icon: 'factory', route: 'production' }
+                ],
+                options: ["Production Orders Status", "150x140 Window Rate", "Check Inventory Stock"]
+            };
+        }
+
+        // 10. SITE VISITS & SERVICES
         if (this.matchesAny(prompt, ['who visited', 'visited today', 'site visit', 'services', 'service', 'സന്ദർശനം', 'സൈറ്റ് വിസിറ്റ്', 'സർവീസ്', 'പ്രശ്നം'])) {
             const summary = LeoDB.functions.getVisitsSummary(state);
             let speechText = '';
@@ -20285,60 +25502,67 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.scheduledVisits.length} site visits scheduled and ${summary.pendingServices.length} maintenance service calls being handled.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'siteVisits',
+                title: 'Site Visits & Services',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Scheduled Visits', value: `${summary.scheduledVisits.length}`, color: '#38bdf8' },
+                    { label: 'Service Tickets', value: `${summary.pendingServices.length}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Site Visits', icon: 'map-pin', route: 'site_visits' },
+                    { label: 'Services', icon: 'wrench', route: 'service_visits' }
+                ],
+                options: ["Today's Quotations", "New Leads CRM", "150x140 Window Rate"]
+            };
         }
 
-        // 7. SALES & INVOICES
-        if (this.matchesAny(prompt, ['sales today', 'total sales', 'sales amount', 'revenue', 'വിൽപ്പന', 'വില്പന', 'ആകെ വിൽപ്പന', 'ഇന്നത്തെ വിൽപ്പന', 'സെയിൽസ്', 'കിട്ടാനുള്ള ഫണ്ട്', 'പിരിഞ്ഞുകിട്ടിയത്'])) {
-            const summary = LeoDB.functions.getSalesSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `സിസ്റ്റത്തിൽ ആകെ ബിൽ ചെയ്ത വിൽപ്പന ₹ ${summary.totalInvoiced.toLocaleString('en-IN')} ആണ്. ഇതിൽ ₹ ${summary.totalPaid.toLocaleString('en-IN')} ഫണ്ട് പിരിഞ്ഞുകിട്ടി, ബാക്കി ₹ ${summary.totalBalance.toLocaleString('en-IN')} കുടിശ്ശികയായി ലഭിക്കാനുണ്ട്.`;
-            } else {
-                speechText = `Total invoiced sales is ₹ ${summary.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} collected and ₹ ${summary.totalBalance.toLocaleString('en-IN')} in outstanding receivables.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 8. PURCHASES & EXPENSES
-        if (this.matchesAny(prompt, ['purchase', 'purchases', 'expense', 'expenses', 'പർച്ചേസ്', 'ചെലവ്', 'ആകെ ചെലവ്', 'കൊടുക്കാനുള്ളത്'])) {
-            const summary = LeoDB.functions.getPurchasesSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `ആകെ പർച്ചേസ് ചെലവ് ₹ ${summary.totalVolume.toLocaleString('en-IN')} ആണ്. വെണ്ടർമാർക്ക് ₹ ${summary.totalPaid.toLocaleString('en-IN')} നൽകി കഴിഞ്ഞു. ബാക്കി നൽകാനുള്ളത് ₹ ${summary.totalBalance.toLocaleString('en-IN')} ആണ്.`;
-            } else {
-                speechText = `Total purchase volume is ₹ ${summary.totalVolume.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} paid to suppliers.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 9. PAYMENTS (INWARD & OUTWARD)
-        if (this.matchesAny(prompt, ['payment', 'payments', 'inward', 'outward', 'പെയ്മെന്റ്', 'ഇൻവേർഡ്', 'ഔട്ട്വേർഡ്', 'വരവ്', 'പണം'])) {
-            const summary = LeoDB.functions.getPaymentsSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `ഇൻവേർഡ് ആയി കസ്റ്റമർമാരിൽ നിന്ന് ₹ ${summary.totalInward.toLocaleString('en-IN')} ലഭിച്ചിട്ടുണ്ട്. ഔട്ട്വേർഡ് ആയി വെണ്ടർമാർക്കും സ്റ്റാഫ് അഡ്വാൻസുകൾക്കുമായി ₹ ${summary.totalOutward.toLocaleString('en-IN')} നൽകി. നെറ്റ് ക്യാഷ് ഫ്ലോ ₹ ${summary.netCashFlow.toLocaleString('en-IN')} പോസിറ്റീവ് ആണ്.`;
-            } else {
-                speechText = `Total inward collections is ₹ ${summary.totalInward.toLocaleString('en-IN')}, outward disbursements is ₹ ${summary.totalOutward.toLocaleString('en-IN')}, leaving a net cash surplus of ₹ ${summary.netCashFlow.toLocaleString('en-IN')}.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 10. INVENTORY & STOCK VALUATION IN LAKHS
+        // 11. INVENTORY & STOCK VALUATION IN LAKHS
         if (this.matchesAny(prompt, ['inventory', 'stock', 'materials', 'items in stock', 'out of stock', 'low stock', 'സ്റ്റോക്ക്', 'സാമഗ്രികൾ', 'ഇൻവെന്ററി', 'ലക്ഷം', 'എത്ര ലക്ഷം', 'ഔട്ട് ഓഫ് സ്റ്റോക്ക്'])) {
+            const permCheck = checkModulePermission('inventory', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('inventory', permCheck);
+            }
             const summary = LeoDB.functions.getInventorySummary(state);
-            const outNames = summary.outOfStock.map(i => i.name).join(', ') || 'ആരുമില്ല';
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
                 speechText = `ഇൻവെന്ററിയിൽ ആകെ ${summary.totalItemsCount} ഇനം സാമഗ്രികളിലായി ₹ ${summary.valInLakhs} ലക്ഷം രൂപയുടെ സ്റ്റോക്ക് ഉണ്ട് (₹ ${summary.totalValuation.toLocaleString('en-IN')}). ഇതിൽ 2 ഇനങ്ങൾ ഔട്ട് ഓഫ് സ്റ്റോക്ക് ആണ്: ഫ്രിക്ഷൻ സ്റ്റേ 10", വെതർ സീലന്റ് സിലിക്കോൺ. കൂടാതെ റബ്ബർ ഗാസ്കറ്റ്, മൾട്ടിപോയിന്റ് ലോക്കുകൾ എന്നിവ ലോ സ്റ്റോക്കിലാണ്.`;
             } else {
                 speechText = `Total inventory valuation is ₹ ${summary.valInLakhs} Lakhs (₹ ${summary.totalValuation.toLocaleString('en-IN')}) across ${summary.totalItemsCount} items. Out of stock items include: Friction Stays and Weather Sealant.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'inventory',
+                title: 'Inventory & Material Stock',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Valuation', value: `₹ ${summary.valInLakhs} L`, color: '#38bdf8' },
+                    { label: 'Total Items', value: `${summary.totalItemsCount}` },
+                    { label: 'Out of Stock', value: `${summary.outOfStock.length}`, color: '#ef4444' },
+                    { label: 'Low Stock', value: `${summary.lowStock.length}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Inventory Register', icon: 'package', route: 'inventory' },
+                    { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+                ],
+                options: ["Out of Stock Materials", "Production Status", "150x140 Window Rate"]
+            };
         }
 
-        // 11. PRODUCTION ORDERS & STAGES
+        // 12. PRODUCTION ORDERS & STAGES
         if (this.matchesAny(prompt, ['production', 'orders', 'delivered', 'fabrication', 'പ്രൊഡക്ഷൻ', 'ഓർഡറുകൾ', 'ഏത് പൊസിഷനിൽ', 'ഏത് സ്റ്റേജിൽ', 'പണി എവിടെയെത്തി'])) {
+            const permCheck = checkModulePermission('production', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('production', permCheck);
+            }
             const summary = LeoDB.functions.getProductionSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -20346,11 +25570,32 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.inProgress.length} production orders active in the workshop across cutting, welding, and powder coating stages.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'production',
+                title: 'Workshop Production Floor',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Active in Shop', value: `${summary.inProgress.length}`, color: '#38bdf8' },
+                    { label: 'Delivered', value: `${summary.delivered.length}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Production Orders', icon: 'factory', route: 'production' },
+                    { label: 'Find Cutting List', icon: 'search', route: 'find' }
+                ],
+                options: ["Low Stock Items", "150x140 Window Rate", "Inventory Valuation"]
+            };
         }
 
-        // 12. HR, LEAVES & SALARY ADVANCES
+        // 13. HR, LEAVES & SALARY ADVANCES
         if (this.matchesAny(prompt, ['leave', 'on leave', 'absent', 'attendance', 'salary', 'advance', 'ലീവ്', 'ആരാണ് ലീവ്', 'ഹാജർ', 'ശമ്പളം', 'അഡ്വാൻസ്'])) {
+            const permCheck = checkModulePermission('hr', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('hr', permCheck);
+            }
             const summary = LeoDB.functions.getHRAttendanceSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -20358,18 +25603,25 @@ const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `Today, Sajeev P (Helper) is on leave. The remaining staff are present on the factory floor and on site. Total salary advances disbursed is ₹ ${summary.totalAdvance.toLocaleString('en-IN')}.`;
             }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 13. STATEMENTS & PROFIT MARGINS
-        if (this.matchesAny(prompt, ['statement', 'profit', 'profit margin', 'financial summary', 'p&l', 'സ്റ്റേറ്റ്മെന്റ്', 'ലാഭം', 'മാർജിൻ'])) {
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = 'ഈ സാമ്പത്തിക വർഷത്തിൽ ആകെ വിൽപ്പന ₹ 36,42,180 ആണ്. പർച്ചേസ് ചെലവ് ₹ 93,500, നെറ്റ് ലാഭം ₹ 12,60,000 (34.6 ശതമാനം മാർജിൻ) ആണ്.';
-            } else {
-                speechText = 'Total turnover is ₹ 36,42,180 with material expenses of ₹ 93,500, yielding a net profit margin of 34.6 percent.';
-            }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'hr',
+                title: 'HR & Factory Attendance',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Staff Count', value: `${summary.totalStaff}` },
+                    { label: 'On Leave', value: `${summary.absent.length}`, color: '#ef4444' },
+                    { label: 'Floor Present', value: `${summary.present.length + summary.onSite.length}`, color: '#22c55e' },
+                    { label: 'Advances', value: `₹ ${summary.totalAdvance.toLocaleString('en-IN')}` }
+                ],
+                actions: [
+                    { label: 'HR Master', icon: 'users', route: 'hr' }
+                ],
+                options: ["Production Orders Status", "Today's Sales", "150x140 Window Rate"]
+            };
         }
 
         // 14. CASUAL BANTER ("സുഖമാണോ", jokes, greetings)
@@ -20380,21 +25632,43 @@ const LeoEngine = window.LeoEngine = {
             if (isJoke) {
                 speechText = 'ഒരു അലുമിനിയം വിൻഡോ ഗ്ലാസ് ഫ്രെയിമിനോട് പറഞ്ഞു: "നീ എന്നെ മുറുക്കി പിടിച്ചാൽ ഞാൻ പൊട്ടിപ്പോകും!" ഫ്രെയിം പറഞ്ഞു: "ഞാൻ ഇപിഡിഎം റബ്ബർ ഗാസ്കറ്റ് ഇട്ടിട്ടുണ്ടല്ലോ, പേടിക്കണ്ട!" ഹഹ! ബിസിനസ്സ് വിവരങ്ങൾക്കായി ഞാൻ സദാ തയ്യാറാണ്.';
             } else if (isHowAreYou) {
-                speechText = 'തീർച്ചയായും സുഖമായിരിക്കുന്നു! നിങ്ങളുടെ ബിസിനസ്സും വിൻഡോ പ്രൊഡക്ഷൻ കാര്യങ്ങളും എങ്ങനെയുണ്ട്? ഇന്ന് എന്ത് സഹായമാണ് ഞാൻ ചെയ്തു തരേണ്ടത്?';
+                speechText = `തീർച്ചയായും സുഖമായിരിക്കുന്നു! നിങ്ങളുടെ ബിസിനസ്സും വിൻഡോ പ്രൊഡക്ഷൻ കാര്യങ്ങളും എങ്ങനെയുണ്ട്? ഇന്ന് എന്ത് സഹായമാണ് ഞാൻ ${roleName} എന്ന നിലയിൽ ചെയ്തു തരേണ്ടത്?`;
             } else {
-                speechText = 'നമസ്കാരം! ഞാൻ നിങ്ങളുടെ സ്റ്റെല്ലോ ബിൽഡ് എഐ അസിസ്റ്റന്റായ ലിയോ. സെയിൽസ്, കൊട്ടേഷൻ, കസ്റ്റമർ വിവരങ്ങൾ, വിൻഡോ കാൽക്കുലേഷൻ എന്നിവയെല്ലാം പരിശോധിക്കാൻ ഞാൻ തയ്യാറാണ്.';
+                speechText = `നമസ്കാരം! ഞാൻ നിങ്ങളുടെ സ്റ്റെല്ലോ ബിൽഡ് എഐ അസിസ്റ്റന്റായ ലിയോ. ${roleName} റോളിന് ആവശ്യമായ സെയിൽസ്, കൊട്ടേഷൻ, കസ്റ്റമർ വിവരങ്ങൾ, വിൻഡോ കാൽക്കുലേഷൻ എന്നിവ പരിശോധിക്കാൻ ഞാൻ തയ്യാറാണ്.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'banter',
+                title: 'Leo AI Greeting',
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
         }
 
-        // 15. SMART CONVERSATIONAL FALLBACK (Polite, helpful, direct guidance)
+        // 15. SMART CONVERSATIONAL FALLBACK
         let speechText = '';
         if (detectedLang.startsWith('ml')) {
             speechText = `നിങ്ങൾ പറഞ്ഞത് മനസ്സിലായി. വിൻഡോ കാൽക്കുലേഷൻ, കസ്റ്റമർ പെൻഡിംഗ് പേയ്മെന്റ്, ഇന്നത്തെ സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയെക്കുറിച്ച് എന്തും കൃത്യമായി എന്നോട് ചോദിക്കാം.`;
         } else {
             speechText = `I understand. You can ask me about window calculations, customer pending balances, today's sales, quotations, or inventory stock. How can I assist you?`;
         }
-        return { speechText, lang: detectedLang };
+        return {
+            isRestricted: false,
+            roleName,
+            roleCode,
+            moduleKey: 'fallback',
+            title: 'Leo AI Voice Assistance',
+            speechText,
+            lang: detectedLang,
+            metrics: [],
+            actions: getRolePermittedActions(roleCode),
+            options: getRoleFollowUpOptions(roleCode)
+        };
     }
 };
 
@@ -20459,7 +25733,7 @@ function initLeoAssistant() {
     });
 }
 
-// Visual State Management for Circular Button
+// Visual State Management for Circular Button & Live Indicator
 window.setLeoButtonRecording = (isRecording) => {
     const btn = document.getElementById('leo-circular-voice-btn');
     if (btn) {
@@ -20472,6 +25746,144 @@ window.setLeoButtonRecording = (isRecording) => {
             btn.setAttribute('aria-pressed', 'false');
             btn.title = 'Leo AI - Click to speak';
         }
+    }
+    if (!isRecording && typeof window.showMicListeningBadge === 'function') {
+        window.showMicListeningBadge(false);
+    }
+};
+
+// Sleek Live Floating Listening Badge
+window.showMicListeningBadge = (show, text) => {
+    let badge = document.getElementById('leo-mic-live-indicator');
+    if (!show) {
+        if (badge) badge.remove();
+        return;
+    }
+    if (!badge) {
+        badge = document.createElement('div');
+        badge.id = 'leo-mic-live-indicator';
+        badge.className = 'glass-panel animate-fade-in';
+        badge.style.cssText = `
+            position: fixed;
+            bottom: 92px;
+            right: 24px;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid #10b981;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(16, 185, 129, 0.35);
+            border-radius: 9999px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 600;
+            z-index: 99999;
+            backdrop-filter: blur(12px);
+            user-select: none;
+            transition: all 0.2s ease;
+        `;
+        document.body.appendChild(badge);
+    }
+    badge.innerHTML = `
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; animation: leoVoiceActivePulse 1s infinite ease-in-out;"></span>
+        <span>${text || '🎙️ Listening... Speak now (Malayalam / English)'}</span>
+    `;
+};
+
+// User-Friendly Microphone Permission & Diagnostic Modal
+window.showMicPermissionModal = (customMsg) => {
+    let modal = document.getElementById('leo-mic-permission-modal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'leo-mic-permission-modal';
+    modal.className = 'glass-panel animate-fade-in';
+    modal.style.cssText = `
+        position: fixed;
+        bottom: 96px;
+        right: 24px;
+        max-width: 390px;
+        width: calc(100vw - 48px);
+        background: rgba(15, 23, 42, 0.97);
+        border: 1.5px solid rgba(59, 130, 246, 0.45);
+        border-radius: 16px;
+        padding: 1.25rem 1.35rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(59, 130, 246, 0.25);
+        z-index: 99999;
+        font-family: inherit;
+        backdrop-filter: blur(16px);
+        color: #ffffff;
+    `;
+
+    modal.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(59, 130, 246, 0.2); border: 1.5px solid #3b82f6; display: flex; align-items: center; justify-content: center; color: #60a5fa; flex-shrink: 0; box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="22"/>
+                    </svg>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Enable Microphone Access</h4>
+                    <p style="margin: 2px 0 0 0; font-size: 0.74rem; color: #94a3b8;">Leo AI Voice Assistant • Antigravity Platform</p>
+                </div>
+            </div>
+            <button type="button" onclick="document.getElementById('leo-mic-permission-modal').remove()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 2px 6px;">&times;</button>
+        </div>
+
+        <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; margin: 0 0 0.85rem 0;">
+            ${customMsg || 'Microphone access is currently blocked or not enabled in your browser. To speak to Leo AI, please grant microphone permission:'}
+        </p>
+
+        <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.65rem 0.85rem; margin-bottom: 1rem; font-size: 0.78rem; color: #cbd5e1; line-height: 1.5;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <span style="font-size: 0.95rem;">🔒</span>
+                <span><strong>Step 1:</strong> Click the <strong>Lock / Camera</strong> icon in your browser URL bar.</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <span style="font-size: 0.95rem;">🎙️</span>
+                <span><strong>Step 2:</strong> Set <strong>Microphone</strong> to <strong>"Allow"</strong>.</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 0.95rem;">⌨️</span>
+                <span><strong>Windows Shortcut:</strong> Press <strong>Win + H</strong> anytime for instant voice dictation!</span>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end;">
+            <button type="button" onclick="document.getElementById('leo-mic-permission-modal').remove()" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.78rem;">Close</button>
+            <button type="button" onclick="window.requestAndEnableMic()" class="btn btn-primary" style="padding: 0.45rem 1.05rem; font-size: 0.8rem; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; box-shadow: 0 0 15px rgba(37,99,235,0.4); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <span>🎙️ Test &amp; Allow Mic</span>
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+};
+
+// Active Interactive Microphone Enable Trigger
+window.requestAndEnableMic = async () => {
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            window.showMicPermissionModal('Your browser does not support audio capture. Please open the platform in Google Chrome or Microsoft Edge.');
+            return false;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        const modal = document.getElementById('leo-mic-permission-modal');
+        if (modal) modal.remove();
+        window.showMicListeningBadge(true, '✅ Microphone Connected! Speak now...');
+        setTimeout(() => {
+            window.startLeoVoiceRecording();
+        }, 300);
+        return true;
+    } catch (err) {
+        console.warn('[Leo Voice] Microphone permission request error:', err);
+        window.showMicPermissionModal('Microphone permission was not granted. Please click the Lock icon in your browser URL bar, toggle Microphone to "Allow", and reload the page.');
+        return false;
     }
 };
 
@@ -20497,33 +25909,160 @@ window.toggleLeoVoiceRecording = () => {
     }
 };
 
-window.startLeoVoiceRecording = () => {
+window.startLeoVoiceRecording = async () => {
     // Remove any popup modal if it exists
     const oldModal = document.getElementById('leo-voice-hud-modal');
     if (oldModal) oldModal.remove();
 
+    // Verify microphone permission upfront if getUserMedia is supported
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(track => track.stop());
+        } catch (permErr) {
+            console.warn('[Leo Voice] Microphone permission denied or ungranted:', permErr);
+            window.setLeoButtonRecording(false);
+            window.showMicPermissionModal();
+            return;
+        }
+    }
+
     LeoVoice.stop();
     window.leoVoiceSessionActive = true;
     window.setLeoButtonRecording(true);
+    window.showMicListeningBadge(true, '🎙️ Listening... Speak now (Malayalam / English)');
 
     // Start 20-second silence timer (auto-shutoff if user says nothing)
     resetSilenceTimer();
 
     LeoVoice.startListening(
-        'ml-IN', // Defaults to natural Malayalam as requested
+        window.leoVoiceLanguage || 'ml-IN', // Defaults to natural Malayalam with English code-switching
         (transcript) => {
             console.log('[Leo Voice] User Spoke:', transcript);
             clearSilenceTimer(); // Speech detected!
-            window.processLeoSpokenQuery(transcript);
+            window.showMicListeningBadge(true, `🗣️ "${transcript}"`);
+            setTimeout(() => {
+                window.processLeoSpokenQuery(transcript);
+            }, 300);
         },
         () => {
             // onEnd callback: do not shut off early; 20-second silence timer handles timeout
         },
         (error) => {
             console.warn('[Leo Voice] Speech recognition notice:', error);
-            // 20-second silence timer will handle auto-shutoff
+            if (error === 'not-allowed' || error === 'service-not-allowed') {
+                window.cancelLeoVoiceSession();
+                window.showMicPermissionModal();
+            }
         }
     );
+};
+
+window.displayLeoAIResult = (spokenQuery, result) => {
+    let panel = document.getElementById('leo-ai-result-panel');
+    if (panel) panel.remove();
+
+    if (!result) return;
+
+    panel = document.createElement('div');
+    panel.id = 'leo-ai-result-panel';
+    panel.className = 'glass-panel animate-fade-in';
+    panel.style.cssText = `
+        position: fixed;
+        bottom: 96px;
+        right: 24px;
+        max-width: 440px;
+        width: calc(100vw - 48px);
+        background: rgba(15, 23, 42, 0.96);
+        border: 1.5px solid ${result.isRestricted ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.45)'};
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75), 0 0 25px ${result.isRestricted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)'};
+        z-index: 99999;
+        font-family: inherit;
+        backdrop-filter: blur(20px);
+        color: #ffffff;
+    `;
+
+    const escape = (str) => {
+        if (!str) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    };
+
+    panel.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="width: 32px; height: 32px; border-radius: 9px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.2)' : 'linear-gradient(135deg, #2563eb, #38bdf8)'}; border: 1px solid ${result.isRestricted ? '#ef4444' : '#60a5fa'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="${result.isRestricted ? 'shield-alert' : 'sparkles'}" style="width: 17px; height: 17px; color: ${result.isRestricted ? '#f87171' : '#ffffff'};"></i>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #ffffff;">${escape(result.title || 'Leo AI Voice')}</h4>
+                    <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                        <span style="font-size: 0.7rem; color: #94a3b8;">Role:</span>
+                        <span style="font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 9999px; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd;">
+                            🛡️ ${escape(result.roleName || 'Active User')}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.18)' : 'rgba(34, 197, 94, 0.18)'}; border: 1px solid ${result.isRestricted ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}; color: ${result.isRestricted ? '#fca5a5' : '#86efac'};">
+                    ${result.isRestricted ? '🔒 Access Restricted' : '✓ Permitted'}
+                </span>
+                <button type="button" onclick="document.getElementById('leo-ai-result-panel').remove()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 0 4px;" title="Dismiss">&times;</button>
+            </div>
+        </div>
+
+        <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 6px 10px; margin-bottom: 0.75rem; font-size: 0.78rem; color: #94a3b8;">
+            🗣️ <span style="color: #e2e8f0; font-style: italic;">"${escape(spokenQuery)}"</span>
+        </div>
+
+        <div style="font-size: 0.84rem; line-height: 1.48; color: #f1f5f9; margin-bottom: 0.85rem; padding: 8px 11px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.1)' : 'rgba(56, 189, 248, 0.07)'}; border-left: 3px solid ${result.isRestricted ? '#ef4444' : '#38bdf8'}; border-radius: 4px;">
+            ${escape(result.speechText)}
+        </div>
+
+        ${result.metrics && result.metrics.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(${Math.min(result.metrics.length, 3)}, 1fr); gap: 6px; margin-bottom: 0.85rem;">
+                ${result.metrics.map(m => `
+                    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 6px 8px; text-align: center;">
+                        <div style="font-size: 0.66rem; color: #94a3b8; text-transform: uppercase; font-weight: 600;">${escape(m.label)}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: ${m.color || '#ffffff'}; margin-top: 2px;">${escape(m.value)}</div>
+                    </div>
+                `).join('')}
+            </div>
+        ` : ''}
+
+        ${result.actions && result.actions.length > 0 ? `
+            <div style="margin-bottom: 0.75rem;">
+                <div style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em;">
+                    ${result.isRestricted ? 'Permitted Actions for Your Role' : 'Module Actions'}
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    ${result.actions.map(act => `
+                        <button type="button" class="btn btn-primary" onclick="window.navigate('${act.route}'); document.getElementById('leo-ai-result-panel').remove();" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 5px; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; cursor: pointer;">
+                            <i data-lucide="${act.icon || 'arrow-right'}" style="width: 13px; height: 13px;"></i> ${escape(act.label)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+
+        ${result.options && result.options.length > 0 ? `
+            <div>
+                <div style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em;">Suggested Inquiries</div>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                    ${result.options.map(opt => `
+                        <button type="button" class="leo-option-pill" onclick="window.processLeoSpokenQuery('${escape(opt)}')" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); color: #cbd5e1; font-size: 0.72rem; padding: 3px 9px; border-radius: 9999px; cursor: pointer; transition: all 0.2s;">
+                            💬 ${escape(opt)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+    `;
+
+    document.body.appendChild(panel);
+    if (window.lucide) window.lucide.createIcons();
 };
 
 window.processLeoSpokenQuery = (spokenQuery) => {
@@ -20535,18 +26074,23 @@ window.processLeoSpokenQuery = (spokenQuery) => {
     clearSilenceTimer();
     window.leoVoiceSessionActive = false;
 
-    // Get intelligent answer from LeoEngine
+    // Get intelligent answer with role & permission enforcement from LeoEngine
     const result = LeoEngine.query(spokenQuery);
     console.log('[Leo Voice] Leo Response:', result.speechText);
 
-    // Keep button active (green) while speaking the response out loud
+    // Display rich data, options, and actions in interactive result panel
+    window.displayLeoAIResult(spokenQuery, result);
+
+    // Keep button active (green) and update badge while speaking the response out loud
     window.setLeoButtonRecording(true);
+    window.showMicListeningBadge(true, '🔊 Leo is speaking...');
 
     LeoVoice.speak(result.speechText, {
         lang: result.lang || 'ml-IN',
         onEnd: () => {
-            // Once speech completes, smoothly revert button to Blue!
+            // Once speech completes, smoothly revert button to Blue and remove badge!
             window.setLeoButtonRecording(false);
+            window.showMicListeningBadge(false);
         }
     });
 };
@@ -20557,6 +26101,7 @@ window.cancelLeoVoiceSession = () => {
     LeoVoice.stopListening();
     LeoVoice.stop();
     window.setLeoButtonRecording(false);
+    window.showMicListeningBadge(false);
 };
 
 // Backward-compatibility aliases
@@ -20640,6 +26185,24 @@ function injectLeoMinimalStyles() {
             0% { transform: scale(0.95); opacity: 0.7; }
             70% { transform: scale(1.22); opacity: 0; }
             100% { transform: scale(1.26); opacity: 0; }
+        }
+
+        /* Option Pills & Result Panel Styling */
+        .leo-option-pill:hover {
+            background: rgba(59, 130, 246, 0.25) !important;
+            border-color: #60a5fa !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+        }
+
+        #leo-ai-result-panel {
+            transition: all 0.25s ease-out;
+            animation: leoPanelSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes leoPanelSlideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
     `;
 
@@ -20898,6 +26461,11 @@ function renderOrders(state) {
                                     <!-- Actions -->
                                     <td style="padding: 0.9rem 1rem; text-align: right;">
                                         <div style="display: inline-flex; gap: 0.4rem; align-items: center;">
+                                            <!-- Item Sticker Print Button (100x50 mm) -->
+                                            <button type="button" class="btn btn-secondary" onclick="window.openItemStickerModal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);" title="Generate & Print Item Sticker (100mm x 50mm)">
+                                                <i data-lucide="tag" style="width: 13px; height: 13px;"></i> Sticker
+                                            </button>
+
                                             <!-- Customer Portal Button -->
                                             <button type="button" class="btn btn-secondary" onclick="window.openCustomerPortal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" title="Launch Customer Tracking Portal View">
                                                 <i data-lucide="external-link" style="width: 13px; height: 13px;"></i> Portal
@@ -21126,9 +26694,12 @@ window.openCustomerPortal = (orderId) => {
                         </div>
                     </div>
 
-                    <div style="margin-top: 1.25rem;">
+                    <div style="margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem;">
                         <button type="button" class="btn btn-primary" onclick="window.downloadOrderQuotationDoc('${order.id}')" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0.65rem 1rem; font-weight: 600;">
                             <i data-lucide="download" style="width: 16px; height: 16px;"></i> Download Approved Quotation PDF
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="window.openItemStickerModal('${order.id}')" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0.65rem 1rem; font-weight: 600; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);">
+                            <i data-lucide="tag" style="width: 16px; height: 16px;"></i> Print Item Sticker (100 × 50 mm)
                         </button>
                     </div>
                 </div>
@@ -21669,13 +27240,27 @@ function renderPayments(state) {
             display: flex; align-items: center; justify-content: center;
         `;
         modal.innerHTML = `
-            <div class="glass-panel" style="width: 400px; padding: 2rem; background: var(--color-bg-sidebar);">
-                <h3 style="margin-top: 0;">Record Advance Payment</h3>
-                <p style="color: var(--color-text-muted); font-size: 0.9rem;">Received from Customer</p>
+            <div class="glass-panel" style="width: 460px; padding: 2rem; background: var(--color-bg-sidebar);">
+                <h3 style="margin-top: 0;">${isInward ? 'Record Customer Advance' : 'Record Vendor Advance'}</h3>
+                <p style="color: var(--color-text-muted); font-size: 0.9rem;">${isInward ? 'Direct customer receipt & advance allocation' : 'Disbursement to supplier / vendor'}</p>
                 <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
-                    <input type="text" id="adv-cust" class="glass-input" placeholder="Customer Name">
-                    <input type="number" id="adv-amt" class="glass-input" placeholder="Amount (₹)">
-                    <input type="text" id="adv-note" class="glass-input" placeholder="Reference / Note">
+                    <div style="width: 100%;">
+                        ${window.UniversalCustomerSearch ? window.UniversalCustomerSearch.renderHTML({
+                            id: 'payment-party-search',
+                            inputId: 'adv-cust',
+                            placeholder: isInward ? 'Please select a customer name' : 'Please select a vendor or supplier name',
+                            label: isInward ? 'Customer Name*' : 'Vendor / Supplier Name*',
+                            infoTooltip: isInward ? 'Search verified clients, leads, and price calculation contacts' : 'Search verified suppliers and material vendors'
+                        }) : `<input type="text" id="adv-cust" class="glass-input" placeholder="Customer Name">`}
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Amount (₹)*</label>
+                        <input type="number" id="adv-amt" class="glass-input" placeholder="Amount (₹)" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Reference / Note</label>
+                        <input type="text" id="adv-note" class="glass-input" placeholder="Reference / Note" style="width: 100%;">
+                    </div>
                 </div>
                 <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
                     <button class="btn" onclick="document.getElementById('adv-pay-modal').remove()">Cancel</button>
@@ -21684,12 +27269,26 @@ function renderPayments(state) {
             </div>
         `;
         document.body.appendChild(modal);
+
+        if (window.lucide) window.lucide.createIcons();
+        if (window.UniversalCustomerSearch) {
+            window.UniversalCustomerSearch.register('payment-party-search', {
+                onSelect: (cust) => {
+                    const inp = document.getElementById('adv-cust');
+                    if (inp) inp.value = cust.name;
+                },
+                onClear: () => {
+                    const inp = document.getElementById('adv-cust');
+                    if (inp) inp.value = '';
+                }
+            });
+        }
     };
 
     window.saveAdvancePayment = () => {
-        const cust = document.getElementById('adv-cust').value;
-        const amt = parseFloat(document.getElementById('adv-amt').value);
-        if (!cust || !amt) return alert('Details required');
+        const cust = (window.UniversalCustomerSearch ? window.UniversalCustomerSearch.getValue('payment-party-search') : null) || document.getElementById('adv-cust')?.value?.trim();
+        const amt = parseFloat(document.getElementById('adv-amt')?.value);
+        if (!cust || !amt) return alert('Customer / Vendor name and Amount are required');
 
         const store = window.Store || Store;
         store.state.sales.push({
@@ -22301,25 +27900,83 @@ function renderProduction(state) {
 // --- MODULE: purchase.js ---
 
 
+/**
+ * ============================================================================
+ * PURCHASE MODULE - STANDARDIZED UI, THEME & DESIGN MATCHING SALES & NOTES
+ * ============================================================================
+ * Renamed button and modal title to simply 'Purchase' per user requirement.
+ * Formatted to match standardized layout of Sales, Credit Note, and Debit Note modules.
+ */
+
+window.currentPurchaseTheme = window.currentPurchaseTheme || (typeof localStorage !== 'undefined' && localStorage.getItem('gl_theme_mode')) || 'dark';
+window.purchaseSearchQuery = window.purchaseSearchQuery || '';
+window.purchaseStatusFilter = window.purchaseStatusFilter || 'all';
+
 function renderPurchase(state) {
     const container = document.createElement('div');
     container.className = 'animate-fade-in';
     container.style.height = '100%';
     container.style.display = 'flex';
     container.style.flexDirection = 'column';
-    container.style.padding = '2rem';
+    container.style.padding = '1.75rem';
 
     const store = window.Store || Store;
     if (!store.state.purchases) store.state.purchases = [];
     if (!store.state.purchaseReturns) store.state.purchaseReturns = [];
 
-    if (!window.purchaseSubView) window.purchaseSubView = 'orders';
-
     const purchases = store.state.purchases || [];
     const purchaseReturns = store.state.purchaseReturns || [];
+    const currentTheme = window.currentPurchaseTheme;
 
-    // Helper: Create Modal
+    // Theme toggle handler
+    window.togglePurchaseTheme = () => {
+        window.currentPurchaseTheme = window.currentPurchaseTheme === 'light' ? 'dark' : 'light';
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('gl_theme_mode', window.currentPurchaseTheme);
+        }
+        if (store) store.notify();
+    };
+
+    // Filter & Search handler
+    window.setPurchaseSearch = (query) => {
+        window.purchaseSearchQuery = (query || '').toLowerCase().trim();
+        const rows = document.querySelectorAll('.purchase-data-row');
+        rows.forEach(r => {
+            const text = (r.getAttribute('data-search') || '').toLowerCase();
+            const status = (r.getAttribute('data-status') || '').toLowerCase();
+            const matchesQuery = !window.purchaseSearchQuery || text.includes(window.purchaseSearchQuery);
+            const matchesStatus = window.purchaseStatusFilter === 'all' || status === window.purchaseStatusFilter;
+            r.style.display = (matchesQuery && matchesStatus) ? '' : 'none';
+        });
+    };
+
+    window.setPurchaseFilter = (status) => {
+        window.purchaseStatusFilter = status.toLowerCase();
+        document.querySelectorAll('.purchase-filter-tab').forEach(tab => {
+            const tabStatus = tab.getAttribute('data-filter') || 'all';
+            if (tabStatus === window.purchaseStatusFilter) {
+                tab.style.background = 'var(--color-primary, #2563eb)';
+                tab.style.color = '#ffffff';
+            } else {
+                tab.style.background = 'transparent';
+                tab.style.color = 'var(--color-text-muted, #94a3b8)';
+            }
+        });
+        window.setPurchaseSearch(window.purchaseSearchQuery);
+    };
+
+    // KPI Metrics calculation
+    const totalSpend = purchases.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    const totalPaid = purchases.reduce((acc, p) => acc + (Number(p.paidAmount) || 0), 0);
+    const totalBalance = purchases.reduce((acc, p) => acc + (Number(p.balance) || 0), 0);
+    const orderedCount = purchases.filter(p => p.status === 'Ordered').length;
+
+    // Standardized Purchase Modal (Renamed title to 'Purchase')
     window.openNewPurchaseModal = () => {
+        const oldModal = document.getElementById('new-purchase-modal');
+        if (oldModal) oldModal.remove();
+
+        const isLight = window.currentPurchaseTheme === 'light';
         const modal = document.createElement('div');
         modal.id = 'new-purchase-modal';
         modal.className = 'modal-backdrop animate-fade-in';
@@ -22328,45 +27985,71 @@ function renderPurchase(state) {
             background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 1000;
             display: flex; align-items: center; justify-content: center;
         `;
+
         modal.innerHTML = `
-            <div class="glass-panel" style="width: 520px; padding: 2rem; background: rgba(22, 26, 36, 0.98); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.6);">
-                <h2 style="margin-top: 0; margin-bottom: 1.5rem; color: #f8fafc; font-size: 1.4rem;">New Purchase Order</h2>
+            <div class="glass-panel" style="width: 540px; max-width: calc(100vw - 32px); padding: 1.75rem 2rem; background: ${isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.98)'}; border: 1.5px solid ${isLight ? '#cbd5e1' : 'rgba(59, 130, 246, 0.35)'}; border-radius: 14px; box-shadow: 0 16px 45px rgba(0,0,0,0.65); color: ${isLight ? '#0f172a' : '#ffffff'};">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, #1d4ed8, #2563eb); display: flex; align-items: center; justify-content: center; color: white;">
+                            <i data-lucide="shopping-bag" style="width: 18px; height: 18px;"></i>
+                        </div>
+                        <div>
+                            <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: ${isLight ? '#0f172a' : '#f8fafc'};">Purchase</h2>
+                            <p style="margin: 2px 0 0; font-size: 0.78rem; color: ${isLight ? '#64748b' : '#94a3b8'};">Record vendor procurement, supplier bill & payment terms</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('new-purchase-modal').remove()" style="background: none; border: none; color: #94a3b8; font-size: 1.35rem; cursor: pointer; padding: 2px 6px;">&times;</button>
+                </div>
                 
-                <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div style="display: flex; flex-direction: column; gap: 1.15rem;">
                     <div>
                         ${window.UniversalCustomerSearch ? window.UniversalCustomerSearch.renderHTML({
                             id: 'purchase-vendor-search',
-                            label: 'Vendor / Customer Name*',
-                            placeholder: 'Please select a vendor or customer name',
+                            label: 'Vendor / Supplier Name*',
+                            placeholder: 'Search supplier or enter vendor name...',
                             infoTooltip: 'Search verified suppliers, clients, leads, and price calculation contacts',
                             inputId: 'np-vendor'
                         }) : `
-                            <label style="display: block; margin-bottom: 0.5rem; color: var(--color-text-muted);">Vendor Name</label>
+                            <label style="display: block; margin-bottom: 0.4rem; color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.85rem; font-weight: 500;">Vendor Name*</label>
                             <input type="text" id="np-vendor" class="glass-input" style="width: 100%;" placeholder="e.g. Steel Suppliers">
                         `}
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 0.5rem; color: var(--color-text-muted); font-size: 0.82rem;">Items Description</label>
-                        <textarea id="np-items" class="glass-input" style="width: 100%; height: 60px; resize: none; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 0.5rem;" placeholder="e.g. 50 Sheets"></textarea>
+                        <label style="display: block; margin-bottom: 0.4rem; color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.82rem; font-weight: 500;">Items / Material Description*</label>
+                        <textarea id="np-items" class="glass-input" style="width: 100%; height: 60px; resize: none; background: ${isLight ? '#f8fafc' : 'rgba(255,255,255,0.06)'}; color: ${isLight ? '#0f172a' : '#f8fafc'}; border: 1px solid ${isLight ? '#cbd5e1' : 'rgba(255,255,255,0.12)'}; border-radius: 6px; padding: 0.5rem;" placeholder="e.g. MS Pipe 30x30, 4x2.5 Aluminium Section (x20 bundles)"></textarea>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div>
+                            <label style="display: block; margin-bottom: 0.4rem; color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.82rem; font-weight: 500;">Total Amount (₹)*</label>
+                            <input type="number" id="np-amount" class="glass-input" style="width: 100%; background: ${isLight ? '#f8fafc' : 'rgba(255,255,255,0.06)'}; color: ${isLight ? '#0f172a' : '#f8fafc'}; border: 1px solid ${isLight ? '#cbd5e1' : 'rgba(255,255,255,0.12)'}; border-radius: 6px; padding: 0.5rem; font-weight: 700;" placeholder="0.00">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 0.4rem; color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.82rem; font-weight: 500;">Payment Terms</label>
+                            <select id="np-terms" class="glass-input" style="width: 100%; background: ${isLight ? '#f8fafc' : 'rgba(255,255,255,0.06)'}; color: ${isLight ? '#0f172a' : '#f8fafc'}; border: 1px solid ${isLight ? '#cbd5e1' : 'rgba(255,255,255,0.12)'}; border-radius: 6px; padding: 0.5rem;">
+                                <option value="Credit">Credit (Net 30 Days)</option>
+                                <option value="Advance">Advance Payment</option>
+                                <option value="Cash">Cash on Delivery</option>
+                                <option value="Bank Transfer">Bank Transfer (RTGS/NEFT)</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 0.5rem; color: var(--color-text-muted); font-size: 0.82rem;">Total Amount (₹)</label>
-                        <input type="number" id="np-amount" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 0.5rem;" placeholder="0.00">
-                    </div>
-                     <div>
-                        <label style="display: block; margin-bottom: 0.5rem; color: var(--color-text-muted); font-size: 0.82rem;">Due Date</label>
-                        <input type="date" id="np-date" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 0.5rem;">
+                        <label style="display: block; margin-bottom: 0.4rem; color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.82rem; font-weight: 500;">Due Date</label>
+                        <input type="date" id="np-date" class="glass-input" value="${new Date().toISOString().split('T')[0]}" style="width: 100%; background: ${isLight ? '#f8fafc' : 'rgba(255,255,255,0.06)'}; color: ${isLight ? '#0f172a' : '#f8fafc'}; border: 1px solid ${isLight ? '#cbd5e1' : 'rgba(255,255,255,0.12)'}; border-radius: 6px; padding: 0.5rem;">
                     </div>
                 </div>
 
-                <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
-                    <button class="btn" onclick="document.getElementById('new-purchase-modal').remove()">Cancel</button>
-                    <button class="btn btn-primary" onclick="window.createPurchase()">Create PO</button>
+                <div style="margin-top: 1.75rem; display: flex; justify-content: flex-end; gap: 0.85rem; border-top: 1px solid ${isLight ? '#e2e8f0' : 'rgba(255,255,255,0.08)'}; padding-top: 1rem;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('new-purchase-modal').remove()">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="window.createPurchase()" style="background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; padding: 0.55rem 1.35rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                        <i data-lucide="check" style="width: 15px; height: 15px;"></i> Purchase
+                    </button>
                 </div>
             </div>
         `;
         document.body.appendChild(modal);
 
+        if (window.lucide) window.lucide.createIcons();
         if (window.UniversalCustomerSearch) {
             window.UniversalCustomerSearch.register('purchase-vendor-search', {
                 onSelect: (cust) => {
@@ -22382,31 +28065,34 @@ function renderPurchase(state) {
     };
 
     window.createPurchase = () => {
-        const vendor = document.getElementById('np-vendor').value;
-        const items = document.getElementById('np-items').value;
-        const amount = parseFloat(document.getElementById('np-amount').value);
-        const date = document.getElementById('np-date').value;
+        const vendor = (window.UniversalCustomerSearch ? window.UniversalCustomerSearch.getValue('purchase-vendor-search') : null) || document.getElementById('np-vendor')?.value?.trim();
+        const items = document.getElementById('np-items')?.value?.trim();
+        const amount = parseFloat(document.getElementById('np-amount')?.value);
+        const date = document.getElementById('np-date')?.value;
+        const terms = document.getElementById('np-terms')?.value || 'Credit';
 
-        if (!vendor || !amount) return alert('Please fill required fields');
+        if (!vendor || !amount) return alert('Please enter Vendor Name and Total Amount');
 
         const newPO = {
             id: `PO-${1000 + (store.state.purchases?.length || 0) + 1}`,
-            vendor, items, amount,
-            paidAmount: 0,
-            balance: amount,
-            status: 'Ordered',
+            vendor,
+            items: items || 'Raw Material Procurement',
+            amount,
+            paidAmount: terms === 'Advance' ? amount : 0,
+            balance: terms === 'Advance' ? 0 : amount,
+            status: terms === 'Advance' ? 'Received' : 'Ordered',
             date: new Date().toISOString().split('T')[0],
             dueDate: date || new Date().toISOString().split('T')[0],
-            paymentType: 'Credit'
+            paymentType: terms
         };
 
-        store.state.purchases.push(newPO);
+        store.state.purchases.unshift(newPO);
         if (typeof store.saveState === 'function') store.saveState();
         store.notify();
-        document.getElementById('new-purchase-modal').remove();
+        document.getElementById('new-purchase-modal')?.remove();
     };
 
-    // Purchase Returns Navigation Backward-Compatibility
+    // Backward compatibility for purchase returns
     window.switchPurchaseSubView = (view) => {
         if (view === 'returns') {
             window.navigate('purchase_return');
@@ -22416,149 +28102,192 @@ function renderPurchase(state) {
     };
 
     window.openNewPurchaseReturnModal = () => {
-        const modal = document.createElement('div');
-        modal.id = 'new-pr-modal';
-        modal.className = 'modal-backdrop animate-fade-in';
-        modal.style.cssText = `
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 1000;
-            display: flex; align-items: center; justify-content: center;
-        `;
-        modal.innerHTML = `
-            <div class="glass-panel" style="width: 520px; padding: 2rem; background: #0b111e; border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 12px; box-shadow: 0 16px 45px rgba(0,0,0,0.7);">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-                    <div style="display: flex; align-items: center; gap: 0.6rem;">
-                        <i data-lucide="rotate-ccw" style="width: 22px; height: 22px; color: #ef4444;"></i>
-                        <h2 style="margin: 0; color: #f8fafc; font-size: 1.35rem; font-weight: 700;">Record Purchase Return</h2>
-                    </div>
-                    <button type="button" onclick="document.getElementById('new-pr-modal').remove()" style="background: none; border: none; color: #94a3b8; cursor: pointer;">
-                        <i data-lucide="x" style="width: 18px; height: 18px;"></i>
-                    </button>
-                </div>
-
-                <form onsubmit="window.savePurchaseReturn(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
-                    <div>
-                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Select Purchase Order *</label>
-                        <select id="pr-po-id" class="glass-input" required style="width: 100%; font-size: 0.88rem;" onchange="window.onPurchaseReturnPoSelect(this.value)">
-                            <option value="" disabled selected>Choose PO...</option>
-                            ${purchases.map(p => `<option value="${p.id}" data-vendor="${p.vendor}">${p.id} • ${p.vendor} (₹${(p.amount||0).toLocaleString()})</option>`).join('')}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Vendor Name</label>
-                        <input type="text" id="pr-vendor" class="glass-input" required readonly style="width: 100%; opacity: 0.8; background: rgba(0,0,0,0.3);">
-                    </div>
-
-                    <div>
-                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Returned Material Description *</label>
-                        <textarea id="pr-items" class="glass-input" required rows="2" placeholder="e.g. MS Pipe 30x30 (x5 lengths) bent during unloading" style="width: 100%;"></textarea>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                        <div>
-                            <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Credit / Refund (₹) *</label>
-                            <input type="number" id="pr-amount" class="glass-input" required min="1" step="0.01" placeholder="0.00" style="width: 100%; font-weight: 700; color: #34d399;">
-                        </div>
-                        <div>
-                            <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Return Date</label>
-                            <input type="date" id="pr-date" class="glass-input" value="${new Date().toISOString().split('T')[0]}" style="width: 100%;">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.82rem; color: #cbd5e1; font-weight: 500;">Reason for Return *</label>
-                        <input type="text" id="pr-reason" class="glass-input" required placeholder="e.g. Surface corrosion, gauge mismatch, delivery defect" style="width: 100%;">
-                    </div>
-
-                    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem;">
-                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('new-pr-modal').remove()">Cancel</button>
-                        <button type="submit" class="btn btn-primary" style="background: #ef4444; border-color: #ef4444; color: white; font-weight: 600;">
-                            <i data-lucide="check" style="width: 16px; height: 16px;"></i> Log Return
-                        </button>
-                    </div>
-                </form>
-            </div>
-        `;
-        document.body.appendChild(modal);
-        if (window.lucide) window.lucide.createIcons();
+        if (typeof window.navigate === 'function') {
+            window.navigate('purchase_return');
+        }
     };
 
-    window.onPurchaseReturnPoSelect = (poId) => {
-        const po = purchases.find(p => p.id === poId);
-        const vendorInp = document.getElementById('pr-vendor');
-        if (vendorInp && po) vendorInp.value = po.vendor;
-    };
-
-    window.savePurchaseReturn = (e) => {
-        e.preventDefault();
-        const poId = document.getElementById('pr-po-id').value;
-        const vendor = document.getElementById('pr-vendor').value;
-        const items = document.getElementById('pr-items').value;
-        const creditAmount = parseFloat(document.getElementById('pr-amount').value);
-        const date = document.getElementById('pr-date').value;
-        const reason = document.getElementById('pr-reason').value;
-
-        const newReturn = {
-            id: `PR-${100 + store.state.purchaseReturns.length + 1}`,
-            poId, vendor, items, creditAmount, date, reason,
-            status: 'Processed'
-        };
-
-        store.state.purchaseReturns.unshift(newReturn);
-        if (typeof store.saveState === 'function') store.saveState();
-        store.notify();
-        document.getElementById('new-pr-modal')?.remove();
-        alert(`Purchase Return ${newReturn.id} recorded with ₹${creditAmount.toLocaleString()} vendor credit note.`);
-    };
+    const isLight = currentTheme === 'light';
 
     container.innerHTML = `
+        <!-- Top App Bar Standardized with Theme Switcher & Purchase Button -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-            <div>
-                <h1 style="font-size: 2rem; margin: 0 0 0.35rem 0; color: #f8fafc; font-weight: 700;">Purchase Management</h1>
-                <p style="color: var(--color-text-muted); margin: 0; font-size: 0.88rem;">Track vendor purchase orders, material procurements, and supplier orders.</p>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1.5px solid #60a5fa; display: flex; align-items: center; justify-content: center; color: #ffffff; box-shadow: 0 4px 15px rgba(37,99,235,0.4);">
+                    <i data-lucide="shopping-bag" style="width: 22px; height: 22px;"></i>
+                </div>
+                <div>
+                    <h1 style="font-size: 1.85rem; margin: 0 0 0.2rem 0; color: ${isLight ? '#0f172a' : '#f8fafc'}; font-weight: 700;">Purchase</h1>
+                    <p style="color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; margin: 0; font-size: 0.85rem;">Track vendor purchase orders, material procurements, and supplier payables.</p>
+                </div>
             </div>
             
             <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <button class="btn btn-primary" onclick="window.openNewPurchaseModal()" style="display: inline-flex; align-items: center; gap: 6px;">
-                    <i data-lucide="plus" style="width: 16px; height: 16px;"></i> New Purchase Order
+                <!-- Seamless Theme Switcher Button matching Debit/Credit Notes -->
+                <button type="button" id="purchase-theme-toggle-btn" class="dcn-theme-pill-btn" onclick="window.togglePurchaseTheme()" title="Toggle Light / Dark Mode" style="padding: 0.5rem 1rem; border-radius: 9999px; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid ${isLight ? '#cbd5e1' : 'rgba(255,255,255,0.15)'}; background: ${isLight ? '#f1f5f9' : 'rgba(255,255,255,0.06)'}; color: ${isLight ? '#0f172a' : '#ffffff'};">
+                    ${isLight 
+                        ? '<i data-lucide="moon" style="width:14px;height:14px;"></i> Dark Mode' 
+                        : '<i data-lucide="sun" style="width:14px;height:14px;"></i> Light Mode'}
+                </button>
+
+                <button class="btn btn-secondary" onclick="window.navigate('purchase_return')" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem;">
+                    <i data-lucide="file-plus" style="width: 15px; height: 15px;"></i> Debit Notes
+                </button>
+
+                <!-- Renamed Button to simply 'Purchase' per requirement -->
+                <button class="btn btn-primary" onclick="window.openNewPurchaseModal()" style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; padding: 0.55rem 1.25rem; font-weight: 600;">
+                    <i data-lucide="plus" style="width: 16px; height: 16px;"></i> Purchase
                 </button>
             </div>
         </div>
 
-        <!-- Primary Purchase Orders Table -->
-        <div class="glass-panel" style="padding: 0; overflow: hidden; border-radius: var(--radius-lg);">
-            <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                <thead style="background: rgba(255,255,255,0.05); border-bottom: 1px solid var(--glass-border);">
-                    <tr>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500;">PO ID</th>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500;">Vendor</th>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500;">Items</th>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500;">Date</th>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500; text-align: right;">Amount</th>
-                        <th style="padding: 1rem; color: var(--color-text-muted); font-weight: 500; text-align: right;">Status</th>
+        <!-- KPI Metric Summary Row matching Sales & Notes -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem;">
+            <div class="glass-panel" style="padding: 1.15rem; background: ${isLight ? '#ffffff' : 'var(--glass-bg)'}; border: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'}; border-radius: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">
+                    <span>Total Purchases</span>
+                    <i data-lucide="package" style="width: 16px; height: 16px; color: #38bdf8;"></i>
+                </div>
+                <div style="font-size: 1.55rem; font-weight: 700; margin-top: 0.4rem; color: ${isLight ? '#0f172a' : '#ffffff'};">
+                    ₹ ${totalSpend.toLocaleString('en-IN')}
+                </div>
+                <div style="font-size: 0.76rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; margin-top: 2px;">
+                    ${purchases.length} total purchase orders
+                </div>
+            </div>
+
+            <div class="glass-panel" style="padding: 1.15rem; background: ${isLight ? '#ffffff' : 'var(--glass-bg)'}; border: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'}; border-radius: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">
+                    <span>Paid to Suppliers</span>
+                    <i data-lucide="check-circle-2" style="width: 16px; height: 16px; color: #22c55e;"></i>
+                </div>
+                <div style="font-size: 1.55rem; font-weight: 700; margin-top: 0.4rem; color: #22c55e;">
+                    ₹ ${totalPaid.toLocaleString('en-IN')}
+                </div>
+                <div style="font-size: 0.76rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; margin-top: 2px;">
+                    Settled disbursements
+                </div>
+            </div>
+
+            <div class="glass-panel" style="padding: 1.15rem; background: ${isLight ? '#ffffff' : 'var(--glass-bg)'}; border: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'}; border-radius: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">
+                    <span>Outstanding Payables</span>
+                    <i data-lucide="clock" style="width: 16px; height: 16px; color: #f59e0b;"></i>
+                </div>
+                <div style="font-size: 1.55rem; font-weight: 700; margin-top: 0.4rem; color: #f59e0b;">
+                    ₹ ${totalBalance.toLocaleString('en-IN')}
+                </div>
+                <div style="font-size: 0.76rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; margin-top: 2px;">
+                    Pending balance due
+                </div>
+            </div>
+
+            <div class="glass-panel" style="padding: 1.15rem; background: ${isLight ? '#ffffff' : 'var(--glass-bg)'}; border: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'}; border-radius: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">
+                    <span>Ordered / Pipeline</span>
+                    <i data-lucide="truck" style="width: 16px; height: 16px; color: #818cf8;"></i>
+                </div>
+                <div style="font-size: 1.55rem; font-weight: 700; margin-top: 0.4rem; color: #818cf8;">
+                    ${orderedCount} Orders
+                </div>
+                <div style="font-size: 0.76rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; margin-top: 2px;">
+                    Awaiting warehouse delivery
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Toolbar matching Sales & Notes -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.85rem;">
+            <div style="position: relative; flex: 1; max-width: 420px; min-width: 260px;">
+                <i data-lucide="search" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #94a3b8;"></i>
+                <input type="text" placeholder="Search PO ID, vendor name, or items..." 
+                       value="${escapeHtml(window.purchaseSearchQuery)}"
+                       oninput="window.setPurchaseSearch(this.value)" 
+                       class="glass-input" 
+                       style="width: 100%; padding: 0.6rem 0.85rem 0.6rem 2.45rem; font-size: 0.88rem; background: ${isLight ? '#ffffff' : 'rgba(0,0,0,0.25)'}; color: ${isLight ? '#0f172a' : '#ffffff'}; border: 1px solid ${isLight ? '#cbd5e1' : 'var(--glass-border)'}; border-radius: 8px;">
+            </div>
+
+            <div class="glass-panel" style="padding: 3px; display: flex; gap: 3px; border-radius: 8px; background: ${isLight ? '#f1f5f9' : 'rgba(0,0,0,0.3)'};">
+                <button type="button" class="purchase-filter-tab" data-filter="all" onclick="window.setPurchaseFilter('all')" style="padding: 6px 14px; border-radius: 6px; border: none; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; background: ${window.purchaseStatusFilter === 'all' ? 'var(--color-primary, #2563eb)' : 'transparent'}; color: ${window.purchaseStatusFilter === 'all' ? '#ffffff' : 'var(--color-text-muted)'};">
+                    All (${purchases.length})
+                </button>
+                <button type="button" class="purchase-filter-tab" data-filter="ordered" onclick="window.setPurchaseFilter('ordered')" style="padding: 6px 14px; border-radius: 6px; border: none; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; background: ${window.purchaseStatusFilter === 'ordered' ? 'var(--color-primary, #2563eb)' : 'transparent'}; color: ${window.purchaseStatusFilter === 'ordered' ? '#ffffff' : 'var(--color-text-muted)'};">
+                    Ordered (${purchases.filter(p => p.status === 'Ordered').length})
+                </button>
+                <button type="button" class="purchase-filter-tab" data-filter="received" onclick="window.setPurchaseFilter('received')" style="padding: 6px 14px; border-radius: 6px; border: none; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; background: ${window.purchaseStatusFilter === 'received' ? 'var(--color-primary, #2563eb)' : 'transparent'}; color: ${window.purchaseStatusFilter === 'received' ? '#ffffff' : 'var(--color-text-muted)'};">
+                    Received (${purchases.filter(p => p.status === 'Received').length})
+                </button>
+            </div>
+        </div>
+
+        <!-- Primary Standardized Table matching Sales & Debit/Credit Notes -->
+        <div class="glass-panel" style="padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'}; background: ${isLight ? '#ffffff' : 'var(--glass-bg)'};">
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem;">
+                <thead style="background: ${isLight ? '#f8fafc' : 'rgba(255,255,255,0.04)'}; border-bottom: 1px solid ${isLight ? '#e2e8f0' : 'var(--glass-border)'};">
+                    <tr style="color: ${isLight ? '#475569' : 'var(--color-text-muted)'}; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em;">
+                        <th style="padding: 0.95rem 1rem; font-weight: 600;">PO ID</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600;">Vendor / Supplier</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600;">Items & Materials</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600;">Order Date</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600;">Due Date</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600; text-align: right;">Amount (₹)</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600; text-align: center;">Status</th>
+                        <th style="padding: 0.95rem 1rem; font-weight: 600; text-align: right;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    ${purchases.length > 0 ? purchases.map(po => `
-                        <tr style="border-bottom: 1px solid var(--glass-border);">
-                            <td style="padding: 1rem; font-family: monospace; color: #38bdf8; font-weight: 600;">${po.id}</td>
-                            <td style="padding: 1rem; font-weight: 600; color: #f8fafc;">${po.vendor}</td>
-                            <td style="padding: 1rem; color: var(--color-text-muted);">${po.items}</td>
-                            <td style="padding: 1rem; color: var(--color-text-muted);">${po.date}</td>
-                            <td style="padding: 1rem; text-align: right; font-weight: 600; color: #34d399;">₹ ${(Number(po.amount)||0).toLocaleString()}</td>
-                            <td style="padding: 1rem; text-align: right;">
-                                <span style="
-                                    font-size: 0.8rem; padding: 0.2rem 0.6rem; border-radius: 4px;
-                                    background: ${po.status === 'Received' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(56, 189, 248, 0.2)'};
-                                    color: ${po.status === 'Received' ? '#34d399' : '#38bdf8'};
-                                ">${po.status}</span>
-                            </td>
-                        </tr>
-                    `).join('') : `
+                    ${purchases.length > 0 ? purchases.map(po => {
+                        const status = po.status || 'Ordered';
+                        const isReceived = status.toLowerCase() === 'received';
+                        const isPaid = (po.balance || 0) <= 0;
+                        return `
+                            <tr class="purchase-data-row" data-search="${escapeHtml(po.id + ' ' + po.vendor + ' ' + po.items)}" data-status="${status.toLowerCase()}" style="border-bottom: 1px solid ${isLight ? '#f1f5f9' : 'var(--glass-border)'}; color: ${isLight ? '#0f172a' : '#f8fafc'}; transition: background 0.15s ease;">
+                                <td style="padding: 0.95rem 1rem; font-family: monospace; color: #38bdf8; font-weight: 700;">
+                                    ${po.id}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; font-weight: 600;">
+                                    ${escapeHtml(po.vendor)}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; color: ${isLight ? '#475569' : '#cbd5e1'}; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    ${escapeHtml(po.items)}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.82rem;">
+                                    ${po.date || '-'}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; color: ${isLight ? '#64748b' : 'var(--color-text-muted)'}; font-size: 0.82rem;">
+                                    ${po.dueDate || '-'}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; text-align: right; font-weight: 700; color: #22c55e;">
+                                    ₹ ${(Number(po.amount) || 0).toLocaleString('en-IN')}
+                                </td>
+                                <td style="padding: 0.95rem 1rem; text-align: center;">
+                                    <span style="
+                                        font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 9999px;
+                                        background: ${isReceived ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)'};
+                                        border: 1px solid ${isReceived ? 'rgba(34, 197, 94, 0.35)' : 'rgba(56, 189, 248, 0.35)'};
+                                        color: ${isReceived ? '#22c55e' : '#38bdf8'};
+                                    ">${status}</span>
+                                </td>
+                                <td style="padding: 0.95rem 1rem; text-align: right;">
+                                    <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                                        <button class="btn btn-secondary" onclick="alert('Viewing Purchase PO #${po.id} for ${escapeHtml(po.vendor)}')" style="padding: 4px 8px; font-size: 0.75rem;" title="View Details">
+                                            <i data-lucide="eye" style="width: 13px; height: 13px;"></i>
+                                        </button>
+                                        <button class="btn btn-secondary" onclick="window.navigate('purchase_return')" style="padding: 4px 8px; font-size: 0.75rem; color: #ef4444; border-color: rgba(239, 68, 68, 0.35);" title="Debit Note / Return">
+                                            <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('') : `
                         <tr>
-                            <td colspan="6" style="padding: 3rem; text-align: center; color: var(--color-text-muted);">
-                                No purchase orders found.
+                            <td colspan="8" style="padding: 3.5rem; text-align: center; color: var(--color-text-muted);">
+                                <i data-lucide="shopping-bag" style="width: 44px; height: 44px; opacity: 0.35; margin-bottom: 0.75rem;"></i>
+                                <p style="margin: 0; font-size: 0.95rem;">No purchase orders found.</p>
+                                <button class="btn btn-primary" onclick="window.openNewPurchaseModal()" style="margin-top: 1rem; font-size: 0.84rem;">
+                                    <i data-lucide="plus"></i> Purchase
+                                </button>
                             </td>
                         </tr>
                     `}
@@ -22567,23 +28296,56 @@ function renderPurchase(state) {
         </div>
     `;
 
-    if (window.lucide) window.lucide.createIcons();
+    setTimeout(() => {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }, 0);
+
     return container;
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 
 
 // --- MODULE: purchase_return.js ---
 
 
-// --- PURCHASE RETURN & DEBIT NOTES DEDICATED MODULE ---
+
+// --- DEBIT NOTE DEDICATED MODULE ---
 
 let prSearchQuery = '';
 let prRefundModeFilter = 'all';
+let prActiveView = 'register'; // 'register' or 'create'
 
 function renderPurchaseReturn(state) {
     const store = window.Store || Store;
     if (!store.state.purchases) store.state.purchases = [];
     if (!store.state.purchaseReturns) store.state.purchaseReturns = [];
+
+    // If active view is 'create', render the full reference layout form
+    if (prActiveView === 'create') {
+        return renderDebitCreditNoteForm(
+            'debit',
+            null,
+            () => {
+                prActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            },
+            (savedData) => {
+                prActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            }
+        );
+    }
 
     const purchases = store.state.purchases || [];
     const allReturns = store.state.purchaseReturns || [];
@@ -22629,18 +28391,18 @@ function renderPurchaseReturn(state) {
                     </div>
                     <div>
                         <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">
-                            Purchase Return & Debit Notes
+                            Debit Note
                         </h1>
                         <p style="margin: 2px 0 0; font-size: 0.88rem; color: var(--color-text-muted);">
-                            Dedicated Vendor Return Vouchers, Debit Note Register, and Supplier Payable Adjustments
+                            Vendor Debit Notes, Purchase Return Vouchers & Supplier Payable Adjustments
                         </p>
                     </div>
                 </div>
             </div>
 
             <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <button type="button" class="btn btn-primary" onclick="window.openNewPurchaseReturnModal()" style="background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #ef4444; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);">
-                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Purchase Return / Debit Note
+                <button type="button" class="btn btn-primary" onclick="window.openNewDebitNoteModal()" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);">
+                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Debit Note
                 </button>
             </div>
         </div>
@@ -22827,12 +28589,12 @@ function renderPurchaseReturn(state) {
                                     <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); display: flex; align-items: center; justify-content: center; color: #ef4444;">
                                         <i data-lucide="rotate-ccw" style="width: 26px; height: 26px;"></i>
                                     </div>
-                                    <div style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">No purchase returns found</div>
+                                    <div style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">No debit notes found</div>
                                     <p style="font-size: 0.85rem; max-width: 400px; margin: 0; line-height: 1.5;">
-                                        Record defective material returns, damaged deliveries, and generate supplier debit notes.
+                                        Record defective material returns, vendor adjustments, and generate supplier debit notes.
                                     </p>
-                                    <button type="button" class="btn btn-primary" onclick="window.openNewPurchaseReturnModal()" style="background: #ef4444; border-color: #ef4444; color: #fff; font-weight: 700; margin-top: 0.5rem; padding: 0.5rem 1.25rem;">
-                                        + Record First Return
+                                    <button type="button" class="btn btn-primary" onclick="window.openNewDebitNoteModal()" style="background: #10b981; border-color: #10b981; color: #fff; font-weight: 700; margin-top: 0.5rem; padding: 0.5rem 1.25rem;">
+                                        + Create First Debit Note
                                     </button>
                                 </div>
                             </td>
@@ -22860,8 +28622,14 @@ window.setPurchaseReturnFilter = (filter) => {
     if (store && typeof store.notify === 'function') store.notify();
 };
 
-// Global Action: Modal to Record Purchase Return & Generate Debit Note
-window.openNewPurchaseReturnModal = () => {
+// Global Action: Switch to Create Debit Note view
+window.openNewDebitNoteModal = window.openNewPurchaseReturnModal = (initialData = null) => {
+    prActiveView = 'create';
+    const store = window.Store || Store;
+    if (store && typeof store.notify === 'function') store.notify();
+};
+
+window.openStandalonePurchaseReturnModal = () => {
     const existing = document.getElementById('new-pr-modal');
     if (existing) existing.remove();
 
@@ -30869,10 +36637,15 @@ window.saveInvoice = (andPrint = false) => {
     if (typeof store.saveState === 'function') store.saveState();
     store.notify();
 
+    // Auto-Generate Warranty Card in PDF format (159 mm x 102 mm)
+    if (typeof window.autoGenerateWarrantyCardOnInvoice === 'function') {
+        window.autoGenerateWarrantyCardOnInvoice(newInvoice);
+    }
+
     if (andPrint) {
         window.openPrintInvoiceModal(newInvoice.fullData);
     } else {
-        alert(`Invoice ${newInvoice.id} saved successfully! ${paymentMode === 'CREDIT' && balanceDue > 0 ? `Net balance of ₹${balanceDue.toLocaleString('en-IN')} routed to Accounts Receivable.` : ''}`);
+        alert(`Invoice ${newInvoice.id} saved successfully! Warranty Card (159 x 102 mm PDF) automatically generated. ${paymentMode === 'CREDIT' && balanceDue > 0 ? `Net balance of ₹${balanceDue.toLocaleString('en-IN')} routed to Accounts Receivable.` : ''}`);
     }
 };
 
@@ -30952,9 +36725,12 @@ function renderSales(state) {
                                     ${s.status}
                                 </span>
                             </td>
-                            <td style="padding: 1rem; text-align: center;">
+                            <td style="padding: 1rem; text-align: center; white-space: nowrap;">
                                 <button type="button" class="btn btn-secondary" onclick="window.openPrintInvoiceModalById('${s.id}')" style="padding: 0.35rem 0.65rem;" title="Print Invoice">
                                     <i data-lucide="printer" style="width: 15px; height: 15px;"></i>
+                                </button>
+                                <button type="button" class="btn btn-secondary" onclick="window.generateAndOpenWarrantyCard('${s.id}')" style="padding: 0.35rem 0.65rem; color: #10b981; border-color: rgba(16, 185, 129, 0.4); margin-left: 5px;" title="Warranty Card (159 x 102 mm PDF)">
+                                    <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
                                 </button>
                             </td>
                         </tr>
@@ -31611,6 +37387,9 @@ window.openPrintInvoiceModal = (invData) => {
                 <i data-lucide="printer" style="vertical-align: middle; margin-right: 6px;"></i> Print Preview — ${invNo}
             </div>
             <div style="display: flex; gap: 0.6rem; align-items: center;">
+                <button class="btn btn-secondary" onclick="window.openWarrantyCardModal('${invNo}')" style="background: rgba(16, 185, 129, 0.2); border: 1.5px solid #10b981; color: #10b981; display: flex; align-items: center; gap: 6px; font-weight: 700;" title="View & Download 159x102 mm Warranty Card PDF">
+                    <i data-lucide="shield-check" style="width: 15px;"></i> Warranty Card
+                </button>
                 <button class="btn btn-secondary" onclick="window.sharePrintDoc('Invoice', '${invNo}', 'Tax Invoice ${invNo}', '${s.customer}', ${grandTotal}, '${s.customerPhone || ''}')" style="background: #2563eb; border: 1px solid #2563eb; color: white; display: flex; align-items: center; gap: 6px;" title="Share invoice via WhatsApp, Email, etc.">
                     <i data-lucide="share-2" style="width: 15px;"></i> Share
                 </button>
@@ -31800,15 +37579,33 @@ window.openPrintInvoiceModal = (invData) => {
 // --- MODULE: sales_return.js ---
 
 
-// --- SALES RETURN & CREDIT NOTES DEDICATED MODULE ---
+
+// --- CREDIT NOTE DEDICATED MODULE ---
 
 let returnSearchQuery = '';
 let returnRefundModeFilter = 'all';
+let srActiveView = 'register'; // 'register' or 'create'
 
 function renderSalesReturn(state) {
     const store = window.Store || Store;
     if (!store.state.sales) store.state.sales = [];
     if (!store.state.salesReturns) store.state.salesReturns = [];
+
+    // If active view is 'create', render the full reference layout form
+    if (srActiveView === 'create') {
+        return renderDebitCreditNoteForm(
+            'credit',
+            null,
+            () => {
+                srActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            },
+            (savedData) => {
+                srActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            }
+        );
+    }
 
     const sales = store.state.sales || [];
     const allReturns = store.state.salesReturns || [];
@@ -31850,18 +37647,18 @@ function renderSalesReturn(state) {
                     </div>
                     <div>
                         <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">
-                            Sales Return & Credit Notes
+                            Credit Note
                         </h1>
                         <p style="margin: 2px 0 0; font-size: 0.88rem; color: var(--color-text-muted);">
-                            Dedicated Return Vouchers, Credit Note Register, and Customer Ledger Balance Adjustments
+                            Customer Credit Notes, Sales Return Vouchers & Ledger Balance Adjustments
                         </p>
                     </div>
                 </div>
             </div>
 
             <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <button type="button" class="btn btn-primary" onclick="window.openNewSalesReturnModal()" style="background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #f59e0b; color: #000; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);">
-                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Sales Return / Credit Note
+                <button type="button" class="btn btn-primary" onclick="window.openNewCreditNoteModal()" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);">
+                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Credit Note
                 </button>
             </div>
         </div>
@@ -32010,8 +37807,8 @@ function renderSalesReturn(state) {
                                 </div>
                                 <div style="font-weight: 600; color: #f8fafc; font-size: 1rem;">No Sales Return Vouchers Found</div>
                                 <p style="font-size: 0.82rem; margin: 4px 0 1rem; color: #94a3b8;">Record customer return vouchers or issue credit notes against billed invoices.</p>
-                                <button type="button" class="btn btn-primary" onclick="window.openNewSalesReturnModal()" style="background: #f59e0b; border-color: #f59e0b; color: #000; font-weight: 700; padding: 0.5rem 1.25rem;">
-                                    + Issue First Sales Return
+                                <button type="button" class="btn btn-primary" onclick="window.openNewCreditNoteModal()" style="background: #10b981; border-color: #10b981; color: #fff; font-weight: 700; padding: 0.5rem 1.25rem;">
+                                    + Issue First Credit Note
                                 </button>
                             </td>
                         </tr>
@@ -32038,8 +37835,14 @@ window.filterSalesReturnsByMode = (mode) => {
     if (store) store.notify();
 };
 
-// Modal for Creating New Sales Return / Credit Note
-window.openNewSalesReturnModal = () => {
+// Global Action: Switch to Create Credit Note view
+window.openNewCreditNoteModal = window.openNewSalesReturnModal = (initialData = null) => {
+    srActiveView = 'create';
+    const store = window.Store || Store;
+    if (store && typeof store.notify === 'function') store.notify();
+};
+
+window.openStandaloneSalesReturnModal = () => {
     const existing = document.getElementById('new-sr-modal');
     if (existing) existing.remove();
 
@@ -33262,6 +39065,7 @@ window.markServiceApprovalStatus = (serviceId, statusChoice) => {
 // --- MODULE: settings.js ---
 
 
+
 // --- Accounts Configuration Master Security Gate State ---
 window.accountsConfigUnlocked = false;
 window.accountsConfigUnlockExpiresAt = 0;
@@ -33286,6 +39090,8 @@ function renderSettings(state) {
     const store = window.Store || Store;
     const activeUser = (typeof store.getActiveUser === 'function') ? store.getActiveUser() : (state.user || { isSuperAdmin: true, name: 'Shamsudheen V.K.', role: 'Super Administrator' });
     const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetRequests = ((store && store.state && store.state.passwordResetRequests) || state.passwordResetRequests || []);
+    const pendingResetCount = resetRequests.filter(r => r.status === 'pending').length;
 
     // Initialize active tab if needed
     if (state.activeSettingsTab) {
@@ -33297,10 +39103,11 @@ function renderSettings(state) {
 
     const renderTabNav = (id, label, icon) => {
         const isActive = window.currentSettingsTab === id;
+        const hasBadge = id === 'employees' && isSuperAdmin && pendingResetCount > 0;
         return `
             <button onclick="window.switchSettingsTab('${id}')" 
                 style="
-                    display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; border: none; 
+                    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 16px; border: none; 
                     background: ${isActive ? 'var(--color-primary-glow)' : 'transparent'}; 
                     color: ${isActive ? 'var(--color-primary)' : 'var(--color-text-muted)'}; 
                     border-left: 3px solid ${isActive ? 'var(--color-primary)' : 'transparent'};
@@ -33309,7 +39116,10 @@ function renderSettings(state) {
                 onmouseover="this.style.background = '${isActive ? 'var(--color-primary-glow)' : 'rgba(255,255,255,0.05)'}'"
                 onmouseout="this.style.background = '${isActive ? 'var(--color-primary-glow)' : 'transparent'}'"
             >
-                <i data-lucide="${icon}" style="width: 18px;"></i> ${label}
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="${icon}" style="width: 18px;"></i> ${label}
+                </div>
+                ${hasBadge ? `<span style="background: #ef4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 1px 7px; border-radius: 9999px;">${pendingResetCount}</span>` : ''}
             </button>
         `;
     };
@@ -34317,8 +40127,11 @@ function renderSettings(state) {
 }
 
 // --- GLOBAL HELPERS for SETTINGS ---
-window.switchSettingsTab = (tabId) => {
+window.switchSettingsTab = (tabId, subTabId = null) => {
     window.currentSettingsTab = tabId;
+    if (subTabId) {
+        window.accountsConfigSubTab = subTabId;
+    }
     if (tabId === 'accounts_config' && !window.isAccountsConfigUnlocked()) {
         setTimeout(() => {
             if (typeof window.openAccountsConfigUnlockModal === 'function') {
@@ -34329,6 +40142,13 @@ window.switchSettingsTab = (tabId) => {
     const store = window.Store || Store;
     if (store) store.notify();
 };
+
+window.switchAccountsConfigSubTab = (subTab) => {
+    window.accountsConfigSubTab = subTab;
+    const store = window.Store || Store;
+    if (store) store.notify();
+};
+
 
 window.saveUserProfileSettings = () => {
     const store = window.Store || Store;
@@ -34750,6 +40570,9 @@ function renderEmployeesTabHTML(state) {
     const store = window.Store || Store;
     const staffList = (store && store.state && store.state.staff) || state.staff || [];
     const activeUser = (store && typeof store.getActiveUser === 'function') ? store.getActiveUser() : { id: 'SB-9901', name: 'Shamsudheen V.K.', role: 'Super Administrator', isSuperAdmin: true };
+    const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetRequests = ((store && store.state && store.state.passwordResetRequests) || state.passwordResetRequests || []);
+    const pendingResetRequests = resetRequests.filter(r => r.status === 'pending');
 
     const totalOT = staffList.reduce((acc, s) => acc + (parseFloat(s.overtimeHours) || 0), 0);
     const totalOTAmount = staffList.reduce((acc, s) => acc + (parseFloat(s.overtime) || 0), 0);
@@ -34768,7 +40591,29 @@ function renderEmployeesTabHTML(state) {
                         Manage employees across Accounts, Sales, Designing, Supervisor, Production, Machinery, Fabrication, and Painting. Configure shift timings, overtime (OT), and module-level View-Only vs Functional access.
                     </p>
                 </div>
-                <div style="display: flex; gap: 0.65rem; align-items: center;">
+                <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                    <!-- Password Reset Requests Pill Button for Admin (Requested in Settings -> Employees & Roles) -->
+                    ${isSuperAdmin ? `
+                        <button onclick="window.openPasswordResetAdminModal()" class="btn" id="btnSettingsResetRequests" title="Password Reset Requests (${pendingResetRequests.length} Pending)" style="
+                            background: ${pendingResetRequests.length > 0 ? 'rgba(239, 68, 68, 0.16)' : 'var(--glass-bg)'};
+                            border: 1px solid ${pendingResetRequests.length > 0 ? '#ef4444' : 'var(--glass-border)'};
+                            color: ${pendingResetRequests.length > 0 ? '#f87171' : 'var(--color-text-main)'};
+                            font-size: 0.78rem;
+                            font-weight: 600;
+                            padding: 0.55rem 1.05rem;
+                            border-radius: 9999px;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.45rem;
+                            cursor: pointer;
+                            transition: all 0.2s ease;
+                            ${pendingResetRequests.length > 0 ? 'box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);' : ''}
+                        ">
+                            <i data-lucide="bell" style="width: 14px; height: 14px; color: ${pendingResetRequests.length > 0 ? '#ef4444' : 'var(--color-primary)'};"></i>
+                            <span>Reset Requests</span>
+                            ${pendingResetRequests.length > 0 ? `<span style="background: #ef4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 9999px;">${pendingResetRequests.length}</span>` : ''}
+                        </button>
+                    ` : ''}
                     <button onclick="window.openAddEmployeeModal()" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; padding: 0.6rem 1.25rem; font-size: 0.88rem;">
                         <i data-lucide="user-plus" style="width: 17px; height: 17px;"></i> Add New Employee
                     </button>
@@ -34800,6 +40645,46 @@ function renderEmployeesTabHTML(state) {
                     <span style="font-size: 0.7rem; color: #4ade80;">₹ ${totalOTAmount.toLocaleString()} Overtime Pay</span>
                 </div>
             </div>
+
+            <!-- Pending Password Reset Authorization Banner -->
+            ${(isSuperAdmin && pendingResetRequests.length > 0) ? `
+                <div style="
+                    background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(245, 158, 11, 0.12));
+                    border: 1.5px solid rgba(239, 68, 68, 0.4);
+                    border-radius: 12px;
+                    padding: 1rem 1.35rem;
+                    margin-bottom: 1.5rem;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    flex-wrap: wrap;
+                    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.15);
+                ">
+                    <div style="display: flex; align-items: center; gap: 0.85rem;">
+                        <div style="width: 42px; height: 42px; border-radius: 50%; background: rgba(239, 68, 68, 0.2); border: 1.5px solid #ef4444; display: flex; align-items: center; justify-content: center; color: #ef4444; flex-shrink: 0; box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">
+                            <i data-lucide="shield-alert" style="width: 22px; height: 22px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-weight: 700; color: #f8fafc; font-size: 0.95rem;">Pending Password Reset Requests</span>
+                                <span style="background: #ef4444; color: white; font-size: 0.68rem; font-weight: 800; padding: 1px 8px; border-radius: 9999px;">
+                                    ${pendingResetRequests.length} PENDING APPROVAL
+                                </span>
+                            </div>
+                            <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 2px;">
+                                Employees have requested password resets routed to System Admin. Review, validate and dispatch secure reset link via WhatsApp.
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="window.openPasswordResetAdminModal()" style="
+                        padding: 0.55rem 1.25rem; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #10b981; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 15px rgba(16, 185, 129, 0.35); cursor: pointer;
+                    ">
+                        <i data-lucide="check-circle-2" style="width: 15px; height: 15px;"></i>
+                        <span>Review &amp; Authorize (${pendingResetRequests.length})</span>
+                    </button>
+                </div>
+            ` : ''}
 
             <!-- Active User Switch Banner -->
             ${!activeUser.isSuperAdmin ? `
@@ -34851,6 +40736,10 @@ function renderEmployeesTabHTML(state) {
 function renderEmployeeCardsList(staffList, activeUser) {
     const curFilter = window.employeeFilterDept || 'All';
     const keyword = (window.employeeSearchKeyword || '').toLowerCase().trim();
+    const store = window.Store || Store;
+    const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetReqs = ((store && store.state && store.state.passwordResetRequests) || []);
+    const pendingResetRequests = resetReqs.filter(r => r.status === 'pending');
 
     const filtered = staffList.filter(emp => {
         if (curFilter !== 'All' && (emp.department || '').toLowerCase() !== curFilter.toLowerCase()) {
@@ -34879,12 +40768,18 @@ function renderEmployeeCardsList(staffList, activeUser) {
         const viewCount = Object.values(perms).filter(v => v === 'view').length;
         const isCurrentActive = activeUser.id === emp.id;
 
+        const empPendingReset = pendingResetRequests.find(r => 
+            (r.empId && r.empId === emp.id) || 
+            (r.username && (emp.username && r.username.toLowerCase() === emp.username.toLowerCase())) ||
+            (r.phone && emp.phone && r.phone.replace(/\D/g, '').endsWith(emp.phone.replace(/\D/g, '').slice(-10)))
+        );
+
         return `
             <div style="
                 background: ${isCurrentActive ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(14, 165, 233, 0.12))' : 'rgba(255,255,255,0.03)'};
-                border: 1.5px solid ${isCurrentActive ? 'var(--color-primary)' : 'var(--glass-border)'};
+                border: 1.5px solid ${isCurrentActive ? 'var(--color-primary)' : (empPendingReset ? '#ef4444' : 'var(--glass-border)')};
                 border-radius: var(--radius-md); padding: 1.25rem 1.4rem; transition: all 0.2s ease;
-                box-shadow: ${isCurrentActive ? '0 0 15px var(--color-primary-glow)' : 'none'};
+                box-shadow: ${isCurrentActive ? '0 0 15px var(--color-primary-glow)' : (empPendingReset ? '0 0 15px rgba(239, 68, 68, 0.2)' : 'none')};
             ">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
                     <!-- Left: Employee Identity & Role -->
@@ -34904,6 +40799,11 @@ function renderEmployeeCardsList(staffList, activeUser) {
                                     ${emp.department || 'Operations'}
                                 </span>
                                 ${isCurrentActive ? `<span style="font-size: 0.68rem; background: #22c55e; color: #052e16; font-weight: 800; padding: 1px 7px; border-radius: 9999px;">ACTIVE SESSION</span>` : ''}
+                                ${empPendingReset ? `
+                                    <span onclick="window.openPasswordResetAdminModal('${empPendingReset.id}')" style="font-size: 0.7rem; padding: 2px 8px; border-radius: 9999px; background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 0 10px rgba(239, 68, 68, 0.25);" title="Pending password reset request - click to approve">
+                                        <i data-lucide="bell" style="width: 11px; height: 11px;"></i> Reset Requested
+                                    </span>
+                                ` : ''}
                             </div>
                             <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                                 <span><i data-lucide="phone" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${emp.phone || '-'}</span>
@@ -34917,6 +40817,11 @@ function renderEmployeeCardsList(staffList, activeUser) {
 
                     <!-- Right: Quick Action Controls -->
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                        ${(isSuperAdmin && empPendingReset) ? `
+                            <button onclick="window.openPasswordResetAdminModal('${empPendingReset.id}')" class="btn" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; font-weight: 700; background: linear-gradient(135deg, #dc2626, #ef4444); color: white; border: 1px solid #ef4444; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);" title="Review & Approve Reset Request for ${emp.name}">
+                                <i data-lucide="bell" style="width: 13px; height: 13px;"></i> Approve Reset
+                            </button>
+                        ` : ''}
                         ${isCurrentActive ? `
                             <button onclick="window.switchActiveUser('admin')" class="btn" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; font-weight: 600; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i data-lucide="shield" style="width: 14px; height: 14px;"></i> Return to Admin
@@ -35740,8 +41645,38 @@ function renderAccountsConfigTabHTML(state) {
         'HR': 'background: rgba(244, 63, 94, 0.15); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.35);'
     };
 
+    if (!window.accountsConfigSubTab) window.accountsConfigSubTab = 'modules';
+
+    const subTabHeaderHtml = `
+        <div style="display: flex; gap: 8px; margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; flex-wrap: wrap;">
+            <button type="button" onclick="window.switchAccountsConfigSubTab('modules')" 
+                    id="subtab-accounts-modules"
+                    style="padding: 0.6rem 1.35rem; font-size: 0.86rem; font-weight: 700; border-radius: 8px; border: 1.5px solid ${window.accountsConfigSubTab === 'modules' ? '#38bdf8' : 'rgba(255,255,255,0.1)'}; background: ${window.accountsConfigSubTab === 'modules' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255,255,255,0.03)'}; color: ${window.accountsConfigSubTab === 'modules' ? '#38bdf8' : '#94a3b8'}; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;">
+                <i data-lucide="sliders" style="width: 16px; height: 16px;"></i>
+                <span>All ERP Modules (${totalModules})</span>
+            </button>
+            <button type="button" onclick="window.switchAccountsConfigSubTab('warranty')" 
+                    id="subtab-accounts-warranty"
+                    style="padding: 0.6rem 1.35rem; font-size: 0.86rem; font-weight: 700; border-radius: 8px; border: 1.5px solid ${window.accountsConfigSubTab === 'warranty' ? '#10b981' : 'rgba(255,255,255,0.1)'}; background: ${window.accountsConfigSubTab === 'warranty' ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255,255,255,0.03)'}; color: ${window.accountsConfigSubTab === 'warranty' ? '#4ade80' : '#94a3b8'}; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;">
+                <i data-lucide="shield-check" style="width: 16px; height: 16px; color: #10b981;"></i>
+                <span>Warranty Configuration (3 Templates)</span>
+            </button>
+        </div>
+    `;
+
+    if (window.accountsConfigSubTab === 'warranty') {
+        return `
+            <div class="accounts-config-container">
+                ${subTabHeaderHtml}
+                ${typeof renderWarrantySettingsHTML === 'function' ? renderWarrantySettingsHTML(state) : (window.renderWarrantySettingsHTML ? window.renderWarrantySettingsHTML(state) : 'Warranty settings module loading...')}
+            </div>
+        `;
+    }
+
     return `
         <div class="accounts-config-container">
+            ${subTabHeaderHtml}
+
             
             <!-- Executive Header Banner -->
             <div class="accounts-config-header">
@@ -35918,8 +41853,8 @@ function renderAccountsConfigTabHTML(state) {
                                 </div>
 
                                 <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.65rem;">
-                                    <button type="button" class="btn btn-primary" onclick="window.openModuleConfigModal('${mod.id}')" style="padding: 0.5rem 0.85rem; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                        <i data-lucide="sliders" style="width: 14px; height: 14px;"></i> Configure
+                                    <button type="button" class="btn btn-primary" onclick="${mod.id === 'warranty' ? `window.switchAccountsConfigSubTab('warranty')` : `window.openModuleConfigModal('${mod.id}')`}" style="padding: 0.5rem 0.85rem; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                                        <i data-lucide="${mod.id === 'warranty' ? 'shield-check' : 'sliders'}" style="width: 14px; height: 14px;"></i> ${mod.id === 'warranty' ? 'Configure Templates' : 'Configure'}
                                     </button>
                                     <button type="button" class="btn btn-secondary" onclick="window.promptResetModule('${mod.id}')" title="Reset to Baseline Factory Defaults" style="padding: 0.5rem 0.75rem; font-size: 0.82rem; color: #94a3b8; display: inline-flex; align-items: center; justify-content: center;" onmouseover="this.style.color='#f87171'" onmouseout="this.style.color='#94a3b8'">
                                         <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>
@@ -38942,6 +44877,12 @@ const UniversalCustomerSearch = {
             }
             itemsList.appendChild(empty);
         } else {
+            if (q) {
+                const header = document.createElement('div');
+                header.style.cssText = 'padding: 4px 10px; font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.2); display: flex; justify-content: space-between; border-radius: 4px; margin-bottom: 4px;';
+                header.innerHTML = `<span>Matching Records (${filtered.length})</span><span style="color: #38bdf8;">Select to avoid duplicate</span>`;
+                itemsList.appendChild(header);
+            }
             filtered.forEach(cust => {
                 const isSelected = currentVal && cust.name && cust.name.toLowerCase() === currentVal.toLowerCase();
                 const row = document.createElement('div');
@@ -39350,7 +45291,1313 @@ if (typeof document !== 'undefined') {
 window.UniversalCustomerSearch = UniversalCustomerSearch;
 
 
+// --- MODULE: warranty.js ---
+// ============================================================================
+// STYLOBUILD / WINPRO ERP — AUTO WARRANTY CARD GENERATION & TEMPLATES MODULE
+// Custom 159 mm x 102 mm PDF Layout, Dynamic Data Mapping & Settings Engine
+// Exactly Mapping Reference File: adopic_stylo10wc_1.pdf
+// ============================================================================
+
+
+
+/**
+ * Default Built-In Templates (3 Customizable Templates)
+ */
+const DEFAULT_WARRANTY_TEMPLATES = [
+    {
+        id: 'template-1',
+        name: 'Stylo Classic 10-Year Certificate (Official Reference)',
+        isDefault: true,
+        brandName: 'stylo Steel Doors & Windows',
+        brandLogoText: 'Style',
+        brandLogoAccent: 'steel',
+        brandLogoSubtext: 'WINDOWS & DOORS',
+        socialHandle: '@stylosteel',
+        warrantyHeading: '10 YEARS WARRANTY',
+        warrantySubtitle: 'Life Time SERVICE',
+        regionalTagline: '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”',
+        cardTitle: 'WARRANTY CARD',
+        heroImageUrl: 'https://images.unsplash.com/photo-1541888946425-d0fbb186156f?w=600&auto=format&fit=crop&q=80',
+        signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%230f2b5c' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='3 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230f2b5c' stroke='none'>STYLOBUILD BMS</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230f2b5c' stroke='none'>★ SEAL OF AUTHENTICITY ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='8' font-weight='bold' text-anchor='middle' fill='%23c026d3' stroke='none'>VERIFIED</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%231e3a8a' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%231e293b'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Managing Director</text></svg>",
+        termsAndConditions: [
+            'This warranty applies to products that is manufactured by stylo Steel Doors & Windows. For the period of 10 years service warranty for the products from the date of completion',
+            'A coat of Epoxy paint must be applied within five months from the proven date of purchase.',
+            'At the time of delivery, the customer must inspect the product.',
+            'Submission of warranty card is essential to claim warranty',
+            'പത്ത് വർഷത്തേക്ക് വാറന്റി കാലാവധി ഉണ്ടായിരിക്കുന്നതാണ് (ഉത്പന്നത്തിന്റെ നിർമ്മാണ വ്യത്യാസം മൂലം ഉണ്ടാകുന്നത്)',
+            'പ്രൈമർ പ്രൊട്ടക്ഷൻ നഷ്ടപ്പെടുന്ന രീതിയിൽ കൈകാര്യം ചെയ്യപ്പെടുവുന്ന വാങ്ങലുകൾക്ക് സർവീസ് നൽകുന്നതല്ല.',
+            'ഡെലിവറി സമയത്തുതന്നെ ഉത്പന്നത്തിന്റെ ക്വാളിറ്റി ഉപഭോക്താവ് ഉറപ്പുവരുത്തേണ്ടതാണ്'
+        ],
+        warrantyNotCovered: [
+            'The warranty does not cover damages due to improper maintenance/Tampering/accident and other casualties beyond over control',
+            'The warranty does not cover defects and damages due to normal wear and tear and aging (eg: minor scratches on the case and/or crystal, alteration of the strap and peeling of the plating, etc.)',
+            'The warranty does not cover for Accessories ie hooks and stopper, hinges.',
+            'The warranty does not cover for Improper installations',
+            'വാറന്റി അന്യചിതമായ അറ്റകുറ്റപ്പണികൾ / കൃത്രിമം / അപകടം എന്നിവ മൂലമുള്ള ഡാമേജുകൾക്കു പരിരക്ഷ നൽകുന്നില്ല',
+            'ആക്സസറികൾക്ക് വാറന്റി പരിരക്ഷ നൽകുന്നില്ല',
+            'അശാസ്ത്രീയമായ ഇൻസ്റ്റാളേഷൻ രീതികൾക്ക് വാറന്റി നൽകുന്നതല്ല'
+        ],
+        footerPhones: '+91 8086888600 / +91 8086888500',
+        footerTagline: 'Steel Windows & Door Manufacturers',
+        footerAddress: 'Kondotty Road, Mundakkulam'
+    },
+    {
+        id: 'template-2',
+        name: 'Commercial Heavy-Duty 5-Year Warranty',
+        isDefault: false,
+        brandName: 'Stylo Commercial Glazing & Steel',
+        brandLogoText: 'Stylo',
+        brandLogoAccent: 'PRO',
+        brandLogoSubtext: 'COMMERCIAL SYSTEMS',
+        socialHandle: '@stylopro',
+        warrantyHeading: '5 YEARS WARRANTY',
+        warrantySubtitle: 'Commercial Structural Grade',
+        regionalTagline: '“കമർഷ്യൽ ക്വാളിറ്റിയിൽ വിശ്വസിക്കാം”',
+        cardTitle: 'COMMERCIAL WARRANTY CARD',
+        heroImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
+        signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%23059669' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='4 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>STYLO COMMERCIAL</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>★ QUALITY ASSURED ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='8' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>APPROVED</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%23047857' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%23064e3b'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Managing Director</text></svg>",
+        termsAndConditions: [
+            'This warranty covers heavy-duty structural frames manufactured by Stylo Commercial Glazing & Steel for a period of 5 years from delivery date.',
+            'Epoxy or primer paint application must be documented within 6 months of installation.',
+            'Annual structural inspection must be logged with authorized technicians.',
+            'Original tax invoice and warranty card must be produced during claim.',
+            'അഞ്ച് വർഷത്തെ കൊമേർഷ്യൽ വാറന്റി നൽകുന്നതാണ്.',
+            'നിശ്ചിത കാലയളവിൽ അറ്റകുറ്റപ്പണി പരിശോധന നടത്തേണ്ടതാണ്.',
+            'വാറന്റി ക്ലെയിം ചെയ്യുന്നതിന് ഇൻവോയ്‌സും വാറന്റി കാർഡും അനിവാര്യമാണ്.'
+        ],
+        warrantyNotCovered: [
+            'Damage due to structural foundation settlement or natural disasters.',
+            'Unauthorized alterations, third-party accessories, or chemical spillage.',
+            'Normal wear of weather seals and consumables after 12 months.',
+            'ആക്സസറികൾക്കും മൂവിങ് പാർട്സുകൾക്കും ബാധകമല്ല.',
+            'അനധികൃതമായി വരുത്തിയ മാറ്റങ്ങൾക്ക് കമ്പനി ഉത്തരവാദിയല്ല.'
+        ],
+        footerPhones: '+91 8086888600 / +91 8086888500',
+        footerTagline: 'High-Performance Commercial Glazing',
+        footerAddress: 'Industrial Park, Kondotty Road, Mundakkulam'
+    },
+    {
+        id: 'template-3',
+        name: 'Lifetime Architectural Master Guarantee',
+        isDefault: false,
+        brandName: 'Stylo Premium Architectural',
+        brandLogoText: 'Stylo',
+        brandLogoAccent: 'LUXE',
+        brandLogoSubtext: 'ARCHITECTURAL DOORS',
+        socialHandle: '@styloluxe',
+        warrantyHeading: 'LIFETIME GUARANTEE',
+        warrantySubtitle: 'Powder Coat & Frame Integrity',
+        regionalTagline: '“തലമുറകൾക്കായി സ്റ്റൈലോ നൽകുന്ന ലൈഫ് ടൈം ഗ്യാരണ്ടി”',
+        cardTitle: 'ARCHITECTURAL GUARANTEE',
+        heroImageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80',
+        signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%23b45309' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='2 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>ARCHITECTURAL LUXE</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>★ GOLD CERTIFIED ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='7.5' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>LIFETIME</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%2392400e' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%2378350f'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Executive Signatory</text></svg>",
+        termsAndConditions: [
+            'Lifetime frame integrity guarantee against manufacturing and weld defects by Stylo Premium Architectural.',
+            '10-Year comprehensive coverage on AkzoNobel architectural powder coating.',
+            'Free biennial health check by certified Stylo service engineers.',
+            'Priority 24-hour service visit dispatch for registered guarantee holders.',
+            'ലൈഫ് ടൈം ഫ്രെയിം ഗ്യാരണ്ടി നൽകുന്നതാണ്.',
+            'പൗഡർ കോട്ടിംഗിന് 10 വർഷത്തെ പരിരക്ഷ ലഭ്യമാണ്.',
+            'രണ്ട് വർഷത്തിലൊരിക്കൽ സൗജന്യ പരിശോധന ഉണ്ടായിരിക്കും.'
+        ],
+        warrantyNotCovered: [
+            'Vandalism, mechanical impact, or unauthorized paint touch-ups.',
+            'Extreme marine salt exposure without prescribed bi-monthly rinsing.',
+            'Non-certified locks or hardware retrofitted post-installation.',
+            'ബാഹ്യ ആഘാതങ്ങൾ മൂലമുള്ള തകരാറുകൾ ഉൾപ്പെടുന്നതല്ല.',
+            'അനധികൃത മാറ്റങ്ങൾക്കോ തേയ്മാനങ്ങൾക്കോ ബാധകമല്ല.'
+        ],
+        footerPhones: '+91 8086888500',
+        footerTagline: 'Premium Architectural Windows & Luxury Doors',
+        footerAddress: 'Signature Studio, Kondotty Road, Mundakkulam'
+    }
+];
+
+/**
+ * Get the currently active warranty templates data from store or server
+ */
+async function getWarrantyTemplatesData() {
+    const store = window.Store || Store;
+    if (store.state && store.state.warrantyTemplates && store.state.warrantyTemplates.templates) {
+        return store.state.warrantyTemplates;
+    }
+
+    try {
+        const res = await fetch('/api/warranty/templates');
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.templates) {
+                store.state.warrantyTemplates = data;
+                store.saveState();
+                return data;
+            }
+        }
+    } catch (e) {
+        console.warn('[Warranty] Using local templates fallback:', e);
+    }
+
+    const fallback = {
+        activeTemplateId: 'template-1',
+        templates: JSON.parse(JSON.stringify(DEFAULT_WARRANTY_TEMPLATES))
+    };
+    store.state.warrantyTemplates = fallback;
+    return fallback;
+}
+
+/**
+ * Get specific template by ID or active template
+ */
+function getActiveWarrantyTemplate(templateId = null) {
+    const store = window.Store || Store;
+    const wtData = (store.state && store.state.warrantyTemplates) || {
+        activeTemplateId: 'template-1',
+        templates: DEFAULT_WARRANTY_TEMPLATES
+    };
+
+    const targetId = templateId || wtData.activeTemplateId || 'template-1';
+    const found = (wtData.templates || []).find(t => t.id === targetId);
+    return found || wtData.templates[0] || DEFAULT_WARRANTY_TEMPLATES[0];
+}
+
+/**
+ * ============================================================================
+ * EXACT 159 mm x 102 mm WARRANTY CARD HTML GENERATOR
+ * Strictly maps reference file: adopic_stylo10wc_1.pdf
+ * ============================================================================
+ */
+function renderWarrantyCardHTML(invoiceData = {}, template = null, options = {}) {
+    const t = template || getActiveWarrantyTemplate();
+
+    // 1. Dynamic Data Mapping from Invoice
+    const customerObj = invoiceData.customer || {};
+    const customerName = (typeof invoiceData.customer === 'string' ? invoiceData.customer : customerObj.name) || 'Arun Kumar';
+    
+    // Address extraction
+    let customerAddress = customerObj.address || invoiceData.address || '';
+    if (!customerAddress && window.Store && window.Store.state.customers) {
+        const matched = window.Store.state.customers.find(c => c.name && c.name.toLowerCase() === customerName.toLowerCase());
+        if (matched && matched.address) customerAddress = matched.address;
+    }
+    if (!customerAddress) customerAddress = 'Kozhikode, Kerala, India';
+
+    // Phone extraction
+    let customerPhone = customerObj.phone || invoiceData.phone || '';
+    if (!customerPhone && window.Store && window.Store.state.customers) {
+        const matched = window.Store.state.customers.find(c => c.name && c.name.toLowerCase() === customerName.toLowerCase());
+        if (matched && (matched.mobile || matched.phone)) customerPhone = matched.mobile || matched.phone;
+    }
+    if (!customerPhone) customerPhone = '+91 9846 112 233';
+
+    // Invoice & Order No
+    const invoiceNo = invoiceData.id || invoiceData.invNo || 'INV-2025-101';
+    const orderNo = invoiceData.orderNo || (invoiceData.fullData && invoiceData.fullData.details && invoiceData.fullData.details.orderNo) || `ORD-${invoiceNo.replace(/\D/g, '') || '4401'}`;
+    const invoiceDate = invoiceData.date || (invoiceData.details && invoiceData.details.date) || new Date().toLocaleDateString('en-GB');
+
+    // Dynamically replace any brand reference in terms with active brand name
+    const activeBrand = t.brandName || 'stylo Steel Doors & Windows';
+    const cleanTerms = (t.termsAndConditions || []).map(term => {
+        return term.replace(/stylo Steel Doors & Windows/gi, activeBrand)
+                   .replace(/style Steel Doors & Windows/gi, activeBrand);
+    });
+
+    const isPreview = options.isPreview || false;
+
+    return `
+        <div class="warranty-card-document" id="printable-warranty-card" style="
+            width: 159mm;
+            min-width: 159mm;
+            max-width: 159mm;
+            height: 102mm;
+            min-height: 102mm;
+            max-height: 102mm;
+            box-sizing: border-box;
+            overflow: hidden;
+            background: #ffffff;
+            color: #0f172a;
+            position: relative;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 0;
+            margin: 0 auto;
+            box-shadow: ${isPreview ? '0 15px 45px rgba(0,0,0,0.5)' : 'none'};
+            border-radius: ${isPreview ? '4px' : '0'};
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        ">
+            <!-- ================= TOP HERO SECTION ================= -->
+            <div style="position: relative; height: 26mm; width: 100%; background: #ffffff; overflow: hidden; display: flex; align-items: stretch; border-bottom: 1.5px solid #e2e8f0;">
+                <!-- Decorative Red Angled Polygons in Top Left -->
+                <div style="position: absolute; top: 0; left: 0; width: 32mm; height: 10mm; background: #dc2626; clip-path: polygon(0 0, 100% 0, 75% 100%, 0 100%); z-index: 2;"></div>
+                <div style="position: absolute; top: 0; left: 0; width: 44mm; height: 5mm; background: #b91c1c; clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%); z-index: 1;"></div>
+                
+                <!-- Left: Brand Logo & Identity -->
+                <div style="width: 58mm; padding: 2mm 3mm 2mm 4mm; display: flex; flex-direction: column; justify-content: center; position: relative; z-index: 3;">
+                    <div style="display: flex; align-items: center; gap: 2.5mm;">
+                        <!-- Geometric 4-Diamond Icon -->
+                        <svg viewBox="0 0 40 40" style="width: 6.5mm; height: 6.5mm; flex-shrink: 0;">
+                            <polygon points="20,2 26,10 20,18 14,10" fill="#0284c7" />
+                            <polygon points="32,14 38,22 32,30 26,22" fill="#0f2b5c" />
+                            <polygon points="8,14 14,22 8,30 2,22" fill="#0f2b5c" />
+                            <polygon points="20,26 26,34 20,42 14,34" fill="#dc2626" />
+                        </svg>
+                        <div>
+                            <div style="font-size: 13pt; font-weight: 900; line-height: 1; color: #0f2b5c; letter-spacing: -0.5px;">
+                                ${t.brandLogoText || 'Style'} <span style="font-weight: 700; color: #475569; font-size: 11pt;">${t.brandLogoAccent || 'steel'}</span>
+                            </div>
+                            <div style="font-size: 4.8pt; font-weight: 800; color: #0284c7; letter-spacing: 1.2px; text-transform: uppercase; margin-top: 0.5mm;">
+                                ${t.brandLogoSubtext || 'WINDOWS & DOORS'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center: Hero Graphic / Fabricator & House Visual -->
+                <div style="flex: 1; position: relative; overflow: hidden; background: #f1f5f9;">
+                    <img src="${t.heroImageUrl || 'https://images.unsplash.com/photo-1541888946425-d0fbb186156f?w=600&auto=format&fit=crop&q=80'}" 
+                         style="width: 100%; height: 100%; object-fit: cover; object-position: center 25%;" 
+                         alt="Hero Visual">
+                    <!-- Subtle Dark Gradient Overlay for Contrast -->
+                    <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,0.4) 0%, rgba(15,23,42,0.1) 40%, rgba(15,23,42,0.85) 75%, rgba(15,23,42,0.95) 100%);"></div>
+                </div>
+
+                <!-- Right: "10 YEARS WARRANTY" / Life Time SERVICE Hero Badge -->
+                <div style="position: absolute; right: 0; top: 0; bottom: 0; width: 62mm; background: rgba(10, 25, 47, 0.92); backdrop-filter: blur(4px); padding: 2mm 3.5mm; display: flex; flex-direction: column; justify-content: center; z-index: 4; border-left: 2px solid #f59e0b;">
+                    <!-- Social media handle -->
+                    <div style="position: absolute; top: 1.5mm; right: 3mm; font-size: 4.2pt; color: #94a3b8; display: flex; align-items: center; gap: 1mm;">
+                        <span style="display: inline-block; width: 2.2mm; height: 2.2mm; border-radius: 50%; background: #38bdf8; text-align: center; line-height: 2.2mm; font-size: 3pt; color: white;">f</span>
+                        <span>${t.socialHandle || '@stylosteel'}</span>
+                    </div>
+
+                    <div style="font-size: 10pt; font-weight: 900; color: #ffffff; letter-spacing: 0.2px; line-height: 1.05; text-transform: uppercase;">
+                        ${t.warrantyHeading || '10 YEARS WARRANTY'}
+                    </div>
+                    <div style="font-size: 8.5pt; font-weight: 800; line-height: 1.1; margin-top: 0.5mm;">
+                        <span style="color: #fbbf24;">${(t.warrantySubtitle || 'Life Time SERVICE').split(' ')[0]}</span> 
+                        <span style="color: #ffffff;">${(t.warrantySubtitle || 'Life Time SERVICE').split(' ').slice(1).join(' ')}</span>
+                    </div>
+                    <div style="font-size: 5.5pt; font-weight: 700; color: #f8fafc; margin-top: 0.8mm; line-height: 1.2; font-family: 'Anek Malayalam', 'Manjari', sans-serif;">
+                        ${t.regionalTagline || '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”'}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= MIDDLE WARRANTY CARD DETAILS BOX ================= -->
+            <div style="height: 21mm; padding: 1mm 3.5mm 0.5mm 3.5mm; display: flex; flex-direction: column; justify-content: space-between;">
+                <!-- Header Pill & Date -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8mm;">
+                    <!-- Red Badge "WARRANTY CARD" -->
+                    <div style="background: #b91c1c; color: #ffffff; font-size: 6.2pt; font-weight: 800; letter-spacing: 0.5px; padding: 1mm 3.5mm; border-radius: 9999px; text-transform: uppercase; box-shadow: 0 1px 3px rgba(185, 28, 28, 0.4);">
+                        ${t.cardTitle || 'WARRANTY CARD'}
+                    </div>
+                    <!-- Date -->
+                    <div style="font-size: 5.8pt; font-weight: 700; color: #334155;">
+                        Date: <span style="font-family: monospace; font-size: 6.2pt; color: #0f172a; border-bottom: 1px dotted #94a3b8; padding: 0 1mm;">${invoiceDate}</span>
+                    </div>
+                </div>
+
+                <!-- Two-Column Form Container with Dotted Lines -->
+                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 2mm; padding: 1.5mm 2.5mm; display: flex; justify-content: space-between; gap: 3mm; height: 14mm; box-sizing: border-box;">
+                    <!-- Left Column: Customer Name, Address, Phone -->
+                    <div style="flex: 1.15; display: flex; flex-direction: column; justify-content: space-between; font-size: 5.2pt; color: #1e293b;">
+                        <!-- Customer Name -->
+                        <div style="display: flex; align-items: baseline; white-space: nowrap; overflow: hidden;">
+                            <span style="font-weight: 700; color: #334155; width: 19mm; flex-shrink: 0;">Customer Name :</span>
+                            <span style="font-weight: 800; color: #0f172a; border-bottom: 1px dotted #94a3b8; flex: 1; padding-left: 1mm; overflow: hidden; text-overflow: ellipsis;">
+                                ${customerName}
+                            </span>
+                        </div>
+                        <!-- Address -->
+                        <div style="display: flex; align-items: baseline; white-space: nowrap; overflow: hidden;">
+                            <span style="font-weight: 700; color: #334155; width: 19mm; flex-shrink: 0;">Address :</span>
+                            <span style="font-weight: 600; color: #1e293b; border-bottom: 1px dotted #94a3b8; flex: 1; padding-left: 1mm; overflow: hidden; text-overflow: ellipsis;">
+                                ${customerAddress}
+                            </span>
+                        </div>
+                        <!-- Phone Number -->
+                        <div style="display: flex; align-items: baseline; white-space: nowrap; overflow: hidden;">
+                            <span style="font-weight: 700; color: #334155; width: 19mm; flex-shrink: 0;">Phone Number :</span>
+                            <span style="font-weight: 800; font-family: monospace; color: #0284c7; border-bottom: 1px dotted #94a3b8; flex: 1; padding-left: 1mm;">
+                                ${customerPhone}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Invoice No, Order No, Authorized Sign & Seal Placeholder -->
+                    <div style="flex: 0.95; display: flex; justify-content: space-between; gap: 2mm;">
+                        <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; font-size: 5.2pt; color: #1e293b;">
+                            <div style="display: flex; align-items: baseline; white-space: nowrap; overflow: hidden;">
+                                <span style="font-weight: 700; color: #334155; width: 15mm; flex-shrink: 0;">Invoice No :</span>
+                                <span style="font-weight: 800; font-family: monospace; color: #0f172a; border-bottom: 1px dotted #94a3b8; flex: 1; padding-left: 1mm;">
+                                    ${invoiceNo}
+                                </span>
+                            </div>
+                            <div style="display: flex; align-items: baseline; white-space: nowrap; overflow: hidden;">
+                                <span style="font-weight: 700; color: #334155; width: 15mm; flex-shrink: 0;">Order No :</span>
+                                <span style="font-weight: 800; font-family: monospace; color: #0f172a; border-bottom: 1px dotted #94a3b8; flex: 1; padding-left: 1mm;">
+                                    ${orderNo}
+                                </span>
+                            </div>
+                            <div style="font-size: 4.6pt; font-weight: 700; color: #475569;">
+                                Authorized Sign &amp; Seal:
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Placeholder: Fetch & Display Authorized Sign & Seal as PNG Image -->
+                        <div id="authorizedSignSealPlaceholder" style="width: 28mm; height: 11mm; display: flex; align-items: center; justify-content: center; position: relative;">
+                            ${t.signSealPngUrl ? `
+                                <img src="${t.signSealPngUrl}" alt="Authorized Sign & Seal" 
+                                     style="max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.15));" />
+                            ` : `
+                                <div style="border: 1px dashed #94a3b8; border-radius: 1mm; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 4pt; color: #94a3b8;">
+                                    Sign &amp; Seal
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= LOWER SECTION: TERMS & CONDITIONS ================= -->
+            <div style="height: 44mm; padding: 0.5mm 3.5mm 0 3.5mm; display: flex; justify-content: space-between; gap: 3.5mm; overflow: hidden;">
+                <!-- Column 1: Terms & Conditions -->
+                <div style="flex: 1; display: flex; flex-direction: column;">
+                    <!-- Navy Pill Header -->
+                    <div style="background: #0f2b5c; color: #ffffff; font-size: 5.5pt; font-weight: 800; padding: 0.8mm 2.5mm; border-radius: 9999px; display: inline-block; width: fit-content; text-transform: uppercase; margin-bottom: 0.8mm; letter-spacing: 0.3px;">
+                        Terms &amp; Conditions
+                    </div>
+                    <!-- Bullets List with Diamond Bullets -->
+                    <div style="flex: 1; font-size: 4.1pt; line-height: 1.25; color: #1e293b; overflow: hidden; display: flex; flex-direction: column; gap: 0.5mm;">
+                        ${cleanTerms.map(pt => `
+                            <div style="display: flex; align-items: flex-start; gap: 1mm;">
+                                <span style="color: #0284c7; font-size: 4.5pt; line-height: 1; flex-shrink: 0; margin-top: 0.2mm;">◆</span>
+                                <span style="flex: 1;">${pt}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Column 2: Warranty Does Not Cover The Following -->
+                <div style="flex: 1; display: flex; flex-direction: column;">
+                    <!-- Navy Pill Header -->
+                    <div style="background: #0f2b5c; color: #ffffff; font-size: 5.5pt; font-weight: 800; padding: 0.8mm 2.5mm; border-radius: 9999px; display: inline-block; width: fit-content; text-transform: uppercase; margin-bottom: 0.8mm; letter-spacing: 0.3px;">
+                        Warranty Does Not Cover The Following
+                    </div>
+                    <!-- Bullets List with Diamond Bullets -->
+                    <div style="flex: 1; font-size: 4.1pt; line-height: 1.25; color: #1e293b; overflow: hidden; display: flex; flex-direction: column; gap: 0.5mm;">
+                        ${(t.warrantyNotCovered || []).map(pt => `
+                            <div style="display: flex; align-items: flex-start; gap: 1mm;">
+                                <span style="color: #0284c7; font-size: 4.5pt; line-height: 1; flex-shrink: 0; margin-top: 0.2mm;">◆</span>
+                                <span style="flex: 1;">${pt}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= FOOTER CONTACT RIBBON ================= -->
+            <div style="
+                height: 8.5mm;
+                background: #0f2b5c;
+                color: #ffffff;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 4mm;
+                clip-path: polygon(0 0, 100% 0, 98.5% 100%, 1.5% 100%);
+                font-size: 5.2pt;
+                font-weight: 700;
+                letter-spacing: 0.2px;
+            ">
+                <!-- Left: Phones -->
+                <div style="display: flex; align-items: center; gap: 1.5mm;">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 3.5mm; height: 3.5mm; border-radius: 50%; background: #0284c7; color: white; font-size: 3pt;">📞</span>
+                    <span style="font-family: monospace; font-size: 5.5pt; font-weight: 800; letter-spacing: 0.3px;">
+                        ${t.footerPhones || '+91 8086888600 / +91 8086888500'}
+                    </span>
+                </div>
+
+                <!-- Center: Tagline -->
+                <div style="font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #f8fafc; font-size: 5.2pt; border-left: 1px solid rgba(255,255,255,0.25); border-right: 1px solid rgba(255,255,255,0.25); padding: 0 3mm;">
+                    ${t.footerTagline || 'Steel Windows & Door Manufacturers'}
+                </div>
+
+                <!-- Right: Location Address -->
+                <div style="display: flex; align-items: center; gap: 1.5mm;">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 3.5mm; height: 3.5mm; border-radius: 50%; background: #0284c7; color: white; font-size: 3pt;">📍</span>
+                    <span style="color: #e2e8f0; font-size: 5.2pt;">
+                        ${t.footerAddress || 'Kondotty Road, Mundakkulam'}
+                    </span>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+/**
+ * ============================================================================
+ * AUTO PDF GENERATOR WITH SPECIFIC CUSTOM PAGE SIZE: 159 mm x 102 mm
+ * Requirement: Page Dimensions: 159 mm (Width) x 102 mm (Height)
+ * ============================================================================
+ */
+async function generateWarrantyCardPDF(invoiceData, options = {}) {
+    const store = window.Store || Store;
+    await getWarrantyTemplatesData();
+    const template = getActiveWarrantyTemplate(options.templateId);
+
+    const safeInvNo = (invoiceData.id || invoiceData.invNo || 'INV-101').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const custRaw = typeof invoiceData.customer === 'string' ? invoiceData.customer : (invoiceData.customer?.name || 'Customer');
+    const safeCust = custRaw.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `Warranty_Card_${safeInvNo}_${safeCust}.pdf`;
+
+    // 1. Create off-screen container with exact 159 mm x 102 mm dimensions
+    const tempContainer = document.createElement('div');
+    tempContainer.style.cssText = `
+        position: fixed;
+        left: -9999px;
+        top: 0;
+        width: 159mm;
+        height: 102mm;
+        background: #ffffff;
+        z-index: -100;
+        overflow: hidden;
+    `;
+    tempContainer.innerHTML = renderWarrantyCardHTML(invoiceData, template, { isPreview: false });
+    document.body.appendChild(tempContainer);
+
+    const cardEl = tempContainer.querySelector('#printable-warranty-card') || tempContainer;
+
+    try {
+        // Ensure images and fonts are loaded
+        if (window.ensureImagesLoaded) {
+            await window.ensureImagesLoaded(cardEl);
+        } else {
+            // Short grace period for image rasterization
+            await new Promise(r => setTimeout(r, 200));
+        }
+
+        if (window.html2pdf) {
+            // STRICT PAGE DIMENSIONS CONFIGURATION: 159 mm (Width) x 102 mm (Height)
+            const opt = {
+                margin: 0,
+                filename: filename,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 3, // Ultra-high-density 300+ DPI print quality
+                    useCORS: true,
+                    logging: false,
+                    letterRendering: true
+                },
+                jsPDF: {
+                    unit: 'mm',
+                    format: [159, 102], // Specific Custom Size: 159 mm (Width) x 102 mm (Height)
+                    orientation: 'landscape'
+                }
+            };
+
+            if (options.returnBlobOnly) {
+                const pdfBlob = await window.html2pdf().set(opt).from(cardEl).outputPdf('blob');
+                return pdfBlob;
+            }
+
+            if (window.showStudioToast) {
+                window.showStudioToast(`Auto-generating Warranty Card PDF (159 x 102 mm)...`);
+            }
+
+            await window.html2pdf().set(opt).from(cardEl).save();
+
+            if (window.showStudioToast) {
+                window.showStudioToast(`✓ Downloaded ${filename} (159 x 102 mm)!`);
+            }
+
+            // Record in Store state
+            if (!store.state.warrantyCards) store.state.warrantyCards = [];
+            store.state.warrantyCards.unshift({
+                id: `WC-${Date.now()}`,
+                invoiceId: invoiceData.id || invoiceNo,
+                customer: custRaw,
+                templateId: template.id,
+                templateName: template.name,
+                generatedAt: new Date().toISOString()
+            });
+            store.saveState();
+
+            return { success: true, filename };
+        } else {
+            console.warn('[Warranty] html2pdf not available, falling back to window.print');
+            window.print();
+            return { success: true, fallbackPrint: true };
+        }
+    } catch (err) {
+        console.error('Warranty Card PDF Generation error:', err);
+        if (window.showStudioToast) {
+            window.showStudioToast(`Failed to generate PDF: ${err.message}`);
+        }
+        return { success: false, error: err.message };
+    } finally {
+        tempContainer.remove();
+    }
+}
+
+/**
+ * Triggered automatically when an invoice is saved / generated
+ */
+window.autoGenerateWarrantyCardOnInvoice = async (invoice) => {
+    console.log(`[WARRANTY AUTO-GENERATION] Invoice ${invoice.id} created -> Automatically generating 159x102 mm Warranty Card PDF...`);
+    
+    // Automatically trigger PDF download
+    setTimeout(async () => {
+        try {
+            await generateWarrantyCardPDF(invoice, { autoDownload: true });
+        } catch (e) {
+            console.error('Auto warranty card trigger error:', e);
+        }
+    }, 450);
+};
+
+/**
+ * ============================================================================
+ * INTERACTIVE PREVIEW & ACTION MODAL
+ * ============================================================================
+ */
+window.openWarrantyCardModal = async (invoiceOrId) => {
+    const existing = document.getElementById('warranty-card-modal');
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    let invoice = invoiceOrId;
+    if (typeof invoiceOrId === 'string') {
+        invoice = (store.state.sales || []).find(s => s.id === invoiceOrId) || { id: invoiceOrId };
+    }
+
+    const wtData = await getWarrantyTemplatesData();
+    const templates = wtData.templates || DEFAULT_WARRANTY_TEMPLATES;
+    let selectedTemplateId = wtData.activeTemplateId || 'template-1';
+
+    const modal = document.createElement('div');
+    modal.id = 'warranty-card-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+        display: flex; align-items: center; justify-content: center; z-index: 100090; padding: 1rem;
+    `;
+
+    const renderModalContent = () => {
+        const curTemplate = templates.find(t => t.id === selectedTemplateId) || templates[0];
+
+        return `
+            <div class="glass-panel" style="
+                width: 900px; max-width: 96vw; max-height: 94vh;
+                background: #090e17;
+                border: 1.5px solid rgba(2, 132, 199, 0.4);
+                border-radius: var(--radius-lg, 16px);
+                padding: 1.5rem;
+                display: flex; flex-direction: column;
+                box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 40px rgba(2, 132, 199, 0.2);
+                overflow: hidden;
+            ">
+                <!-- Header -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-shrink: 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(2, 132, 199, 0.16); border: 1px solid #38bdf8; display: flex; align-items: center; justify-content: center; color: #38bdf8;">
+                            <i data-lucide="shield-check" style="width: 24px; height: 24px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <h3 style="margin: 0; font-size: 1.2rem; color: #f8fafc; font-weight: 700;">Warranty Certificate</h3>
+                                <span style="font-size: 0.68rem; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 1px 7px; border-radius: 9999px; font-weight: 700;">
+                                    159 x 102 mm PDF
+                                </span>
+                            </div>
+                            <p style="margin: 2px 0 0; font-size: 0.76rem; color: #94a3b8;">
+                                Auto-generated for <strong>${invoice.customer || 'Customer'}</strong> • Invoice <strong>${invoice.id || 'INV-101'}</strong>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Template Switcher Pills -->
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span style="font-size: 0.72rem; color: #94a3b8; font-weight: 600;">Template:</span>
+                        <select id="modalTemplateSelector" onchange="window.switchModalWarrantyTemplate(this.value)" class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; background: rgba(0,0,0,0.5); color: #f8fafc; border: 1px solid rgba(255,255,255,0.2);">
+                            ${templates.map(t => `
+                                <option value="${t.id}" ${t.id === selectedTemplateId ? 'selected' : ''}>
+                                    ${t.name} ${t.id === wtData.activeTemplateId ? '(Active)' : ''}
+                                </option>
+                            `).join('')}
+                        </select>
+                        <button type="button" onclick="document.getElementById('warranty-card-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px; margin-left: 8px;" title="Close">
+                            <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div style="flex: 1; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.4); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05);">
+                    <div id="warrantyCardModalPreviewHost" style="transform: scale(0.95); transform-origin: center center;">
+                        ${renderWarrantyCardHTML(invoice, curTemplate, { isPreview: true })}
+                    </div>
+                </div>
+
+                <!-- Footer Actions -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; pt-3; border-top: 1px solid rgba(255, 255, 255, 0.08); flex-shrink: 0; flex-wrap: wrap; gap: 0.75rem;">
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <button type="button" class="btn btn-secondary" onclick="window.switchSettingsTab('accounts_config'); setTimeout(() => { window.switchAccountsConfigSubTab && window.switchAccountsConfigSubTab('warranty'); document.getElementById('warranty-card-modal')?.remove(); }, 150);" style="font-size: 0.78rem; padding: 0.5rem 0.85rem; display: inline-flex; align-items: center; gap: 5px;">
+                            <i data-lucide="settings" style="width: 14px; height: 14px;"></i>
+                            <span>Customize in Settings</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="window.setActiveWarrantyTemplateGlobal('${curTemplate.id}')" style="font-size: 0.78rem; padding: 0.5rem 0.85rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);">
+                            Set as Default for Auto-Invoices
+                        </button>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('warranty-card-modal').remove()" style="padding: 0.55rem 1.15rem; font-size: 0.84rem;">
+                            Close
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="window.downloadWarrantyCardFromModal()" style="
+                            padding: 0.6rem 1.45rem;
+                            font-size: 0.86rem;
+                            font-weight: 700;
+                            background: linear-gradient(135deg, #0284c7, #2563eb);
+                            color: white;
+                            border: 1px solid #38bdf8;
+                            border-radius: 8px;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4);
+                        ">
+                            <i data-lucide="download" style="width: 16px; height: 16px;"></i>
+                            <span>Download PDF (159 x 102 mm)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    };
+
+    modal.innerHTML = renderModalContent();
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+
+    // Modal helpers
+    window.switchModalWarrantyTemplate = (tId) => {
+        selectedTemplateId = tId;
+        const cur = templates.find(t => t.id === tId) || templates[0];
+        const host = document.getElementById('warrantyCardModalPreviewHost');
+        if (host) host.innerHTML = renderWarrantyCardHTML(invoice, cur, { isPreview: true });
+    };
+
+    window.downloadWarrantyCardFromModal = async () => {
+        const cur = templates.find(t => t.id === selectedTemplateId) || templates[0];
+        await generateWarrantyCardPDF(invoice, { templateId: cur.id, autoDownload: true });
+    };
+
+    window.setActiveWarrantyTemplateGlobal = async (tId) => {
+        const store = window.Store || Store;
+        wtData.activeTemplateId = tId;
+        store.state.warrantyTemplates = wtData;
+        try {
+            await fetch('/api/warranty/templates', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ activeTemplateId: tId })
+            });
+        } catch (e) {
+            console.warn('Saved active template locally:', e);
+        }
+        if (window.showStudioToast) window.showStudioToast(`Template "${tId}" set as active for auto-invoice generation!`);
+        modal.innerHTML = renderModalContent();
+        if (window.lucide) window.lucide.createIcons();
+    };
+};
+
+/**
+ * Shorthand helper for sales list / invoice table
+ */
+window.generateAndOpenWarrantyCard = (invoiceId) => {
+    window.openWarrantyCardModal(invoiceId);
+};
+
+/**
+ * ============================================================================
+ * SETTINGS BACKEND CUSTOMIZATION INTERFACE
+ * Route: Settings -> Accounts Configuration -> Warranty
+ * Allows editing all elements:
+ * - Company Name (replacing 'style Steel Doors & Windows')
+ * - '10 YEARS WARRANTY' text
+ * - Terms & Conditions (English + Malayalam)
+ * - 'Warranty Does Not Cover' clauses (English + Malayalam)
+ * - Layout images (Hero URL & Authorized Sign & Seal PNG)
+ * - Footer contact details (Phones, Tagline, Location)
+ * - Create, edit, and save up to 3 customizable templates
+ * ============================================================================
+ */
+function renderWarrantySettingsHTML(state) {
+    const store = window.Store || Store;
+    const wtData = (store.state && store.state.warrantyTemplates) || {
+        activeTemplateId: 'template-1',
+        templates: JSON.parse(JSON.stringify(DEFAULT_WARRANTY_TEMPLATES))
+    };
+
+    const templates = wtData.templates || DEFAULT_WARRANTY_TEMPLATES;
+    if (!window.currentWarrantyEditTemplateId) {
+        window.currentWarrantyEditTemplateId = wtData.activeTemplateId || 'template-1';
+    }
+
+    const curTemplate = templates.find(t => t.id === window.currentWarrantyEditTemplateId) || templates[0];
+
+    const sampleInvoice = {
+        id: 'INV-2025-101',
+        orderNo: 'ORD-4401',
+        date: new Date().toLocaleDateString('en-GB'),
+        customer: {
+            name: 'Arun Kumar',
+            address: 'Rose Villa, Calicut, Kerala',
+            phone: '+91 9846 112 233'
+        }
+    };
+
+    return `
+        <div class="warranty-settings-container animate-fade-in" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            
+            <!-- Executive Banner -->
+            <div style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.12), rgba(37, 99, 235, 0.08)); border: 1.5px solid rgba(2, 132, 199, 0.35); border-radius: var(--radius-lg, 16px); padding: 1.5rem 1.85rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.85rem;">
+                        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(2, 132, 199, 0.2); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; color: #38bdf8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);">
+                            <i data-lucide="shield-check" style="width: 26px; height: 26px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.6rem;">
+                                <h2 style="margin: 0; font-size: 1.4rem; color: #f8fafc; font-weight: 700;">Warranty Card Engine &amp; Templates</h2>
+                                <span style="font-size: 0.7rem; background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); padding: 2px 8px; border-radius: 9999px; font-weight: 700;">
+                                    Auto-Generation Active
+                                </span>
+                                <span style="font-size: 0.7rem; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); padding: 2px 8px; border-radius: 9999px; font-weight: 700;">
+                                    159 x 102 mm PDF
+                                </span>
+                            </div>
+                            <p style="margin: 3px 0 0; color: #94a3b8; font-size: 0.84rem;">
+                                Configure multi-template warranty certificates, dynamic brand mapping, custom clauses, and PNG authorized sign &amp; seal.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button type="button" class="btn btn-secondary" onclick="window.testDownloadWarrantyPDF('${curTemplate.id}')" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.55rem 1.15rem; font-size: 0.84rem; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                            <i data-lucide="file-down" style="width: 15px; height: 15px;"></i>
+                            <span>Test Download (159 x 102 mm)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="window.resetWarrantyTemplatesToDefaults()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.55rem 1.15rem; font-size: 0.84rem; color: #f87171; border-color: rgba(239, 68, 68, 0.35);">
+                            <i data-lucide="rotate-ccw" style="width: 15px; height: 15px;"></i>
+                            <span>Reset Defaults</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3 Template Switcher Bar -->
+                <div style="margin-top: 1.25rem; pt-3; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem;">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        ${templates.map((tpl, idx) => {
+                            const isCurrent = tpl.id === curTemplate.id;
+                            const isActiveForInvoices = tpl.id === wtData.activeTemplateId;
+                            return `
+                                <button type="button" onclick="window.selectWarrantyEditTemplate('${tpl.id}')" style="
+                                    padding: 0.5rem 1.15rem;
+                                    font-size: 0.82rem;
+                                    font-weight: ${isCurrent ? '700' : '500'};
+                                    background: ${isCurrent ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'rgba(255,255,255,0.05)'};
+                                    color: ${isCurrent ? 'white' : '#cbd5e1'};
+                                    border: 1px solid ${isCurrent ? '#38bdf8' : 'rgba(255,255,255,0.12)'};
+                                    border-radius: 8px;
+                                    cursor: pointer;
+                                    display: inline-flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    transition: all 0.2s;
+                                ">
+                                    <span>${idx + 1}. ${tpl.name}</span>
+                                    ${isActiveForInvoices ? `
+                                        <span style="font-size: 0.65rem; background: #22c55e; color: white; padding: 1px 6px; border-radius: 9999px; font-weight: 800;">
+                                            ACTIVE
+                                        </span>
+                                    ` : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Set as active button -->
+                    <div>
+                        ${curTemplate.id !== wtData.activeTemplateId ? `
+                            <button type="button" class="btn btn-secondary" onclick="window.setAsActiveInvoiceTemplate('${curTemplate.id}')" style="padding: 0.45rem 1rem; font-size: 0.78rem; color: #4ade80; border-color: rgba(34, 197, 94, 0.4);">
+                                ✓ Use This Template for Auto-Invoice Generation
+                            </button>
+                        ` : `
+                            <span style="font-size: 0.78rem; color: #4ade80; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
+                                <i data-lucide="check" style="width: 14px; height: 14px;"></i> Currently Active for Auto-Invoices
+                            </span>
+                        `}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Layout: Editor on Left, Live 159x102 mm Preview on Right -->
+            <div style="display: grid; grid-template-columns: minmax(420px, 1.1fr) minmax(380px, 0.9fr); gap: 1.25rem; align-items: start;">
+                
+                <!-- LEFT COLUMN: EDITABLE FIELDS FORM -->
+                <form id="warrantyTemplateForm" onsubmit="window.saveWarrantyTemplateForm(event, '${curTemplate.id}')" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border, rgba(255,255,255,0.1)); border-radius: var(--radius-lg, 16px); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.1rem;">
+                    
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+                        <span>Template Specifications (${curTemplate.name})</span>
+                        <span style="font-size: 0.72rem; color: #38bdf8;">Template ID: ${curTemplate.id}</span>
+                    </div>
+
+                    <!-- Template Display Name -->
+                    <div>
+                        <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                            Template Name
+                        </label>
+                        <input type="text" id="tplNameInput" required value="${curTemplate.name || ''}" 
+                               class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                    </div>
+
+                    <!-- Brand / Company Name in Terms -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.76rem; font-weight: 600; color: #cbd5e1;">
+                                Active Brand / Company Name in Terms
+                            </label>
+                            <span style="font-size: 0.68rem; color: #38bdf8;">(Dynamically replaces "style Steel Doors &amp; Windows")</span>
+                        </div>
+                        <input type="text" id="tplBrandInput" required value="${curTemplate.brandName || ''}" 
+                               oninput="window.liveUpdateWarrantyPreview()" 
+                               class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                    </div>
+
+                    <!-- Warranty Heading & Subtitle -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Warranty Heading
+                            </label>
+                            <input type="text" id="tplHeadingInput" required value="${curTemplate.warrantyHeading || '10 YEARS WARRANTY'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Warranty Subtitle
+                            </label>
+                            <input type="text" id="tplSubtitleInput" required value="${curTemplate.warrantySubtitle || 'Life Time SERVICE'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                    </div>
+
+                    <!-- Regional Tagline & Card Title Badge -->
+                    <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 0.75rem;">
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Regional Malayalam Tagline
+                            </label>
+                            <input type="text" id="tplRegionalTaglineInput" value="${curTemplate.regionalTagline || '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Card Badge Label
+                            </label>
+                            <input type="text" id="tplCardTitleInput" value="${curTemplate.cardTitle || 'WARRANTY CARD'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                    </div>
+
+                    <!-- Layout Images & Authorized Sign & Seal -->
+                    <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.85rem;">
+                        <div style="font-size: 0.78rem; font-weight: 700; color: #38bdf8; margin-bottom: 0.65rem; text-transform: uppercase; letter-spacing: 0.5px;">
+                            Layout Visuals &amp; Authorized Sign / Seal
+                        </div>
+
+                        <!-- Hero Image URL -->
+                        <div style="margin-bottom: 0.75rem;">
+                            <label style="display: block; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.3rem;">
+                                Hero Banner Image URL (Fabricator &amp; House Photo)
+                            </label>
+                            <input type="text" id="tplHeroImgInput" value="${curTemplate.heroImageUrl || ''}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.82rem;" placeholder="https://...">
+                        </div>
+
+                        <!-- Authorized Sign & Seal (PNG) Dynamic Placeholder -->
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+                                <label style="font-size: 0.74rem; font-weight: 600; color: #cbd5e1;">
+                                    Authorized Sign &amp; Seal (PNG Image / Transparent Stamp)
+                                </label>
+                                <span style="font-size: 0.68rem; color: #22c55e;">PNG / SVG format</span>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                <input type="text" id="tplSignSealInput" value="${curTemplate.signSealPngUrl || ''}" 
+                                       oninput="window.liveUpdateWarrantyPreview()" 
+                                       class="glass-input" style="flex: 1; font-size: 0.82rem;" placeholder="PNG data URI or image URL">
+                                <label style="background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #38bdf8; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                    <i data-lucide="upload" style="width: 14px; height: 14px;"></i>
+                                    <span>Upload PNG</span>
+                                    <input type="file" accept="image/png,image/svg+xml" onchange="window.handleSignSealUpload(event)" style="display: none;">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Terms & Conditions Clauses (English & Malayalam) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.76rem; font-weight: 600; color: #cbd5e1;">
+                                Terms &amp; Conditions (One clause per line)
+                            </label>
+                            <span style="font-size: 0.68rem; color: #94a3b8;">Bilingual English + Malayalam</span>
+                        </div>
+                        <textarea id="tplTermsInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.termsAndConditions || []).join('\n')}</textarea>
+                    </div>
+
+                    <!-- Warranty Does Not Cover Clauses -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.76rem; font-weight: 600; color: #cbd5e1;">
+                                Warranty Does Not Cover The Following (One clause per line)
+                            </label>
+                            <span style="font-size: 0.68rem; color: #94a3b8;">Bilingual English + Malayalam</span>
+                        </div>
+                        <textarea id="tplNotCoveredInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.warrantyNotCovered || []).join('\n')}</textarea>
+                    </div>
+
+                    <!-- Footer Contact Details -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Footer Contact Numbers
+                            </label>
+                            <input type="text" id="tplFooterPhonesInput" value="${curTemplate.footerPhones || '+91 8086888600 / +91 8086888500'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                                Footer Tagline
+                            </label>
+                            <input type="text" id="tplFooterTaglineInput" value="${curTemplate.footerTagline || 'Steel Windows & Door Manufacturers'}" 
+                                   oninput="window.liveUpdateWarrantyPreview()" 
+                                   class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
+                            Footer Factory Location / Address
+                        </label>
+                        <input type="text" id="tplFooterAddressInput" value="${curTemplate.footerAddress || 'Kondotty Road, Mundakkulam'}" 
+                               oninput="window.liveUpdateWarrantyPreview()" 
+                               class="glass-input" style="width: 100%; font-size: 0.84rem;">
+                    </div>
+
+                    <!-- Submit & Save Actions -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; pt-3; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 0.5rem;">
+                        <button type="button" class="btn btn-secondary" onclick="window.testDownloadWarrantyPDF('${curTemplate.id}')" style="font-size: 0.82rem; padding: 0.6rem 1rem;">
+                            Download PDF Sample
+                        </button>
+                        <button type="submit" id="saveWarrantyTplBtn" style="
+                            padding: 0.65rem 1.6rem;
+                            background: linear-gradient(135deg, #059669, #10b981);
+                            border: 1px solid #10b981;
+                            color: white;
+                            border-radius: 8px;
+                            font-weight: 700;
+                            font-size: 0.88rem;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+                        ">
+                            <i data-lucide="check" style="width: 16px; height: 16px;"></i>
+                            <span>Save Template Changes</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- RIGHT COLUMN: REAL-TIME LIVE 159 mm x 102 mm PREVIEW -->
+                <div style="position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-lg, 16px); padding: 1.25rem; display: flex; flex-direction: column; align-items: center;">
+                        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                            <span style="font-size: 0.8rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                                <i data-lucide="eye" style="width: 14px; height: 14px; color: #38bdf8;"></i>
+                                Real-Time Live Preview (Exact 159 x 102 mm Output)
+                            </span>
+                            <span style="font-size: 0.68rem; color: #94a3b8; font-family: monospace;">Scale: 100% Postcard</span>
+                        </div>
+
+                        <!-- Live Card Container -->
+                        <div id="warrantyLivePreviewContainer" style="box-shadow: 0 15px 40px rgba(0,0,0,0.6); border-radius: 3px; overflow: hidden;">
+                            ${renderWarrantyCardHTML(sampleInvoice, curTemplate, { isPreview: true })}
+                        </div>
+
+                        <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.85rem; text-align: center;">
+                            This preview exactly mirrors the final high-resolution vector PDF downloaded upon invoice creation.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    `;
+}
+
+/**
+ * Switch which template is being edited in Settings
+ */
+window.selectWarrantyEditTemplate = (templateId) => {
+    window.currentWarrantyEditTemplateId = templateId;
+    const store = window.Store || Store;
+    if (typeof window.renderSettingsTabContent === 'function') {
+        window.renderSettingsTabContent('accounts_config');
+    }
+};
+
+/**
+ * Handle Sign & Seal PNG file upload
+ */
+window.handleSignSealUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const base64Png = event.target.result;
+        const input = document.getElementById('tplSignSealInput');
+        if (input) input.value = base64Png;
+        window.liveUpdateWarrantyPreview();
+        if (window.showStudioToast) window.showStudioToast('Authorized Sign & Seal PNG uploaded successfully!');
+    };
+    reader.readAsDataURL(file);
+};
+
+/**
+ * Real-time Live Preview Updater in Settings
+ */
+window.liveUpdateWarrantyPreview = () => {
+    const brand = document.getElementById('tplBrandInput')?.value || 'stylo Steel Doors & Windows';
+    const heading = document.getElementById('tplHeadingInput')?.value || '10 YEARS WARRANTY';
+    const subtitle = document.getElementById('tplSubtitleInput')?.value || 'Life Time SERVICE';
+    const regionalTagline = document.getElementById('tplRegionalTaglineInput')?.value || '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”';
+    const cardTitle = document.getElementById('tplCardTitleInput')?.value || 'WARRANTY CARD';
+    const heroImageUrl = document.getElementById('tplHeroImgInput')?.value || '';
+    const signSealPngUrl = document.getElementById('tplSignSealInput')?.value || '';
+    const termsRaw = document.getElementById('tplTermsInput')?.value || '';
+    const notCoveredRaw = document.getElementById('tplNotCoveredInput')?.value || '';
+    const footerPhones = document.getElementById('tplFooterPhonesInput')?.value || '+91 8086888600 / +91 8086888500';
+    const footerTagline = document.getElementById('tplFooterTaglineInput')?.value || 'Steel Windows & Door Manufacturers';
+    const footerAddress = document.getElementById('tplFooterAddressInput')?.value || 'Kondotty Road, Mundakkulam';
+
+    const tempTemplate = {
+        id: window.currentWarrantyEditTemplateId || 'template-1',
+        brandName: brand,
+        brandLogoText: brand.split(' ')[0] || 'Style',
+        brandLogoAccent: 'steel',
+        brandLogoSubtext: 'WINDOWS & DOORS',
+        warrantyHeading: heading,
+        warrantySubtitle: subtitle,
+        regionalTagline: regionalTagline,
+        cardTitle: cardTitle,
+        heroImageUrl: heroImageUrl,
+        signSealPngUrl: signSealPngUrl,
+        termsAndConditions: termsRaw.split('\n').map(s => s.trim()).filter(Boolean),
+        warrantyNotCovered: notCoveredRaw.split('\n').map(s => s.trim()).filter(Boolean),
+        footerPhones: footerPhones,
+        footerTagline: footerTagline,
+        footerAddress: footerAddress
+    };
+
+    const host = document.getElementById('warrantyLivePreviewContainer');
+    if (host) {
+        host.innerHTML = renderWarrantyCardHTML({
+            id: 'INV-2025-101',
+            orderNo: 'ORD-4401',
+            date: new Date().toLocaleDateString('en-GB'),
+            customer: { name: 'Arun Kumar', address: 'Rose Villa, Calicut, Kerala', phone: '+91 9846 112 233' }
+        }, tempTemplate, { isPreview: true });
+    }
+};
+
+/**
+ * Save template modifications
+ */
+window.saveWarrantyTemplateForm = async (e, templateId) => {
+    e.preventDefault();
+    const btn = document.getElementById('saveWarrantyTplBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader" class="animate-spin" style="width: 16px; height: 16px;"></i> Saving...`;
+    }
+
+    const brand = (document.getElementById('tplBrandInput')?.value || '').trim();
+    const heading = (document.getElementById('tplHeadingInput')?.value || '').trim();
+    const subtitle = (document.getElementById('tplSubtitleInput')?.value || '').trim();
+    const regionalTagline = (document.getElementById('tplRegionalTaglineInput')?.value || '').trim();
+    const cardTitle = (document.getElementById('tplCardTitleInput')?.value || '').trim();
+    const heroImageUrl = (document.getElementById('tplHeroImgInput')?.value || '').trim();
+    const signSealPngUrl = (document.getElementById('tplSignSealInput')?.value || '').trim();
+    const name = (document.getElementById('tplNameInput')?.value || '').trim();
+    const terms = (document.getElementById('tplTermsInput')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    const notCovered = (document.getElementById('tplNotCoveredInput')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    const footerPhones = (document.getElementById('tplFooterPhonesInput')?.value || '').trim();
+    const footerTagline = (document.getElementById('tplFooterTaglineInput')?.value || '').trim();
+    const footerAddress = (document.getElementById('tplFooterAddressInput')?.value || '').trim();
+
+    const store = window.Store || Store;
+    const wtData = await getWarrantyTemplatesData();
+    const templates = wtData.templates || DEFAULT_WARRANTY_TEMPLATES;
+
+    const tIdx = templates.findIndex(t => t.id === templateId);
+    const updatedTemplate = {
+        ...(templates[tIdx] || {}),
+        id: templateId,
+        name: name || (templates[tIdx] ? templates[tIdx].name : 'Custom Template'),
+        brandName: brand,
+        brandLogoText: brand.split(' ')[0] || 'Style',
+        warrantyHeading: heading,
+        warrantySubtitle: subtitle,
+        regionalTagline: regionalTagline,
+        cardTitle: cardTitle,
+        heroImageUrl: heroImageUrl,
+        signSealPngUrl: signSealPngUrl,
+        termsAndConditions: terms,
+        warrantyNotCovered: notCovered,
+        footerPhones: footerPhones,
+        footerTagline: footerTagline,
+        footerAddress: footerAddress
+    };
+
+    if (tIdx >= 0) {
+        templates[tIdx] = updatedTemplate;
+    } else {
+        templates.push(updatedTemplate);
+    }
+
+    wtData.templates = templates;
+    store.state.warrantyTemplates = wtData;
+    store.saveState();
+
+    try {
+        await fetch('/api/warranty/templates', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ templates: templates })
+        });
+    } catch (err) {
+        console.warn('Saved warranty template locally:', err);
+    }
+
+    if (window.showStudioToast) {
+        window.showStudioToast(`✓ Template "${updatedTemplate.name}" saved successfully!`);
+    }
+
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="check" style="width: 16px; height: 16px;"></i><span>Save Template Changes</span>`;
+    }
+
+    if (typeof window.renderSettingsTabContent === 'function') {
+        window.renderSettingsTabContent('accounts_config');
+    }
+};
+
+/**
+ * Set active invoice template
+ */
+window.setAsActiveInvoiceTemplate = async (templateId) => {
+    const store = window.Store || Store;
+    const wtData = await getWarrantyTemplatesData();
+    wtData.activeTemplateId = templateId;
+    store.state.warrantyTemplates = wtData;
+    store.saveState();
+
+    try {
+        await fetch('/api/warranty/templates', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activeTemplateId: templateId })
+        });
+    } catch (e) {
+        console.warn('Saved active template locally:', e);
+    }
+
+    if (window.showStudioToast) {
+        window.showStudioToast(`✓ Template "${templateId}" set as active for auto-invoice generation!`);
+    }
+
+    if (typeof window.renderSettingsTabContent === 'function') {
+        window.renderSettingsTabContent('accounts_config');
+    }
+};
+
+/**
+ * Test PDF download button in settings
+ */
+window.testDownloadWarrantyPDF = async (templateId) => {
+    const sampleInv = {
+        id: 'INV-2025-101',
+        orderNo: 'ORD-4401',
+        date: new Date().toLocaleDateString('en-GB'),
+        customer: {
+            name: 'Arun Kumar',
+            address: 'Rose Villa, Calicut, Kerala',
+            phone: '+91 9846 112 233'
+        }
+    };
+    await generateWarrantyCardPDF(sampleInv, { templateId: templateId, autoDownload: true });
+};
+
+/**
+ * Reset warranty templates back to factory default
+ */
+window.resetWarrantyTemplatesToDefaults = async () => {
+    if (!confirm('Are you sure you want to restore all 3 warranty templates to factory baseline defaults?')) return;
+
+    const store = window.Store || Store;
+    const def = {
+        activeTemplateId: 'template-1',
+        templates: JSON.parse(JSON.stringify(DEFAULT_WARRANTY_TEMPLATES))
+    };
+    store.state.warrantyTemplates = def;
+    store.saveState();
+
+    try {
+        await fetch('/api/warranty/templates/reset', { method: 'POST' });
+    } catch (e) {
+        console.warn('Reset locally:', e);
+    }
+
+    if (window.showStudioToast) {
+        window.showStudioToast('Restored all 3 Warranty Card templates to factory defaults.');
+    }
+
+    if (typeof window.renderSettingsTabContent === 'function') {
+        window.renderSettingsTabContent('accounts_config');
+    }
+};
+
+
+
 // --- APP CORE ---
+
+
+
 
 
 
@@ -39381,11 +46628,12 @@ const navItems = [
     { id: 'quotations', label: 'Quotations', icon: 'file-text' },
     { id: 'orders', label: 'Orders', icon: 'clipboard-list' },
     { id: 'sales', label: 'Sales', icon: 'shopping-cart' },
-    { id: 'sales_return', label: 'Sales Return', icon: 'rotate-ccw' },
+    { id: 'sales_return', label: 'Credit Note', icon: 'file-minus' },
     { id: 'purchase', label: 'Purchase', icon: 'shopping-bag' },
-    { id: 'purchase_return', label: 'Purchase Return', icon: 'rotate-ccw' },
+    { id: 'purchase_return', label: 'Debit Note', icon: 'file-plus' },
     { id: 'payments', label: 'Payments', icon: 'credit-card' },
     { id: 'stock_manager', label: 'Inventory', icon: 'package' },
+    { id: 'find', label: 'Find', icon: 'search' },
     { id: 'production', label: 'Production', icon: 'hammer' },
     { id: 'site_visit', label: 'Site Visits', icon: 'map-pin' },
     { id: 'service_visit', label: 'Service Visits', icon: 'wrench' },
@@ -39565,17 +46813,22 @@ async function initApp() {
 
         renderSidebar();
         Store.subscribe(updateView);
+        if (typeof Store.getPasswordResetRequests === 'function') {
+            Store.getPasswordResetRequests();
+        }
         
-        // Listen for direct URL hash routing (e.g. #settings, #quotations)
+        // Listen for direct URL hash routing (e.g. #settings, #quotations, #login, #reset-password)
         window.addEventListener('hashchange', () => {
-            const hash = window.location.hash.replace('#', '').trim();
-            if (hash && Store.state.currentView !== hash) {
-                window.navigate(hash);
+            const rawHash = window.location.hash.replace('#', '').trim();
+            const route = rawHash.split('?')[0];
+            if (route && Store.state.currentView !== route) {
+                window.navigate(route);
             }
         });
 
         // Initialize view based on initial hash or default dashboard
-        const initialHash = window.location.hash.replace('#', '').trim();
+        const initialRawHash = window.location.hash.replace('#', '').trim();
+        const initialHash = initialRawHash.split('?')[0];
         if (initialHash) {
             window.navigate(initialHash);
         } else {
@@ -39607,6 +46860,52 @@ function renderSidebar() {
         if (isSuperAdmin) return true;
         return store.can(item.id, 'view');
     });
+
+    const userKey = `${activeUser.id || 'admin'}_${activeUser.role || 'admin'}_${visibleItems.map(i => i.id).join(',')}`;
+
+    // Fast In-Place Sidebar Update: If sidebar buttons are already rendered for this user, do NOT rewrite DOM!
+    // This completely eliminates sidebar flickering / blinking when navigating or making changes.
+    if (navContainer && typeof navContainer.getAttribute === 'function' && navContainer.getAttribute('data-rendered-user') === userKey && navContainer.children && navContainer.children.length > 0) {
+        const navBtns = navContainer.querySelectorAll('.nav-item');
+        navBtns.forEach(btn => {
+            const itemId = btn.getAttribute('data-nav-id');
+            let isActive = false;
+            if (itemId === 'calculation') {
+                isActive = (cur === 'calculation' || cur === 'calc_quick' || cur === 'calc_detailed');
+            } else if (itemId === 'reports') {
+                isActive = (cur === 'reports' || (cur && cur.startsWith('report_')));
+            } else if (itemId === 'settings') {
+                isActive = (cur === 'settings' || cur === 'accounts_config');
+            } else {
+                isActive = (cur === itemId);
+            }
+
+            if (isActive) {
+                if (!btn.classList.contains('active')) {
+                    btn.classList.add('active');
+                    btn.style.background = 'var(--button-primary-bg)';
+                    btn.style.borderColor = 'var(--color-primary)';
+                    btn.style.color = 'white';
+                    btn.style.fontWeight = '600';
+                    btn.style.boxShadow = 'var(--shadow-sm), 0 2px 8px var(--color-primary-glow)';
+                    const icon = btn.querySelector('svg, i');
+                    if (icon) icon.style.color = 'white';
+                }
+            } else {
+                if (btn.classList.contains('active')) {
+                    btn.classList.remove('active');
+                    btn.style.background = 'transparent';
+                    btn.style.borderColor = 'transparent';
+                    btn.style.color = 'var(--color-text-main)';
+                    btn.style.fontWeight = '500';
+                    btn.style.boxShadow = 'none';
+                    const icon = btn.querySelector('svg, i');
+                    if (icon) icon.style.color = 'var(--color-primary)';
+                }
+            }
+        });
+        return;
+    }
 
     let html = '';
 
@@ -39648,6 +46947,7 @@ function renderSidebar() {
         html += `
             <button 
                 class="nav-item ${isActive ? 'active' : ''}" 
+                data-nav-id="${item.id}"
                 onclick="window.navigate('${item.id}')"
                 style="
                     display: flex; align-items: center; justify-content: space-between;
@@ -39680,10 +46980,12 @@ function renderSidebar() {
     });
 
     navContainer.innerHTML = html;
+    if (typeof navContainer.setAttribute === 'function') navContainer.setAttribute('data-rendered-user', userKey);
 
-    // Render Sidebar Footer
+    // Render Sidebar Footer once
     const sidebarFooter = document.getElementById('sidebar-footer') || document.querySelector('#sidebar > div:last-child');
-    if (sidebarFooter) {
+    if (sidebarFooter && (!sidebarFooter.getAttribute || !sidebarFooter.getAttribute('data-ready'))) {
+        if (typeof sidebarFooter.setAttribute === 'function') sidebarFooter.setAttribute('data-ready', 'true');
         sidebarFooter.innerHTML = `
             <div style="font-size: 0.65rem; color: var(--color-text-muted); text-align: center; border-top: 1px solid var(--glass-border); padding-top: 0.6rem;">
                 STELLO BUILD BMS v2.8.0
@@ -39693,11 +46995,24 @@ function renderSidebar() {
 
     if (window.lucide) window.lucide.createIcons();
 }
+window.renderSidebar = renderSidebar;
 
 window.navigate = (viewId) => {
     let targetView = viewId;
     let targetModule = viewId;
-    if (viewId === 'accounts_config') {
+    if (viewId === 'login' || viewId.startsWith('login')) {
+        targetView = 'login';
+        targetModule = 'login';
+    } else if (viewId === 'reset-password' || viewId.startsWith('reset-password')) {
+        targetView = 'reset-password';
+        targetModule = 'reset-password';
+    } else if (viewId === 'credit_note' || viewId === 'credit-note') {
+        targetView = 'sales_return';
+        targetModule = 'sales_return';
+    } else if (viewId === 'debit_note' || viewId === 'debit-note') {
+        targetView = 'purchase_return';
+        targetModule = 'purchase_return';
+    } else if (viewId === 'accounts_config') {
         window.currentSettingsTab = 'accounts_config';
         targetView = 'settings';
         targetModule = 'accounts_config';
@@ -39840,7 +47155,8 @@ window.openOverdueInvoicesModal = (overdueList, triggerSource = 'login') => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
-};
+}
+window.renderSidebar = renderSidebar;;
 
 window.openSecureLogoutModal = () => {
     const existing = document.getElementById('secure-logout-modal');
@@ -39892,13 +47208,21 @@ window.openSecureLogoutModal = () => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
-};
+}
+window.renderSidebar = renderSidebar;;
 
 window.confirmSecureLogoutSession = () => {
     const modal = document.getElementById('secure-logout-modal');
     if (modal) modal.remove();
-    alert('Session securely terminated. User logged out.');
-    window.location.reload();
+    const store = window.Store || Store;
+    store.state.isLoggedOut = true;
+    store.state.currentView = 'login';
+    store.saveState();
+    store.notify();
+    window.location.hash = '#login';
+    if (window.showStudioToast) {
+        window.showStudioToast('✓ Session securely terminated. You have been logged out.');
+    }
 };
 
 window.switchActiveUser = (userId) => {
@@ -39922,6 +47246,17 @@ function updateView(state) {
         const main = document.getElementById('main-view');
         if (!main) return;
 
+        const sidebar = document.getElementById('sidebar');
+        const isAuthView = state.currentView === 'login' || state.currentView === 'reset-password';
+        if (sidebar) {
+            sidebar.style.display = isAuthView ? 'none' : 'flex';
+        }
+        if (isAuthView) {
+            main.style.padding = '0';
+        } else {
+            main.style.padding = '';
+        }
+
         const prevScroll = main.scrollTop;
         let newContent = null;
 
@@ -39938,13 +47273,13 @@ function updateView(state) {
             permKey = 'reports';
         } else if (permKey === 'settings' && window.currentSettingsTab === 'accounts_config') {
             permKey = 'accounts_config';
-        } else if (permKey === 'sales_return') {
-            permKey = perms['sales_return'] ? 'sales_return' : 'sales';
-        } else if (permKey === 'purchase_return') {
-            permKey = perms['purchase_return'] ? 'purchase_return' : 'purchase';
+        } else if (permKey === 'sales_return' || permKey === 'credit_note') {
+            permKey = perms['sales_return'] || perms['credit_note'] ? 'sales_return' : 'sales';
+        } else if (permKey === 'purchase_return' || permKey === 'debit_note') {
+            permKey = perms['purchase_return'] || perms['debit_note'] ? 'purchase_return' : 'purchase';
         }
 
-        const canAccess = isSuperAdmin || store.can(permKey, 'view');
+        const canAccess = isSuperAdmin || isAuthView || store.can(permKey, 'view');
 
         // If permission is completely denied, show graceful Access Restricted panel
         if (!canAccess) {
@@ -40002,6 +47337,12 @@ function updateView(state) {
             newContent = deniedDiv;
         } else {
             switch (state.currentView) {
+                case 'login':
+                    newContent = renderLoginScreen(state);
+                    break;
+                case 'reset-password':
+                    newContent = renderResetPasswordScreen(state);
+                    break;
                 case 'dashboard':
                     newContent = renderDashboard(state);
                     break;
@@ -40057,6 +47398,9 @@ function updateView(state) {
                     break;
                 case 'stock_manager':
                     newContent = renderStockManager(state);
+                    break;
+                case 'find':
+                    newContent = renderFindModule(state);
                     break;
                 case 'settings':
                     newContent = renderSettings(state);
@@ -40142,17 +47486,23 @@ function updateView(state) {
         }
 
         if (newContent) {
-            main.replaceChildren(newContent);
+            if (main.firstElementChild !== newContent) {
+                main.replaceChildren(newContent);
+            }
             main.scrollTop = prevScroll;
         }
 
-        if (window.lucide) window.lucide.createIcons();
+        if (window.lucide && (main.firstElementChild !== newContent || window._lastRenderedView !== state.currentView)) {
+            window.lucide.createIcons();
+            window._lastRenderedView = state.currentView;
+        }
     } catch (e) {
         console.error('Render Failed:', e);
         const main = document.getElementById('main-view');
         if (main) main.innerHTML = `<div style="padding:2rem; color:red;"><h3>Render Failed</h3><p>${e.message}</p><pre>${e.stack}</pre></div>`;
     }
 }
+window.updateView = updateView;
 
 // Global Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {

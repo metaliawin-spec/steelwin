@@ -302,6 +302,11 @@ export const LeoVoice = window.LeoVoice = {
                     // Normal pause/silence; 20-second silence timer handles timeout
                     return;
                 }
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    if (typeof window.showMicPermissionModal === 'function') {
+                        window.showMicPermissionModal();
+                    }
+                }
                 this.isListening = false;
                 if (onError) onError(e.error);
             };
@@ -562,7 +567,209 @@ export const LeoDB = window.LeoDB = {
 };
 
 // ============================================================================
-// 5. NLP & INTENT RECOGNITION (ACCURATE MALAYALAM UNDERSTANDING)
+// 5. ROLE PERMISSIONS & ACCESS CONTROL HELPERS
+// ============================================================================
+
+export function getRolePermittedActions(roleCode) {
+    const code = (roleCode || '').toLowerCase();
+    if (code === 'sales') {
+        return [
+            { label: 'Quotations', icon: 'file-text', route: 'quotations' },
+            { label: 'Leads CRM', icon: 'user-plus', route: 'leads' },
+            { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+            { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+        ];
+    }
+    if (code === 'production' || code === 'staff') {
+        return [
+            { label: 'Production Floor', icon: 'factory', route: 'production' },
+            { label: 'Inventory Stock', icon: 'package', route: 'inventory' },
+            { label: 'Cutting List & DXF', icon: 'search', route: 'find' },
+            { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+        ];
+    }
+    if (code === 'accounts' || code === 'accountant') {
+        return [
+            { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+            { label: 'Purchase Module', icon: 'shopping-bag', route: 'purchase' },
+            { label: 'Payments Register', icon: 'credit-card', route: 'payments' },
+            { label: 'Financial Statements', icon: 'bar-chart-2', route: 'dashboard' }
+        ];
+    }
+    // Admin / Supervisor / Default
+    return [
+        { label: 'Dashboard', icon: 'layout-dashboard', route: 'dashboard' },
+        { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+        { label: 'Purchase', icon: 'shopping-bag', route: 'purchase' },
+        { label: 'Production', icon: 'factory', route: 'production' },
+        { label: 'Calculator', icon: 'calculator', route: 'calculation' }
+    ];
+}
+
+export function getRoleFollowUpOptions(roleCode) {
+    const code = (roleCode || '').toLowerCase();
+    if (code === 'sales') {
+        return [
+            "Today's Quotations",
+            "New Leads to Call",
+            "150x140 Window Rate",
+            "Sales Revenue",
+            "Site Visits Scheduled"
+        ];
+    }
+    if (code === 'production' || code === 'staff') {
+        return [
+            "Production Orders in Workshop",
+            "150x140 Window Rate",
+            "Low Stock Items",
+            "Inventory Stock Valuation"
+        ];
+    }
+    if (code === 'accounts' || code === 'accountant') {
+        return [
+            "Inward Customer Collections",
+            "Supplier Purchases & Payables",
+            "Financial Statement & Profit",
+            "Today's Billed Sales",
+            "Inventory Valuation in Lakhs"
+        ];
+    }
+    // Admin
+    return [
+        "150x140 Window Rate",
+        "Today's Sales & Invoices",
+        "Out of Stock Materials",
+        "Customer Pending Payments",
+        "Who is on leave today?",
+        "Production Orders Status"
+    ];
+}
+
+export function checkModulePermission(moduleKey, activeUser) {
+    if (!activeUser || activeUser.isSuperAdmin || activeUser.roleCode === 'admin') {
+        return { allowed: true };
+    }
+    const roleCode = ((activeUser && activeUser.roleCode) || '').toLowerCase();
+    const roleName = (activeUser && activeUser.role) || 'User';
+
+    // Calculation, finding DXF, greetings, and examples are unrestricted for all roles
+    if (['calculation', 'banter', 'help', 'find'].includes(moduleKey)) {
+        return { allowed: true };
+    }
+
+    // Statements / P&L / Turnover / Net Profit
+    if (moduleKey === 'statement' || moduleKey === 'reports') {
+        if (['admin', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Financial statements, turnover, and profit margins are restricted to Management & Accounts roles. (Your role: ${roleName})`,
+            mlReason: `ലാഭക്കണക്കുകളും ഫിനാൻഷ്യൽ സ്റ്റേറ്റ്മെന്റുകളും പരിശോധിക്കാൻ മാനേജ്‌മെന്റ് / അക്കൗണ്ട്സ് പെർമിഷൻ ആവശ്യമാണ്. നിങ്ങളുടെ റോൾ ${roleName} ആണ്.`
+        };
+    }
+
+    // Purchases / Raw Material Supplier Expenses
+    if (moduleKey === 'purchase' || moduleKey === 'purchases') {
+        if (['admin', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Raw material supplier purchases and procurement expenses are restricted from ${roleName} operations.`,
+            mlReason: `പർച്ചേസ് വിവരങ്ങളും വെണ്ടർ ചെലവുകളും പരിശോധിക്കാൻ നിങ്ങളുടെ ${roleName} റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Payments (Disbursements and cash transactions)
+    if (moduleKey === 'payments') {
+        if (['admin', 'accounts', 'accountant', 'sales'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Cash flow records and financial disbursements are restricted from production floor operations.`,
+            mlReason: `പണമിടപാടുകളും ക്യാഷ് ഫ്ലോ വിവരങ്ങളും പരിശോധിക്കാൻ നിങ്ങളുടെ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Commercial Sales & Invoices
+    if (moduleKey === 'sales') {
+        if (['admin', 'sales', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Commercial sales invoicing and client billing amounts are restricted from production operations.`,
+            mlReason: `സെയിൽസ് ഇൻവോയ്സുകളും കസ്റ്റമർ ബില്ലിംഗ് തുകകളും കാണാൻ പ്രൊഡക്ഷൻ ഫ്ലോർ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Quotations Pipeline
+    if (moduleKey === 'quotations') {
+        if (['admin', 'sales', 'accounts', 'accountant'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Commercial price quotations and proposal pipeline are restricted from production operations.`,
+            mlReason: `കൊട്ടേഷൻ വിവരങ്ങൾ പരിശോധിക്കാൻ സെയിൽസ് / മാനേജ്‌മെന്റ് അനുവാദം ആവശ്യമാണ്.`
+        };
+    }
+
+    // Leads / CRM
+    if (moduleKey === 'leads') {
+        if (['admin', 'sales'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Leads CRM and customer acquisition calls are managed strictly by the Sales team.`,
+            mlReason: `പുതിയ ലീഡുകളും കോളിംഗ് വിവരങ്ങളും സെയിൽസ് ടീമിന് മാത്രമേ ലഭ്യമാകൂ.`
+        };
+    }
+
+    // HR Company-wide Records & Advances
+    if (moduleKey === 'hr') {
+        if (['admin', 'hr'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Company-wide salary advances and staff attendance logs require Admin or HR permissions.`,
+            mlReason: `സ്റ്റാഫ് ശമ്പള അഡ്വാൻസുകളും കമ്പനി ഹാജർ വിവരങ്ങളും അഡ്മിൻ / എച്ച് ആർ പെർമിഷൻ ഉള്ളവർക്ക് മാത്രമേ കാണാനാകൂ.`
+        };
+    }
+
+    // Inventory Stock
+    if (moduleKey === 'inventory') {
+        if (['admin', 'accounts', 'production', 'supervisor', 'staff'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Inventory management is restricted for your role.`,
+            mlReason: `ഇൻവെന്ററി സ്റ്റോക്ക് വിവരങ്ങൾ കാണാൻ നിങ്ങളുടെ റോളിന് അനുവാദമില്ല.`
+        };
+    }
+
+    // Production Orders
+    if (moduleKey === 'production') {
+        if (['admin', 'production', 'supervisor', 'sales', 'staff'].includes(roleCode)) {
+            return { allowed: true };
+        }
+        return {
+            allowed: false,
+            reason: `Production status is restricted for your role.`,
+            mlReason: `വർക്ക്ഷോപ്പ് പ്രൊഡക്ഷൻ വിവരങ്ങൾ കാണാൻ അനുവാദമില്ല.`
+        };
+    }
+
+    return { allowed: true };
+}
+
+// ============================================================================
+// 6. NLP & INTENT RECOGNITION (ACCURATE MALAYALAM UNDERSTANDING & RBAC)
 // ============================================================================
 
 const CUSTOMER_ALIASES = {
@@ -622,25 +829,59 @@ export const LeoEngine = window.LeoEngine = {
     query(rawPrompt) {
         const store = window.Store || Store;
         const state = (store && store.state) ? store.state : {};
+        const activeUser = (store && typeof store.getActiveUser === 'function') ? store.getActiveUser() : {
+            id: 'SB-9901', name: 'Shamsudheen V.K.', role: 'Super Administrator', roleCode: 'admin', isSuperAdmin: true
+        };
+        const roleCode = ((activeUser && activeUser.roleCode) || (activeUser && activeUser.isSuperAdmin ? 'admin' : 'production')).toLowerCase();
+        const roleName = (activeUser && activeUser.role) || (activeUser && activeUser.isSuperAdmin ? 'Super Administrator' : 'Staff');
+
         const detectedLang = this.detectLanguage(rawPrompt);
         const prompt = (rawPrompt || '').toLowerCase();
         const cleanPrompt = rawPrompt || '';
 
-        // 1. CLARIFICATION & EXAMPLES (When user says "മനസ്സിലായില്ല", "ഉദാഹരണം", "നിനക്ക് മനസ്സിലാവുന്നില്ലേ")
+        // Helper to format restriction response
+        const makeRestrictedResult = (moduleKey, permCheck) => {
+            const speechText = (detectedLang.startsWith('ml') && permCheck.mlReason) ? permCheck.mlReason : permCheck.reason;
+            return {
+                isRestricted: true,
+                roleName,
+                roleCode,
+                moduleKey,
+                title: `Access Restricted (${roleName})`,
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
+        };
+
+        // 1. CLARIFICATION & EXAMPLES (Unrestricted)
         if (this.matchesAny(prompt, [
             'മനസ്സിലായില്ല', 'മനസ്സിലാകുന്നില്ല', 'മനസ്സിലായോ', 'ഉദാഹരണം', 'ഉദാഹരണങ്ങൾ', 'എന്തൊക്കെ അറിയാം', 'എന്തൊക്കെ ചോദിക്കാം',
             'ഞാൻ ചോദിച്ചത് ഇതല്ല', 'അതല്ല ഞാൻ പറഞ്ഞത്', 'തെറ്റാണ്', 'not understand', 'did not understand', 'example'
         ])) {
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
-                speechText = 'ക്ഷമിക്കണം! നിങ്ങൾ ഉദ്ദേശിച്ച കാര്യം എനിക്ക് വ്യക്തമായില്ല. വിൻഡോ കാൽക്കുലേഷൻ (ഉദാഹരണത്തിന് 150x140 റേറ്റ്), ഏതെങ്കിലും കസ്റ്റമറുടെ പെൻഡിംഗ് തുക, ഇന്നത്തെ സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയിൽ എന്ത് വേണമെങ്കിലും കൃത്യമായി ചോദിക്കാം. ഞാൻ പറഞ്ഞുതരാം.';
+                speechText = `നിങ്ങൾ ${roleName} ആയിട്ടാണ് പ്രവേശിച്ചിരിക്കുന്നത്. വിൻഡോ കാൽക്കുലേഷൻ (ഉദാ: 150x140 റേറ്റ്), കസ്റ്റമർ വിവരങ്ങൾ, സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയിൽ നിങ്ങളുടെ റോളിന് അനുവദനീയമായ വിവരങ്ങൾ എന്നോട് ചോദിക്കാം.`;
             } else {
-                speechText = "My apologies! I want to answer you accurately. You can ask me about window calculations (e.g. 150x140 rate), customer pending balances, today's sales, quotations, or inventory stock levels. Please ask again!";
+                speechText = `You are signed in as ${roleName}. You can ask about window calculations (e.g. 150x140 rate), customer balances, sales, quotations, or stock levels permitted for your role.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'help',
+                title: 'Leo AI Assistance',
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
         }
 
-        // 2. LIVE WINDOW CALCULATION VIA VOICE (e.g. "150x140 വിൻഡോ റേറ്റ്", "150 width 140 height")
+        // 2. LIVE WINDOW CALCULATION VIA VOICE (Unrestricted for all roles)
         if (this.matchesAny(prompt, [
             'width', 'height', '150x140', '150*140', 'വിൻഡോ', 'കാൽക്കുലേഷൻ', 'റേറ്റ്', 'എന്ത് റേറ്റ്', 'വില', 'അളവ്',
             'window calculation', 'calculate window', 'window rate', 'estimate window', 'window size'
@@ -666,26 +907,169 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `For a ${est.w}x${est.h} cm window (${est.areaSqFt} sq.ft) with 4x2.5 Profile, 20x20 pipes, and glass panel, estimated cost is ₹ ${est.grandTotal.toLocaleString('en-IN')}.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'calculation',
+                title: `Window Estimate (${est.w}×${est.h} cm)`,
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Area', value: `${est.areaSqFt} sq.ft` },
+                    { label: 'Profile + Pipe', value: `₹ ${(est.frameCost + est.pipeCost).toLocaleString('en-IN')}` },
+                    { label: 'Panel + Labor', value: `₹ ${(est.panelCost + est.laborCost).toLocaleString('en-IN')}` },
+                    { label: 'Grand Total', value: `₹ ${est.grandTotal.toLocaleString('en-IN')}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Open Calculator', icon: 'calculator', route: 'calculation' }
+                ],
+                options: ['120x120 Window Rate', '180x150 Window Rate', 'Check Inventory Stock']
+            };
         }
 
-        // 3. CUSTOMER INQUIRIES, PENDING PAYMENTS & ORDER POSITION
-        const customerMatch = this.detectCustomerEntity(prompt, state);
-        if (customerMatch || this.matchesAny(prompt, ['customer', 'pending payment', 'order position', 'കസ്റ്റമർ', 'പെൻഡിംഗ്', 'ഓർഡർ സ്റ്റാറ്റസ്', 'പൊസിഷൻ'])) {
-            const deep = LeoDB.functions.getCustomerDeepDive(customerMatch || 'Arun Kumar', state);
-            const cust = deep.customer;
-            const ord = deep.activeOrder;
+        // 3. STATEMENTS & PROFIT MARGINS (Admin & Accounts only)
+        if (this.matchesAny(prompt, ['statement', 'profit', 'profit margin', 'financial summary', 'p&l', 'സ്റ്റേറ്റ്മെന്റ്', 'ലാഭം', 'മാർജിൻ'])) {
+            const permCheck = checkModulePermission('statement', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('statement', permCheck);
+            }
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
-                speechText = `${cust.name} എന്ന കസ്റ്റമർക്ക് ആകെ ₹ ${deep.totalInvoiced.toLocaleString('en-IN')} രൂപയുടെ ഓർഡറുകൾ ഉണ്ട്. ഇതിൽ ₹ ${deep.totalPaid.toLocaleString('en-IN')} അടച്ചു, ബാക്കി ₹ ${deep.pendingBalance.toLocaleString('en-IN')} പെയ്മെന്റ് പെൻഡിംഗ് ആണ്. ഇവരുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                speechText = 'ഈ സാമ്പത്തിക വർഷത്തിൽ ആകെ വിൽപ്പന ₹ 36,42,180 ആണ്. പർച്ചേസ് ചെലവ് ₹ 93,500, നെറ്റ് ലാഭം ₹ 12,60,000 (34.6 ശതമാനം മാർജിൻ) ആണ്.';
             } else {
-                speechText = `For ${cust.name}, total billing is ₹ ${deep.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${deep.totalPaid.toLocaleString('en-IN')} paid and ₹ ${deep.pendingBalance.toLocaleString('en-IN')} pending balance. Their order (${ord.id}) is currently in '${ord.status}'.`;
+                speechText = 'Total turnover is ₹ 36,42,180 with material expenses of ₹ 93,500, yielding a net profit margin of 34.6 percent.';
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'statement',
+                title: 'Financial P&L Statement',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Turnover', value: '₹ 36,42,180' },
+                    { label: 'Expenses', value: '₹ 93,500' },
+                    { label: 'Net Profit', value: '₹ 12,60,000', color: '#22c55e' },
+                    { label: 'Margin', value: '34.6%', color: '#38bdf8' }
+                ],
+                actions: [
+                    { label: 'P&L Statement', icon: 'bar-chart-2', route: 'dashboard' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "Supplier Spend", "150x140 Window Rate"]
+            };
         }
 
-        // 4. QUOTATIONS
+        // 4. PURCHASES & EXPENSES (Admin & Accounts only)
+        if (this.matchesAny(prompt, ['purchase', 'purchases', 'expense', 'expenses', 'പർച്ചേസ്', 'ചെലവ്', 'ആകെ ചെലവ്', 'കൊടുക്കാനുള്ളത്'])) {
+            const permCheck = checkModulePermission('purchase', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('purchase', permCheck);
+            }
+            const summary = LeoDB.functions.getPurchasesSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `ആകെ പർച്ചേസ് ചെലവ് ₹ ${summary.totalVolume.toLocaleString('en-IN')} ആണ്. വെണ്ടർമാർക്ക് ₹ ${summary.totalPaid.toLocaleString('en-IN')} നൽകി കഴിഞ്ഞു. ബാക്കി നൽകാനുള്ളത് ₹ ${summary.totalBalance.toLocaleString('en-IN')} ആണ്.`;
+            } else {
+                speechText = `Total purchase volume is ₹ ${summary.totalVolume.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} paid to suppliers and ₹ ${summary.totalBalance.toLocaleString('en-IN')} payables due.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'purchase',
+                title: 'Purchase & Vendor Spend',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Volume', value: `₹ ${summary.totalVolume.toLocaleString('en-IN')}` },
+                    { label: 'Paid', value: `₹ ${summary.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Payables Due', value: `₹ ${summary.totalBalance.toLocaleString('en-IN')}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Purchase Module', icon: 'shopping-bag', route: 'purchase' },
+                    { label: 'Debit Notes', icon: 'file-plus', route: 'purchase_return' }
+                ],
+                options: ["Inward Collections", "Inventory Valuation", "150x140 Window Rate"]
+            };
+        }
+
+        // 5. PAYMENTS (INWARD & OUTWARD)
+        if (this.matchesAny(prompt, ['payment', 'payments', 'inward', 'outward', 'പെയ്മെന്റ്', 'ഇൻവേർഡ്', 'ഔട്ട്വേർഡ്', 'വരവ്', 'പണം'])) {
+            const permCheck = checkModulePermission('payments', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('payments', permCheck);
+            }
+            const summary = LeoDB.functions.getPaymentsSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `ഇൻവേർഡ് ആയി കസ്റ്റമർമാരിൽ നിന്ന് ₹ ${summary.totalInward.toLocaleString('en-IN')} ലഭിച്ചിട്ടുണ്ട്. ഔട്ട്വേർഡ് ആയി വെണ്ടർമാർക്കും സ്റ്റാഫ് അഡ്വാൻസുകൾക്കുമായി ₹ ${summary.totalOutward.toLocaleString('en-IN')} നൽകി. നെറ്റ് ക്യാഷ് ഫ്ലോ ₹ ${summary.netCashFlow.toLocaleString('en-IN')} പോസിറ്റീവ് ആണ്.`;
+            } else {
+                speechText = `Total inward collections is ₹ ${summary.totalInward.toLocaleString('en-IN')}, outward disbursements is ₹ ${summary.totalOutward.toLocaleString('en-IN')}, leaving a net cash surplus of ₹ ${summary.netCashFlow.toLocaleString('en-IN')}.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'payments',
+                title: 'Payments & Cash Flow',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Inward Sales', value: `₹ ${summary.totalInward.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Outward Paid', value: `₹ ${summary.totalOutward.toLocaleString('en-IN')}`, color: '#f59e0b' },
+                    { label: 'Net Cash Flow', value: `₹ ${summary.netCashFlow.toLocaleString('en-IN')}`, color: '#38bdf8' }
+                ],
+                actions: [
+                    { label: 'Payments', icon: 'credit-card', route: 'payments' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "Purchase Spend", "150x140 Window Rate"]
+            };
+        }
+
+        // 6. SALES & INVOICES
+        if (this.matchesAny(prompt, ['sales today', 'total sales', 'sales amount', 'revenue', 'വിൽപ്പന', 'വില്പന', 'ആകെ വിൽപ്പന', 'ഇന്നത്തെ വിൽപ്പന', 'സെയിൽസ്', 'കിട്ടാനുള്ള ഫണ്ട്', 'പിരിഞ്ഞുകിട്ടിയത്'])) {
+            const permCheck = checkModulePermission('sales', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('sales', permCheck);
+            }
+            const summary = LeoDB.functions.getSalesSummary(state);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                speechText = `സിസ്റ്റത്തിൽ ആകെ ബിൽ ചെയ്ത വിൽപ്പന ₹ ${summary.totalInvoiced.toLocaleString('en-IN')} ആണ്. ഇതിൽ ₹ ${summary.totalPaid.toLocaleString('en-IN')} ഫണ്ട് പിരിഞ്ഞുകിട്ടി, ബാക്കി ₹ ${summary.totalBalance.toLocaleString('en-IN')} കുടിശ്ശികയായി ലഭിക്കാനുണ്ട്.`;
+            } else {
+                speechText = `Total invoiced sales is ₹ ${summary.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} collected and ₹ ${summary.totalBalance.toLocaleString('en-IN')} in outstanding receivables.`;
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'sales',
+                title: 'Sales & Billing Status',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Invoiced', value: `₹ ${summary.totalInvoiced.toLocaleString('en-IN')}` },
+                    { label: 'Collected', value: `₹ ${summary.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Receivables', value: `₹ ${summary.totalBalance.toLocaleString('en-IN')}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' },
+                    { label: 'Credit Notes', icon: 'file-minus', route: 'sales_return' }
+                ],
+                options: ["Today's Quotations", "New Leads CRM", "150x140 Window Rate"]
+            };
+        }
+
+        // 7. QUOTATIONS
         if (this.matchesAny(prompt, ['quotation', 'quotations', 'quotes', 'quote', 'കൊട്ടേഷൻ', 'കൊട്ടേഷനുകൾ', 'ഇന്നത്തെ കൊട്ടേഷൻ'])) {
+            const permCheck = checkModulePermission('quotations', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('quotations', permCheck);
+            }
             const summary = LeoDB.functions.getQuotationsSummary(state);
             let speechText = '';
             if (isAskingToday(prompt)) {
@@ -697,11 +1081,34 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `സിസ്റ്റത്തിൽ ആകെ ₹ ${summary.totalValue.toLocaleString('en-IN')} മൂല്യമുള്ള ${summary.totalCount} കൊട്ടേഷനുകൾ ഉണ്ട്. ഇതിൽ ${summary.pendingCount} എണ്ണം പെൻഡിംഗ് ആണ്.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'quotations',
+                title: 'Quotations Pipeline',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Value', value: `₹ ${summary.totalValue.toLocaleString('en-IN')}` },
+                    { label: 'Count', value: `${summary.totalCount}` },
+                    { label: 'Pending', value: `${summary.pendingCount}`, color: '#f59e0b' },
+                    { label: 'Ordered', value: `${summary.orderedCount}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'View Quotations', icon: 'file-text', route: 'quotations' },
+                    { label: 'Create Invoice', icon: 'shopping-cart', route: 'sales' }
+                ],
+                options: ["Today's Sales", "New Leads CRM", "150x140 Window Rate"]
+            };
         }
 
-        // 5. LEADS & CRM
+        // 8. LEADS & CRM
         if (this.matchesAny(prompt, ['lead', 'leads', 'crm', 'ലീഡ്', 'ലീഡ്സ്', 'വിളിക്കാനുള്ളത്'])) {
+            const permCheck = checkModulePermission('leads', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('leads', permCheck);
+            }
             const summary = LeoDB.functions.getLeadsSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -709,10 +1116,77 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.newLeads.length} new leads to follow up today (such as John Doe at 555-0123), and ${summary.quotedLeads.length} leads in proposal stage.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'leads',
+                title: 'Leads & CRM Pipeline',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Total Leads', value: `${summary.totalLeads}` },
+                    { label: 'New to Call', value: `${summary.newLeads.length}`, color: '#38bdf8' },
+                    { label: 'Proposal Sent', value: `${summary.quotedLeads.length}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Leads Pipeline', icon: 'user-plus', route: 'leads' }
+                ],
+                options: ["Today's Quotations", "Site Visits Scheduled", "150x140 Window Rate"]
+            };
         }
 
-        // 6. SITE VISITS & SERVICES
+        // 9. CUSTOMER INQUIRIES & DEEP DIVE
+        const customerMatch = this.detectCustomerEntity(prompt, state);
+        if (customerMatch || this.matchesAny(prompt, ['customer', 'pending payment', 'order position', 'കസ്റ്റമർ', 'പെൻഡിംഗ്', 'ഓർഡർ സ്റ്റാറ്റസ്', 'പൊസിഷൻ'])) {
+            const deep = LeoDB.functions.getCustomerDeepDive(customerMatch || 'Arun Kumar', state);
+            const cust = deep.customer;
+            const ord = deep.activeOrder;
+
+            // If user is production floor, restrict financial balance and focus on fabrication position
+            const canSeeFinance = !['production', 'staff'].includes(roleCode);
+            let speechText = '';
+            if (detectedLang.startsWith('ml')) {
+                if (canSeeFinance) {
+                    speechText = `${cust.name} എന്ന കസ്റ്റമർക്ക് ആകെ ₹ ${deep.totalInvoiced.toLocaleString('en-IN')} രൂപയുടെ ഓർഡറുകൾ ഉണ്ട്. ഇതിൽ ₹ ${deep.totalPaid.toLocaleString('en-IN')} അടച്ചു, ബാക്കി ₹ ${deep.pendingBalance.toLocaleString('en-IN')} പെയ്മെന്റ് പെൻഡിംഗ് ആണ്. ഇവരുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                } else {
+                    speechText = `${cust.name} എന്ന കസ്റ്റമറുടെ ഓർഡർ (${ord.id}) ഇപ്പോൾ വർക്ക്ഷോപ്പിൽ '${ord.status}' എന്ന പ്രൊഡക്ഷൻ പൊസിഷനിലാണ് ഉള്ളത്.`;
+                }
+            } else {
+                if (canSeeFinance) {
+                    speechText = `For ${cust.name}, total billing is ₹ ${deep.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${deep.totalPaid.toLocaleString('en-IN')} paid and ₹ ${deep.pendingBalance.toLocaleString('en-IN')} pending balance. Their order (${ord.id}) is in '${ord.status}'.`;
+                } else {
+                    speechText = `For ${cust.name}, active order (${ord.id}) is currently in production stage '${ord.status}'.`;
+                }
+            }
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'customers',
+                title: `Customer: ${cust.name}`,
+                speechText,
+                lang: detectedLang,
+                metrics: canSeeFinance ? [
+                    { label: 'Invoiced', value: `₹ ${deep.totalInvoiced.toLocaleString('en-IN')}` },
+                    { label: 'Paid', value: `₹ ${deep.totalPaid.toLocaleString('en-IN')}`, color: '#22c55e' },
+                    { label: 'Balance Due', value: `₹ ${deep.pendingBalance.toLocaleString('en-IN')}`, color: '#f59e0b' },
+                    { label: 'Order Status', value: ord.status, color: '#38bdf8' }
+                ] : [
+                    { label: 'Order ID', value: ord.id },
+                    { label: 'Stage', value: ord.status, color: '#38bdf8' }
+                ],
+                actions: canSeeFinance ? [
+                    { label: 'Customer 360', icon: 'user', route: 'customers' },
+                    { label: 'Sales Invoices', icon: 'shopping-cart', route: 'sales' }
+                ] : [
+                    { label: 'Production Floor', icon: 'factory', route: 'production' }
+                ],
+                options: ["Production Orders Status", "150x140 Window Rate", "Check Inventory Stock"]
+            };
+        }
+
+        // 10. SITE VISITS & SERVICES
         if (this.matchesAny(prompt, ['who visited', 'visited today', 'site visit', 'services', 'service', 'സന്ദർശനം', 'സൈറ്റ് വിസിറ്റ്', 'സർവീസ്', 'പ്രശ്നം'])) {
             const summary = LeoDB.functions.getVisitsSummary(state);
             let speechText = '';
@@ -721,60 +1195,67 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.scheduledVisits.length} site visits scheduled and ${summary.pendingServices.length} maintenance service calls being handled.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'siteVisits',
+                title: 'Site Visits & Services',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Scheduled Visits', value: `${summary.scheduledVisits.length}`, color: '#38bdf8' },
+                    { label: 'Service Tickets', value: `${summary.pendingServices.length}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Site Visits', icon: 'map-pin', route: 'site_visits' },
+                    { label: 'Services', icon: 'wrench', route: 'service_visits' }
+                ],
+                options: ["Today's Quotations", "New Leads CRM", "150x140 Window Rate"]
+            };
         }
 
-        // 7. SALES & INVOICES
-        if (this.matchesAny(prompt, ['sales today', 'total sales', 'sales amount', 'revenue', 'വിൽപ്പന', 'വില്പന', 'ആകെ വിൽപ്പന', 'ഇന്നത്തെ വിൽപ്പന', 'സെയിൽസ്', 'കിട്ടാനുള്ള ഫണ്ട്', 'പിരിഞ്ഞുകിട്ടിയത്'])) {
-            const summary = LeoDB.functions.getSalesSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `സിസ്റ്റത്തിൽ ആകെ ബിൽ ചെയ്ത വിൽപ്പന ₹ ${summary.totalInvoiced.toLocaleString('en-IN')} ആണ്. ഇതിൽ ₹ ${summary.totalPaid.toLocaleString('en-IN')} ഫണ്ട് പിരിഞ്ഞുകിട്ടി, ബാക്കി ₹ ${summary.totalBalance.toLocaleString('en-IN')} കുടിശ്ശികയായി ലഭിക്കാനുണ്ട്.`;
-            } else {
-                speechText = `Total invoiced sales is ₹ ${summary.totalInvoiced.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} collected and ₹ ${summary.totalBalance.toLocaleString('en-IN')} in outstanding receivables.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 8. PURCHASES & EXPENSES
-        if (this.matchesAny(prompt, ['purchase', 'purchases', 'expense', 'expenses', 'പർച്ചേസ്', 'ചെലവ്', 'ആകെ ചെലവ്', 'കൊടുക്കാനുള്ളത്'])) {
-            const summary = LeoDB.functions.getPurchasesSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `ആകെ പർച്ചേസ് ചെലവ് ₹ ${summary.totalVolume.toLocaleString('en-IN')} ആണ്. വെണ്ടർമാർക്ക് ₹ ${summary.totalPaid.toLocaleString('en-IN')} നൽകി കഴിഞ്ഞു. ബാക്കി നൽകാനുള്ളത് ₹ ${summary.totalBalance.toLocaleString('en-IN')} ആണ്.`;
-            } else {
-                speechText = `Total purchase volume is ₹ ${summary.totalVolume.toLocaleString('en-IN')}, with ₹ ${summary.totalPaid.toLocaleString('en-IN')} paid to suppliers.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 9. PAYMENTS (INWARD & OUTWARD)
-        if (this.matchesAny(prompt, ['payment', 'payments', 'inward', 'outward', 'പെയ്മെന്റ്', 'ഇൻവേർഡ്', 'ഔട്ട്വേർഡ്', 'വരവ്', 'പണം'])) {
-            const summary = LeoDB.functions.getPaymentsSummary(state);
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = `ഇൻവേർഡ് ആയി കസ്റ്റമർമാരിൽ നിന്ന് ₹ ${summary.totalInward.toLocaleString('en-IN')} ലഭിച്ചിട്ടുണ്ട്. ഔട്ട്വേർഡ് ആയി വെണ്ടർമാർക്കും സ്റ്റാഫ് അഡ്വാൻസുകൾക്കുമായി ₹ ${summary.totalOutward.toLocaleString('en-IN')} നൽകി. നെറ്റ് ക്യാഷ് ഫ്ലോ ₹ ${summary.netCashFlow.toLocaleString('en-IN')} പോസിറ്റീവ് ആണ്.`;
-            } else {
-                speechText = `Total inward collections is ₹ ${summary.totalInward.toLocaleString('en-IN')}, outward disbursements is ₹ ${summary.totalOutward.toLocaleString('en-IN')}, leaving a net cash surplus of ₹ ${summary.netCashFlow.toLocaleString('en-IN')}.`;
-            }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 10. INVENTORY & STOCK VALUATION IN LAKHS
+        // 11. INVENTORY & STOCK VALUATION IN LAKHS
         if (this.matchesAny(prompt, ['inventory', 'stock', 'materials', 'items in stock', 'out of stock', 'low stock', 'സ്റ്റോക്ക്', 'സാമഗ്രികൾ', 'ഇൻവെന്ററി', 'ലക്ഷം', 'എത്ര ലക്ഷം', 'ഔട്ട് ഓഫ് സ്റ്റോക്ക്'])) {
+            const permCheck = checkModulePermission('inventory', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('inventory', permCheck);
+            }
             const summary = LeoDB.functions.getInventorySummary(state);
-            const outNames = summary.outOfStock.map(i => i.name).join(', ') || 'ആരുമില്ല';
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
                 speechText = `ഇൻവെന്ററിയിൽ ആകെ ${summary.totalItemsCount} ഇനം സാമഗ്രികളിലായി ₹ ${summary.valInLakhs} ലക്ഷം രൂപയുടെ സ്റ്റോക്ക് ഉണ്ട് (₹ ${summary.totalValuation.toLocaleString('en-IN')}). ഇതിൽ 2 ഇനങ്ങൾ ഔട്ട് ഓഫ് സ്റ്റോക്ക് ആണ്: ഫ്രിക്ഷൻ സ്റ്റേ 10", വെതർ സീലന്റ് സിലിക്കോൺ. കൂടാതെ റബ്ബർ ഗാസ്കറ്റ്, മൾട്ടിപോയിന്റ് ലോക്കുകൾ എന്നിവ ലോ സ്റ്റോക്കിലാണ്.`;
             } else {
                 speechText = `Total inventory valuation is ₹ ${summary.valInLakhs} Lakhs (₹ ${summary.totalValuation.toLocaleString('en-IN')}) across ${summary.totalItemsCount} items. Out of stock items include: Friction Stays and Weather Sealant.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'inventory',
+                title: 'Inventory & Material Stock',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Valuation', value: `₹ ${summary.valInLakhs} L`, color: '#38bdf8' },
+                    { label: 'Total Items', value: `${summary.totalItemsCount}` },
+                    { label: 'Out of Stock', value: `${summary.outOfStock.length}`, color: '#ef4444' },
+                    { label: 'Low Stock', value: `${summary.lowStock.length}`, color: '#f59e0b' }
+                ],
+                actions: [
+                    { label: 'Inventory Register', icon: 'package', route: 'inventory' },
+                    { label: 'Window Calculator', icon: 'calculator', route: 'calculation' }
+                ],
+                options: ["Out of Stock Materials", "Production Status", "150x140 Window Rate"]
+            };
         }
 
-        // 11. PRODUCTION ORDERS & STAGES
+        // 12. PRODUCTION ORDERS & STAGES
         if (this.matchesAny(prompt, ['production', 'orders', 'delivered', 'fabrication', 'പ്രൊഡക്ഷൻ', 'ഓർഡറുകൾ', 'ഏത് പൊസിഷനിൽ', 'ഏത് സ്റ്റേജിൽ', 'പണി എവിടെയെത്തി'])) {
+            const permCheck = checkModulePermission('production', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('production', permCheck);
+            }
             const summary = LeoDB.functions.getProductionSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -782,11 +1263,32 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `There are ${summary.inProgress.length} production orders active in the workshop across cutting, welding, and powder coating stages.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'production',
+                title: 'Workshop Production Floor',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Active in Shop', value: `${summary.inProgress.length}`, color: '#38bdf8' },
+                    { label: 'Delivered', value: `${summary.delivered.length}`, color: '#22c55e' }
+                ],
+                actions: [
+                    { label: 'Production Orders', icon: 'factory', route: 'production' },
+                    { label: 'Find Cutting List', icon: 'search', route: 'find' }
+                ],
+                options: ["Low Stock Items", "150x140 Window Rate", "Inventory Valuation"]
+            };
         }
 
-        // 12. HR, LEAVES & SALARY ADVANCES
+        // 13. HR, LEAVES & SALARY ADVANCES
         if (this.matchesAny(prompt, ['leave', 'on leave', 'absent', 'attendance', 'salary', 'advance', 'ലീവ്', 'ആരാണ് ലീവ്', 'ഹാജർ', 'ശമ്പളം', 'അഡ്വാൻസ്'])) {
+            const permCheck = checkModulePermission('hr', activeUser);
+            if (!permCheck.allowed) {
+                return makeRestrictedResult('hr', permCheck);
+            }
             const summary = LeoDB.functions.getHRAttendanceSummary(state);
             let speechText = '';
             if (detectedLang.startsWith('ml')) {
@@ -794,18 +1296,25 @@ export const LeoEngine = window.LeoEngine = {
             } else {
                 speechText = `Today, Sajeev P (Helper) is on leave. The remaining staff are present on the factory floor and on site. Total salary advances disbursed is ₹ ${summary.totalAdvance.toLocaleString('en-IN')}.`;
             }
-            return { speechText, lang: detectedLang };
-        }
-
-        // 13. STATEMENTS & PROFIT MARGINS
-        if (this.matchesAny(prompt, ['statement', 'profit', 'profit margin', 'financial summary', 'p&l', 'സ്റ്റേറ്റ്മെന്റ്', 'ലാഭം', 'മാർജിൻ'])) {
-            let speechText = '';
-            if (detectedLang.startsWith('ml')) {
-                speechText = 'ഈ സാമ്പത്തിക വർഷത്തിൽ ആകെ വിൽപ്പന ₹ 36,42,180 ആണ്. പർച്ചേസ് ചെലവ് ₹ 93,500, നെറ്റ് ലാഭം ₹ 12,60,000 (34.6 ശതമാനം മാർജിൻ) ആണ്.';
-            } else {
-                speechText = 'Total turnover is ₹ 36,42,180 with material expenses of ₹ 93,500, yielding a net profit margin of 34.6 percent.';
-            }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'hr',
+                title: 'HR & Factory Attendance',
+                speechText,
+                lang: detectedLang,
+                metrics: [
+                    { label: 'Staff Count', value: `${summary.totalStaff}` },
+                    { label: 'On Leave', value: `${summary.absent.length}`, color: '#ef4444' },
+                    { label: 'Floor Present', value: `${summary.present.length + summary.onSite.length}`, color: '#22c55e' },
+                    { label: 'Advances', value: `₹ ${summary.totalAdvance.toLocaleString('en-IN')}` }
+                ],
+                actions: [
+                    { label: 'HR Master', icon: 'users', route: 'hr' }
+                ],
+                options: ["Production Orders Status", "Today's Sales", "150x140 Window Rate"]
+            };
         }
 
         // 14. CASUAL BANTER ("സുഖമാണോ", jokes, greetings)
@@ -816,21 +1325,43 @@ export const LeoEngine = window.LeoEngine = {
             if (isJoke) {
                 speechText = 'ഒരു അലുമിനിയം വിൻഡോ ഗ്ലാസ് ഫ്രെയിമിനോട് പറഞ്ഞു: "നീ എന്നെ മുറുക്കി പിടിച്ചാൽ ഞാൻ പൊട്ടിപ്പോകും!" ഫ്രെയിം പറഞ്ഞു: "ഞാൻ ഇപിഡിഎം റബ്ബർ ഗാസ്കറ്റ് ഇട്ടിട്ടുണ്ടല്ലോ, പേടിക്കണ്ട!" ഹഹ! ബിസിനസ്സ് വിവരങ്ങൾക്കായി ഞാൻ സദാ തയ്യാറാണ്.';
             } else if (isHowAreYou) {
-                speechText = 'തീർച്ചയായും സുഖമായിരിക്കുന്നു! നിങ്ങളുടെ ബിസിനസ്സും വിൻഡോ പ്രൊഡക്ഷൻ കാര്യങ്ങളും എങ്ങനെയുണ്ട്? ഇന്ന് എന്ത് സഹായമാണ് ഞാൻ ചെയ്തു തരേണ്ടത്?';
+                speechText = `തീർച്ചയായും സുഖമായിരിക്കുന്നു! നിങ്ങളുടെ ബിസിനസ്സും വിൻഡോ പ്രൊഡക്ഷൻ കാര്യങ്ങളും എങ്ങനെയുണ്ട്? ഇന്ന് എന്ത് സഹായമാണ് ഞാൻ ${roleName} എന്ന നിലയിൽ ചെയ്തു തരേണ്ടത്?`;
             } else {
-                speechText = 'നമസ്കാരം! ഞാൻ നിങ്ങളുടെ സ്റ്റെല്ലോ ബിൽഡ് എഐ അസിസ്റ്റന്റായ ലിയോ. സെയിൽസ്, കൊട്ടേഷൻ, കസ്റ്റമർ വിവരങ്ങൾ, വിൻഡോ കാൽക്കുലേഷൻ എന്നിവയെല്ലാം പരിശോധിക്കാൻ ഞാൻ തയ്യാറാണ്.';
+                speechText = `നമസ്കാരം! ഞാൻ നിങ്ങളുടെ സ്റ്റെല്ലോ ബിൽഡ് എഐ അസിസ്റ്റന്റായ ലിയോ. ${roleName} റോളിന് ആവശ്യമായ സെയിൽസ്, കൊട്ടേഷൻ, കസ്റ്റമർ വിവരങ്ങൾ, വിൻഡോ കാൽക്കുലേഷൻ എന്നിവ പരിശോധിക്കാൻ ഞാൻ തയ്യാറാണ്.`;
             }
-            return { speechText, lang: detectedLang };
+            return {
+                isRestricted: false,
+                roleName,
+                roleCode,
+                moduleKey: 'banter',
+                title: 'Leo AI Greeting',
+                speechText,
+                lang: detectedLang,
+                metrics: [],
+                actions: getRolePermittedActions(roleCode),
+                options: getRoleFollowUpOptions(roleCode)
+            };
         }
 
-        // 15. SMART CONVERSATIONAL FALLBACK (Polite, helpful, direct guidance)
+        // 15. SMART CONVERSATIONAL FALLBACK
         let speechText = '';
         if (detectedLang.startsWith('ml')) {
             speechText = `നിങ്ങൾ പറഞ്ഞത് മനസ്സിലായി. വിൻഡോ കാൽക്കുലേഷൻ, കസ്റ്റമർ പെൻഡിംഗ് പേയ്മെന്റ്, ഇന്നത്തെ സെയിൽസ്, കൊട്ടേഷൻസ്, അല്ലെങ്കിൽ ഇൻവെന്ററി സ്റ്റോക്ക് എന്നിവയെക്കുറിച്ച് എന്തും കൃത്യമായി എന്നോട് ചോദിക്കാം.`;
         } else {
             speechText = `I understand. You can ask me about window calculations, customer pending balances, today's sales, quotations, or inventory stock. How can I assist you?`;
         }
-        return { speechText, lang: detectedLang };
+        return {
+            isRestricted: false,
+            roleName,
+            roleCode,
+            moduleKey: 'fallback',
+            title: 'Leo AI Voice Assistance',
+            speechText,
+            lang: detectedLang,
+            metrics: [],
+            actions: getRolePermittedActions(roleCode),
+            options: getRoleFollowUpOptions(roleCode)
+        };
     }
 };
 
@@ -895,7 +1426,7 @@ export function initLeoAssistant() {
     });
 }
 
-// Visual State Management for Circular Button
+// Visual State Management for Circular Button & Live Indicator
 window.setLeoButtonRecording = (isRecording) => {
     const btn = document.getElementById('leo-circular-voice-btn');
     if (btn) {
@@ -908,6 +1439,144 @@ window.setLeoButtonRecording = (isRecording) => {
             btn.setAttribute('aria-pressed', 'false');
             btn.title = 'Leo AI - Click to speak';
         }
+    }
+    if (!isRecording && typeof window.showMicListeningBadge === 'function') {
+        window.showMicListeningBadge(false);
+    }
+};
+
+// Sleek Live Floating Listening Badge
+window.showMicListeningBadge = (show, text) => {
+    let badge = document.getElementById('leo-mic-live-indicator');
+    if (!show) {
+        if (badge) badge.remove();
+        return;
+    }
+    if (!badge) {
+        badge = document.createElement('div');
+        badge.id = 'leo-mic-live-indicator';
+        badge.className = 'glass-panel animate-fade-in';
+        badge.style.cssText = `
+            position: fixed;
+            bottom: 92px;
+            right: 24px;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid #10b981;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(16, 185, 129, 0.35);
+            border-radius: 9999px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 600;
+            z-index: 99999;
+            backdrop-filter: blur(12px);
+            user-select: none;
+            transition: all 0.2s ease;
+        `;
+        document.body.appendChild(badge);
+    }
+    badge.innerHTML = `
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; animation: leoVoiceActivePulse 1s infinite ease-in-out;"></span>
+        <span>${text || '🎙️ Listening... Speak now (Malayalam / English)'}</span>
+    `;
+};
+
+// User-Friendly Microphone Permission & Diagnostic Modal
+window.showMicPermissionModal = (customMsg) => {
+    let modal = document.getElementById('leo-mic-permission-modal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'leo-mic-permission-modal';
+    modal.className = 'glass-panel animate-fade-in';
+    modal.style.cssText = `
+        position: fixed;
+        bottom: 96px;
+        right: 24px;
+        max-width: 390px;
+        width: calc(100vw - 48px);
+        background: rgba(15, 23, 42, 0.97);
+        border: 1.5px solid rgba(59, 130, 246, 0.45);
+        border-radius: 16px;
+        padding: 1.25rem 1.35rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(59, 130, 246, 0.25);
+        z-index: 99999;
+        font-family: inherit;
+        backdrop-filter: blur(16px);
+        color: #ffffff;
+    `;
+
+    modal.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(59, 130, 246, 0.2); border: 1.5px solid #3b82f6; display: flex; align-items: center; justify-content: center; color: #60a5fa; flex-shrink: 0; box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="22"/>
+                    </svg>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Enable Microphone Access</h4>
+                    <p style="margin: 2px 0 0 0; font-size: 0.74rem; color: #94a3b8;">Leo AI Voice Assistant • Antigravity Platform</p>
+                </div>
+            </div>
+            <button type="button" onclick="document.getElementById('leo-mic-permission-modal').remove()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 2px 6px;">&times;</button>
+        </div>
+
+        <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; margin: 0 0 0.85rem 0;">
+            ${customMsg || 'Microphone access is currently blocked or not enabled in your browser. To speak to Leo AI, please grant microphone permission:'}
+        </p>
+
+        <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.65rem 0.85rem; margin-bottom: 1rem; font-size: 0.78rem; color: #cbd5e1; line-height: 1.5;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <span style="font-size: 0.95rem;">🔒</span>
+                <span><strong>Step 1:</strong> Click the <strong>Lock / Camera</strong> icon in your browser URL bar.</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <span style="font-size: 0.95rem;">🎙️</span>
+                <span><strong>Step 2:</strong> Set <strong>Microphone</strong> to <strong>"Allow"</strong>.</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 0.95rem;">⌨️</span>
+                <span><strong>Windows Shortcut:</strong> Press <strong>Win + H</strong> anytime for instant voice dictation!</span>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end;">
+            <button type="button" onclick="document.getElementById('leo-mic-permission-modal').remove()" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.78rem;">Close</button>
+            <button type="button" onclick="window.requestAndEnableMic()" class="btn btn-primary" style="padding: 0.45rem 1.05rem; font-size: 0.8rem; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; box-shadow: 0 0 15px rgba(37,99,235,0.4); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <span>🎙️ Test &amp; Allow Mic</span>
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+};
+
+// Active Interactive Microphone Enable Trigger
+window.requestAndEnableMic = async () => {
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            window.showMicPermissionModal('Your browser does not support audio capture. Please open the platform in Google Chrome or Microsoft Edge.');
+            return false;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        const modal = document.getElementById('leo-mic-permission-modal');
+        if (modal) modal.remove();
+        window.showMicListeningBadge(true, '✅ Microphone Connected! Speak now...');
+        setTimeout(() => {
+            window.startLeoVoiceRecording();
+        }, 300);
+        return true;
+    } catch (err) {
+        console.warn('[Leo Voice] Microphone permission request error:', err);
+        window.showMicPermissionModal('Microphone permission was not granted. Please click the Lock icon in your browser URL bar, toggle Microphone to "Allow", and reload the page.');
+        return false;
     }
 };
 
@@ -933,33 +1602,160 @@ window.toggleLeoVoiceRecording = () => {
     }
 };
 
-window.startLeoVoiceRecording = () => {
+window.startLeoVoiceRecording = async () => {
     // Remove any popup modal if it exists
     const oldModal = document.getElementById('leo-voice-hud-modal');
     if (oldModal) oldModal.remove();
 
+    // Verify microphone permission upfront if getUserMedia is supported
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(track => track.stop());
+        } catch (permErr) {
+            console.warn('[Leo Voice] Microphone permission denied or ungranted:', permErr);
+            window.setLeoButtonRecording(false);
+            window.showMicPermissionModal();
+            return;
+        }
+    }
+
     LeoVoice.stop();
     window.leoVoiceSessionActive = true;
     window.setLeoButtonRecording(true);
+    window.showMicListeningBadge(true, '🎙️ Listening... Speak now (Malayalam / English)');
 
     // Start 20-second silence timer (auto-shutoff if user says nothing)
     resetSilenceTimer();
 
     LeoVoice.startListening(
-        'ml-IN', // Defaults to natural Malayalam as requested
+        window.leoVoiceLanguage || 'ml-IN', // Defaults to natural Malayalam with English code-switching
         (transcript) => {
             console.log('[Leo Voice] User Spoke:', transcript);
             clearSilenceTimer(); // Speech detected!
-            window.processLeoSpokenQuery(transcript);
+            window.showMicListeningBadge(true, `🗣️ "${transcript}"`);
+            setTimeout(() => {
+                window.processLeoSpokenQuery(transcript);
+            }, 300);
         },
         () => {
             // onEnd callback: do not shut off early; 20-second silence timer handles timeout
         },
         (error) => {
             console.warn('[Leo Voice] Speech recognition notice:', error);
-            // 20-second silence timer will handle auto-shutoff
+            if (error === 'not-allowed' || error === 'service-not-allowed') {
+                window.cancelLeoVoiceSession();
+                window.showMicPermissionModal();
+            }
         }
     );
+};
+
+window.displayLeoAIResult = (spokenQuery, result) => {
+    let panel = document.getElementById('leo-ai-result-panel');
+    if (panel) panel.remove();
+
+    if (!result) return;
+
+    panel = document.createElement('div');
+    panel.id = 'leo-ai-result-panel';
+    panel.className = 'glass-panel animate-fade-in';
+    panel.style.cssText = `
+        position: fixed;
+        bottom: 96px;
+        right: 24px;
+        max-width: 440px;
+        width: calc(100vw - 48px);
+        background: rgba(15, 23, 42, 0.96);
+        border: 1.5px solid ${result.isRestricted ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.45)'};
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75), 0 0 25px ${result.isRestricted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)'};
+        z-index: 99999;
+        font-family: inherit;
+        backdrop-filter: blur(20px);
+        color: #ffffff;
+    `;
+
+    const escape = (str) => {
+        if (!str) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    };
+
+    panel.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="width: 32px; height: 32px; border-radius: 9px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.2)' : 'linear-gradient(135deg, #2563eb, #38bdf8)'}; border: 1px solid ${result.isRestricted ? '#ef4444' : '#60a5fa'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="${result.isRestricted ? 'shield-alert' : 'sparkles'}" style="width: 17px; height: 17px; color: ${result.isRestricted ? '#f87171' : '#ffffff'};"></i>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #ffffff;">${escape(result.title || 'Leo AI Voice')}</h4>
+                    <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                        <span style="font-size: 0.7rem; color: #94a3b8;">Role:</span>
+                        <span style="font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 9999px; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd;">
+                            🛡️ ${escape(result.roleName || 'Active User')}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.18)' : 'rgba(34, 197, 94, 0.18)'}; border: 1px solid ${result.isRestricted ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}; color: ${result.isRestricted ? '#fca5a5' : '#86efac'};">
+                    ${result.isRestricted ? '🔒 Access Restricted' : '✓ Permitted'}
+                </span>
+                <button type="button" onclick="document.getElementById('leo-ai-result-panel').remove()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 0 4px;" title="Dismiss">&times;</button>
+            </div>
+        </div>
+
+        <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 6px 10px; margin-bottom: 0.75rem; font-size: 0.78rem; color: #94a3b8;">
+            🗣️ <span style="color: #e2e8f0; font-style: italic;">"${escape(spokenQuery)}"</span>
+        </div>
+
+        <div style="font-size: 0.84rem; line-height: 1.48; color: #f1f5f9; margin-bottom: 0.85rem; padding: 8px 11px; background: ${result.isRestricted ? 'rgba(239, 68, 68, 0.1)' : 'rgba(56, 189, 248, 0.07)'}; border-left: 3px solid ${result.isRestricted ? '#ef4444' : '#38bdf8'}; border-radius: 4px;">
+            ${escape(result.speechText)}
+        </div>
+
+        ${result.metrics && result.metrics.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(${Math.min(result.metrics.length, 3)}, 1fr); gap: 6px; margin-bottom: 0.85rem;">
+                ${result.metrics.map(m => `
+                    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 6px 8px; text-align: center;">
+                        <div style="font-size: 0.66rem; color: #94a3b8; text-transform: uppercase; font-weight: 600;">${escape(m.label)}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: ${m.color || '#ffffff'}; margin-top: 2px;">${escape(m.value)}</div>
+                    </div>
+                `).join('')}
+            </div>
+        ` : ''}
+
+        ${result.actions && result.actions.length > 0 ? `
+            <div style="margin-bottom: 0.75rem;">
+                <div style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em;">
+                    ${result.isRestricted ? 'Permitted Actions for Your Role' : 'Module Actions'}
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    ${result.actions.map(act => `
+                        <button type="button" class="btn btn-primary" onclick="window.navigate('${act.route}'); document.getElementById('leo-ai-result-panel').remove();" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 5px; background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 1px solid #60a5fa; cursor: pointer;">
+                            <i data-lucide="${act.icon || 'arrow-right'}" style="width: 13px; height: 13px;"></i> ${escape(act.label)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+
+        ${result.options && result.options.length > 0 ? `
+            <div>
+                <div style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em;">Suggested Inquiries</div>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                    ${result.options.map(opt => `
+                        <button type="button" class="leo-option-pill" onclick="window.processLeoSpokenQuery('${escape(opt)}')" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); color: #cbd5e1; font-size: 0.72rem; padding: 3px 9px; border-radius: 9999px; cursor: pointer; transition: all 0.2s;">
+                            💬 ${escape(opt)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+    `;
+
+    document.body.appendChild(panel);
+    if (window.lucide) window.lucide.createIcons();
 };
 
 window.processLeoSpokenQuery = (spokenQuery) => {
@@ -971,18 +1767,23 @@ window.processLeoSpokenQuery = (spokenQuery) => {
     clearSilenceTimer();
     window.leoVoiceSessionActive = false;
 
-    // Get intelligent answer from LeoEngine
+    // Get intelligent answer with role & permission enforcement from LeoEngine
     const result = LeoEngine.query(spokenQuery);
     console.log('[Leo Voice] Leo Response:', result.speechText);
 
-    // Keep button active (green) while speaking the response out loud
+    // Display rich data, options, and actions in interactive result panel
+    window.displayLeoAIResult(spokenQuery, result);
+
+    // Keep button active (green) and update badge while speaking the response out loud
     window.setLeoButtonRecording(true);
+    window.showMicListeningBadge(true, '🔊 Leo is speaking...');
 
     LeoVoice.speak(result.speechText, {
         lang: result.lang || 'ml-IN',
         onEnd: () => {
-            // Once speech completes, smoothly revert button to Blue!
+            // Once speech completes, smoothly revert button to Blue and remove badge!
             window.setLeoButtonRecording(false);
+            window.showMicListeningBadge(false);
         }
     });
 };
@@ -993,6 +1794,7 @@ window.cancelLeoVoiceSession = () => {
     LeoVoice.stopListening();
     LeoVoice.stop();
     window.setLeoButtonRecording(false);
+    window.showMicListeningBadge(false);
 };
 
 // Backward-compatibility aliases
@@ -1076,6 +1878,24 @@ function injectLeoMinimalStyles() {
             0% { transform: scale(0.95); opacity: 0.7; }
             70% { transform: scale(1.22); opacity: 0; }
             100% { transform: scale(1.26); opacity: 0; }
+        }
+
+        /* Option Pills & Result Panel Styling */
+        .leo-option-pill:hover {
+            background: rgba(59, 130, 246, 0.25) !important;
+            border-color: #60a5fa !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+        }
+
+        #leo-ai-result-panel {
+            transition: all 0.25s ease-out;
+            animation: leoPanelSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes leoPanelSlideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
     `;
 

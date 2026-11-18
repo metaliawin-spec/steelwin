@@ -44,13 +44,27 @@ export function renderPayments(state) {
             display: flex; align-items: center; justify-content: center;
         `;
         modal.innerHTML = `
-            <div class="glass-panel" style="width: 400px; padding: 2rem; background: var(--color-bg-sidebar);">
-                <h3 style="margin-top: 0;">Record Advance Payment</h3>
-                <p style="color: var(--color-text-muted); font-size: 0.9rem;">Received from Customer</p>
+            <div class="glass-panel" style="width: 460px; padding: 2rem; background: var(--color-bg-sidebar);">
+                <h3 style="margin-top: 0;">${isInward ? 'Record Customer Advance' : 'Record Vendor Advance'}</h3>
+                <p style="color: var(--color-text-muted); font-size: 0.9rem;">${isInward ? 'Direct customer receipt & advance allocation' : 'Disbursement to supplier / vendor'}</p>
                 <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
-                    <input type="text" id="adv-cust" class="glass-input" placeholder="Customer Name">
-                    <input type="number" id="adv-amt" class="glass-input" placeholder="Amount (₹)">
-                    <input type="text" id="adv-note" class="glass-input" placeholder="Reference / Note">
+                    <div style="width: 100%;">
+                        ${window.UniversalCustomerSearch ? window.UniversalCustomerSearch.renderHTML({
+                            id: 'payment-party-search',
+                            inputId: 'adv-cust',
+                            placeholder: isInward ? 'Please select a customer name' : 'Please select a vendor or supplier name',
+                            label: isInward ? 'Customer Name*' : 'Vendor / Supplier Name*',
+                            infoTooltip: isInward ? 'Search verified clients, leads, and price calculation contacts' : 'Search verified suppliers and material vendors'
+                        }) : `<input type="text" id="adv-cust" class="glass-input" placeholder="Customer Name">`}
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Amount (₹)*</label>
+                        <input type="number" id="adv-amt" class="glass-input" placeholder="Amount (₹)" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Reference / Note</label>
+                        <input type="text" id="adv-note" class="glass-input" placeholder="Reference / Note" style="width: 100%;">
+                    </div>
                 </div>
                 <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
                     <button class="btn" onclick="document.getElementById('adv-pay-modal').remove()">Cancel</button>
@@ -59,12 +73,26 @@ export function renderPayments(state) {
             </div>
         `;
         document.body.appendChild(modal);
+
+        if (window.lucide) window.lucide.createIcons();
+        if (window.UniversalCustomerSearch) {
+            window.UniversalCustomerSearch.register('payment-party-search', {
+                onSelect: (cust) => {
+                    const inp = document.getElementById('adv-cust');
+                    if (inp) inp.value = cust.name;
+                },
+                onClear: () => {
+                    const inp = document.getElementById('adv-cust');
+                    if (inp) inp.value = '';
+                }
+            });
+        }
     };
 
     window.saveAdvancePayment = () => {
-        const cust = document.getElementById('adv-cust').value;
-        const amt = parseFloat(document.getElementById('adv-amt').value);
-        if (!cust || !amt) return alert('Details required');
+        const cust = (window.UniversalCustomerSearch ? window.UniversalCustomerSearch.getValue('payment-party-search') : null) || document.getElementById('adv-cust')?.value?.trim();
+        const amt = parseFloat(document.getElementById('adv-amt')?.value);
+        if (!cust || !amt) return alert('Customer / Vendor name and Amount are required');
 
         const store = window.Store || Store;
         store.state.sales.push({

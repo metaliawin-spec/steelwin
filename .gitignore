@@ -5,3 +5,7 @@ node_modules/
 *.log
 venv/
 __pycache__/
+
+# Private company data
+data/*.json
+uploads/

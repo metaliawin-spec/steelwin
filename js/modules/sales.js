@@ -479,10 +479,15 @@ window.saveInvoice = (andPrint = false) => {
     if (typeof store.saveState === 'function') store.saveState();
     store.notify();
 
+    // Auto-Generate Warranty Card in PDF format (159 mm x 102 mm)
+    if (typeof window.autoGenerateWarrantyCardOnInvoice === 'function') {
+        window.autoGenerateWarrantyCardOnInvoice(newInvoice);
+    }
+
     if (andPrint) {
         window.openPrintInvoiceModal(newInvoice.fullData);
     } else {
-        alert(`Invoice ${newInvoice.id} saved successfully! ${paymentMode === 'CREDIT' && balanceDue > 0 ? `Net balance of ₹${balanceDue.toLocaleString('en-IN')} routed to Accounts Receivable.` : ''}`);
+        alert(`Invoice ${newInvoice.id} saved successfully! Warranty Card (159 x 102 mm PDF) automatically generated. ${paymentMode === 'CREDIT' && balanceDue > 0 ? `Net balance of ₹${balanceDue.toLocaleString('en-IN')} routed to Accounts Receivable.` : ''}`);
     }
 };
 
@@ -562,9 +567,12 @@ export function renderSales(state) {
                                     ${s.status}
                                 </span>
                             </td>
-                            <td style="padding: 1rem; text-align: center;">
+                            <td style="padding: 1rem; text-align: center; white-space: nowrap;">
                                 <button type="button" class="btn btn-secondary" onclick="window.openPrintInvoiceModalById('${s.id}')" style="padding: 0.35rem 0.65rem;" title="Print Invoice">
                                     <i data-lucide="printer" style="width: 15px; height: 15px;"></i>
+                                </button>
+                                <button type="button" class="btn btn-secondary" onclick="window.generateAndOpenWarrantyCard('${s.id}')" style="padding: 0.35rem 0.65rem; color: #10b981; border-color: rgba(16, 185, 129, 0.4); margin-left: 5px;" title="Warranty Card (159 x 102 mm PDF)">
+                                    <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
                                 </button>
                             </td>
                         </tr>
@@ -1221,6 +1229,9 @@ window.openPrintInvoiceModal = (invData) => {
                 <i data-lucide="printer" style="vertical-align: middle; margin-right: 6px;"></i> Print Preview — ${invNo}
             </div>
             <div style="display: flex; gap: 0.6rem; align-items: center;">
+                <button class="btn btn-secondary" onclick="window.openWarrantyCardModal('${invNo}')" style="background: rgba(16, 185, 129, 0.2); border: 1.5px solid #10b981; color: #10b981; display: flex; align-items: center; gap: 6px; font-weight: 700;" title="View & Download 159x102 mm Warranty Card PDF">
+                    <i data-lucide="shield-check" style="width: 15px;"></i> Warranty Card
+                </button>
                 <button class="btn btn-secondary" onclick="window.sharePrintDoc('Invoice', '${invNo}', 'Tax Invoice ${invNo}', '${s.customer}', ${grandTotal}, '${s.customerPhone || ''}')" style="background: #2563eb; border: 1px solid #2563eb; color: white; display: flex; align-items: center; gap: 6px;" title="Share invoice via WhatsApp, Email, etc.">
                     <i data-lucide="share-2" style="width: 15px;"></i> Share
                 </button>

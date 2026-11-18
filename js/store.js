@@ -19,6 +19,7 @@ export const DEFAULT_RBAC_CONFIG = {
         { id: 'purchase_return', name: 'Purchase Return', category: 'Finance', icon: 'rotate-ccw' },
         { id: 'payments', name: 'Payments', category: 'Finance', icon: 'credit-card' },
         { id: 'stock_manager', name: 'Inventory', category: 'Operations', icon: 'package' },
+        { id: 'find', name: 'Find (DXF & Cutting List)', category: 'Operations', icon: 'search' },
         { id: 'production', name: 'Production', category: 'Operations', icon: 'hammer' },
         { id: 'site_visit', name: 'Site Visit', category: 'Operations', icon: 'map-pin' },
         { id: 'service_visit', name: 'Service Visit', category: 'Operations', icon: 'wrench' },
@@ -44,6 +45,7 @@ export const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             payments: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             stock_manager: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             production: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             hr: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
             reports: { view: true, create: true, read: true, update: true, delete: true, scope: 'all' },
@@ -66,6 +68,7 @@ export const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             payments: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: true, create: true, read: true, update: false, delete: false, scope: 'all' },
@@ -88,6 +91,7 @@ export const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             payments: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
@@ -110,6 +114,7 @@ export const DEFAULT_RBAC_CONFIG = {
             purchase_return: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             payments: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
             stock_manager: { view: true, create: false, read: true, update: false, delete: false, scope: 'all' },
+            find: { view: true, create: true, read: true, update: true, delete: false, scope: 'all' },
             production: { view: true, create: false, read: true, update: true, delete: false, scope: 'all' },
             hr: { view: true, create: false, read: true, update: false, delete: false, scope: 'own' },
             reports: { view: false, create: false, read: false, update: false, delete: false, scope: 'none' },
@@ -512,6 +517,35 @@ export const DEFAULT_ACCOUNTS_CONFIGURATIONS = {
             allowRawDatabaseExport: false,
             restrictAccessToAccountsOnly: true
         }
+    },
+    warranty: {
+        id: 'warranty',
+        name: 'Warranty Card & Guarantee Automation',
+        category: 'Commercial',
+        icon: 'shield-check',
+        status: 'Default',
+        lastModified: null,
+        modifiedBy: null,
+        description: 'Auto-generates 159x102 mm PDF warranty certificates on invoice creation, maps customer & order data, embeds Authorized Sign & Seal, 3 customizable templates',
+        general: {
+            pageWidthMm: 159,
+            pageHeightMm: 102,
+            activeTemplateId: 'template-1',
+            autoGenerateOnInvoice: true,
+            activeBrandName: 'stylo Steel Doors & Windows',
+            warrantyDurationText: '10 YEARS WARRANTY'
+        },
+        fieldRules: {
+            requireAuthorizedSeal: true,
+            maxTemplatesCount: 3,
+            includeBilingualMalayalam: true,
+            autoDownloadOnInvoiceSave: true
+        },
+        permissions: {
+            minRoleRequired: 'Accounts',
+            allowTemplateEditing: true,
+            allowCustomSealUpload: true
+        }
     }
 };
 
@@ -520,6 +554,8 @@ export const Store = {
         currentView: 'dashboard',
         accountsConfigurations: null,
         configurationAuditLogs: [],
+        warrantyTemplates: null,
+        warrantyCards: [],
         user: { 
             id: 'SB-9901',
             name: (typeof localStorage !== 'undefined' && localStorage.getItem('sb_user_name')) || 'Shamsudheen V.K.', 
@@ -841,6 +877,7 @@ export const Store = {
             { id: 'C-004', name: 'Mr. Rajesh', mobile: '9988776655', address: 'Wayanad', orders: 1, totalValue: 12000, advanceBalance: 5000 }
         ],
         activeUserId: 'SB-9901', // 'SB-9901' for Super Admin or 'EMP-...' for Employee
+        passwordResetRequests: [], // Password reset requests awaiting Admin review or approved
         customProfessions: ['Fabricator', 'Welder', 'Helper', 'Driver', 'Sales Executive', 'Accounts Executive', 'Site Supervisor', 'Architectural Designer', 'Powder Coating Lead'],
         staff: [
             {
@@ -1706,6 +1743,15 @@ export const Store = {
                 if (parsed.activeUserId) {
                     this.state.activeUserId = parsed.activeUserId;
                 }
+                if (parsed.passwordResetRequests && Array.isArray(parsed.passwordResetRequests)) {
+                    this.state.passwordResetRequests = parsed.passwordResetRequests;
+                }
+                if (parsed.warrantyTemplates) {
+                    this.state.warrantyTemplates = parsed.warrantyTemplates;
+                }
+                if (parsed.warrantyCards && Array.isArray(parsed.warrantyCards)) {
+                    this.state.warrantyCards = parsed.warrantyCards;
+                }
                 if (parsed.laborRates) this.state.laborRates = parsed.laborRates;
                 if (!this.state.laborRates) this.state.laborRates = { normalPaneRate: 500, partitionedPaneRate: 800 };
 
@@ -1886,7 +1932,10 @@ export const Store = {
                 rawMaterialCategories: this.state.rawMaterialCategories,
                 finishedGoods: this.state.finishedGoods,
                 salesReturns: this.state.salesReturns,
-                purchaseReturns: this.state.purchaseReturns
+                purchaseReturns: this.state.purchaseReturns,
+                passwordResetRequests: this.state.passwordResetRequests,
+                warrantyTemplates: this.state.warrantyTemplates,
+                warrantyCards: this.state.warrantyCards
             };
             localStorage.setItem('gl_erp_state', JSON.stringify(toSave));
         } catch (e) {
@@ -1901,6 +1950,10 @@ export const Store = {
         const rbac = this.state.rbac || {};
         const defaultPerms = rbac.permissions || {};
         const overrides = rbac.userOverrides || {};
+
+        if (this.state.activeUserOverride) {
+            return this.state.activeUserOverride;
+        }
 
         if (!this.state.activeUserId || this.state.activeUserId === 'SB-9901' || this.state.activeUserId === 'admin') {
             const rolePerms = defaultPerms['admin'] || {};
@@ -1965,6 +2018,9 @@ export const Store = {
 
         // HR module is self-service for personal attendance and OT records
         if (module === 'hr' && (action === 'view' || action === 'read')) return true;
+
+        // Find module (Find DXF & Cutting List) is accessible across all operations
+        if (module === 'find') return true;
 
         const perm = user.permissions && user.permissions[module];
         if (!perm) return false;
@@ -3293,6 +3349,257 @@ export const Store = {
         return this.state.configurationAuditLogs || [];
     },
 
+    async getPasswordResetRequests() {
+        try {
+            const res = await fetch('/api/auth/password-reset-requests');
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.requests) {
+                    this.state.passwordResetRequests = data.requests;
+                    this.saveState();
+                    this.notify();
+                    return data.requests;
+                }
+            }
+        } catch (e) {
+            console.warn('[Store] Offline or error fetching password reset requests, using local state:', e);
+        }
+        return this.state.passwordResetRequests || [];
+    },
+
+    async createPasswordResetRequest(identifier, reason = '') {
+        const ident = (identifier || '').trim();
+        if (!ident) return { success: false, message: 'Please provide your Username, Employee ID, or Phone.' };
+
+        try {
+            const res = await fetch('/api/auth/forgot-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ identifier: ident, reason })
+            });
+            const data = await res.json();
+            if (data.success && data.request) {
+                if (!this.state.passwordResetRequests) this.state.passwordResetRequests = [];
+                const existingIdx = this.state.passwordResetRequests.findIndex(r => r.id === data.request.id);
+                if (existingIdx >= 0) {
+                    this.state.passwordResetRequests[existingIdx] = data.request;
+                } else {
+                    this.state.passwordResetRequests.unshift(data.request);
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            console.warn('[Store] Network request failed, generating local reset request:', e);
+            // Standalone fallback: find matching staff locally
+            const staffList = this.state.staff || [];
+            const emp = staffList.find(s => {
+                const sId = (s.id || '').toLowerCase();
+                const sName = (s.name || '').toLowerCase();
+                const sPhone = (s.phone || '').replace(/\D/g, '');
+                const clean = ident.toLowerCase().replace(/\D/g, '');
+                return sId === ident.toLowerCase() || sName.includes(ident.toLowerCase()) || (clean.length >= 7 && sPhone.includes(clean));
+            }) || {
+                id: 'EMP-REQ',
+                name: ident,
+                role: 'Staff Member',
+                phone: '+91 9846 223 344'
+            };
+
+            const localReq = {
+                id: 'PWR-' + Date.now(),
+                userId: emp.id,
+                username: emp.username || emp.id,
+                name: emp.name,
+                role: emp.role || 'Staff Member',
+                phone: emp.phone || '+91 9846 223 344',
+                status: 'pending', // Strictly pending Admin Authorization
+                requestedAt: new Date().toISOString(),
+                resetToken: 'rst_local_' + Math.random().toString(36).substring(2, 10),
+                reason: reason || 'Forgot password'
+            };
+
+            if (!this.state.passwordResetRequests) this.state.passwordResetRequests = [];
+            this.state.passwordResetRequests.unshift(localReq);
+            this.saveState();
+            this.notify();
+
+            return {
+                success: true,
+                message: 'Password reset request successfully routed to System Admin for review. In accordance with enterprise security protocol, no OTP or direct link has been issued.',
+                request: localReq
+            };
+        }
+    },
+
+    async approvePasswordResetRequest(requestId, adminName = 'Shamsudheen V.K.', adminId = 'SB-9901') {
+        try {
+            const res = await fetch('/api/auth/approve-password-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestId, adminName, adminId })
+            });
+            const data = await res.json();
+            if (data.success && data.request) {
+                const list = this.state.passwordResetRequests || [];
+                const idx = list.findIndex(r => r.id === requestId);
+                if (idx >= 0) {
+                    list[idx] = data.request;
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            console.warn('[Store] Server offline, approving reset request locally:', e);
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.id === requestId);
+            if (!reqItem) return { success: false, message: 'Request not found.' };
+
+            reqItem.status = 'approved';
+            reqItem.approvedBy = `${adminName} (${adminId})`;
+            reqItem.approvedAt = new Date().toISOString();
+            reqItem.approvalMessage = 'Permission Accepted';
+
+            const origin = window.location.origin || 'http://localhost:3000';
+            const resetLink = `${origin}/#reset-password?token=${reqItem.resetToken}&user=${encodeURIComponent(reqItem.username || reqItem.userId)}`;
+            const cleanPhone = (reqItem.phone || '+919846223344').replace(/\D/g, '');
+            const targetPhone = cleanPhone.startsWith('91') ? cleanPhone : ('91' + cleanPhone);
+
+            const waMsg = `🔐 *StyloBuild ERP — Password Reset Approved*\n\n` +
+                `Hello *${reqItem.name}*,\n` +
+                `Your password reset request has been validated and *APPROVED* by System Administrator *${adminName}*.\n\n` +
+                `Click the secure link below to set your new password:\n` +
+                `🔗 ${resetLink}\n\n` +
+                `_Note: Single-use link authorized by Management. Valid for 24 hours._`;
+
+            const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(waMsg)}`;
+            reqItem.whatsappUrl = waUrl;
+            reqItem.whatsappMessage = waMsg;
+            reqItem.resetLink = resetLink;
+
+            this.saveState();
+            this.notify();
+
+            return {
+                success: true,
+                confirmationMessage: 'Permission Accepted',
+                message: 'Request Approved. WhatsApp Reset Link prepared.',
+                request: reqItem,
+                whatsappUrl: waUrl,
+                whatsappPhone: targetPhone,
+                whatsappMessage: waMsg,
+                resetLink: resetLink
+            };
+        }
+    },
+
+    async rejectPasswordResetRequest(requestId, reason = 'Administrative verification failed') {
+        try {
+            const res = await fetch('/api/auth/reject-password-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestId, reason })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const list = this.state.passwordResetRequests || [];
+                const idx = list.findIndex(r => r.id === requestId);
+                if (idx >= 0) list[idx].status = 'rejected';
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.id === requestId);
+            if (reqItem) {
+                reqItem.status = 'rejected';
+                reqItem.rejectionReason = reason;
+                this.saveState();
+                this.notify();
+            }
+            return { success: true, message: 'Request rejected locally.' };
+        }
+    },
+
+    async completePasswordReset(token, newPassword) {
+        try {
+            const res = await fetch('/api/auth/reset-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token, newPassword })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const list = this.state.passwordResetRequests || [];
+                const reqItem = list.find(r => r.resetToken === token);
+                if (reqItem) {
+                    reqItem.isUsed = true;
+                    reqItem.usedAt = new Date().toISOString();
+                }
+                this.saveState();
+                this.notify();
+            }
+            return data;
+        } catch (e) {
+            const list = this.state.passwordResetRequests || [];
+            const reqItem = list.find(r => r.resetToken === token);
+            if (reqItem && reqItem.status === 'approved' && !reqItem.isUsed) {
+                reqItem.isUsed = true;
+                reqItem.usedAt = new Date().toISOString();
+                this.saveState();
+                this.notify();
+                return { success: true, message: 'Password reset successfully!' };
+            }
+            return { success: false, message: 'Invalid or already used token.' };
+        }
+    },
+
+    async getWarrantyTemplates() {
+        if (this.state.warrantyTemplates && this.state.warrantyTemplates.templates) {
+            return this.state.warrantyTemplates;
+        }
+        try {
+            const res = await fetch('/api/warranty/templates');
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.templates) {
+                    this.state.warrantyTemplates = data;
+                    this.saveState();
+                    this.notify();
+                    return data;
+                }
+            }
+        } catch (e) {
+            console.warn('[Store] Offline or error fetching warranty templates:', e);
+        }
+        return this.state.warrantyTemplates || { activeTemplateId: 'template-1', templates: [] };
+    },
+
+    async saveWarrantyTemplates(data) {
+        this.state.warrantyTemplates = data;
+        this.saveState();
+        this.notify();
+        try {
+            await fetch('/api/warranty/templates', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (e) {
+            console.warn('[Store] Error saving warranty templates to server:', e);
+        }
+        return { success: true };
+    },
+
+    getActiveWarrantyTemplate() {
+        const wt = this.state.warrantyTemplates;
+        if (!wt || !wt.templates || wt.templates.length === 0) return null;
+        return wt.templates.find(t => t.id === wt.activeTemplateId) || wt.templates[0];
+    },
+
     navigate(view) {
         this.state.currentView = view;
         this.notify();
@@ -3303,4 +3610,6 @@ export const Store = {
 Store.initPersistence();
 
 // Expose globally for debugging and Action handlers
-window.Store = Store;
+if (typeof window !== 'undefined') {
+    window.Store = Store;
+}

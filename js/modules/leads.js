@@ -236,7 +236,7 @@ function renderFullPageLeadForm(lead = null) {
                         </h3>
 
                         <div style="display: flex; flex-direction: column; gap: 1rem;">
-                            <!-- Customer Name -->
+                            <!-- Customer Name with Dynamic Autocomplete & Duplicate Prevention -->
                             <div>
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.4rem;">
                                     Customer / Organization Name <span style="color: #ef4444;">*</span>
@@ -244,8 +244,14 @@ function renderFullPageLeadForm(lead = null) {
                                 <div style="position: relative;">
                                     <i data-lucide="user" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
                                     <input type="text" id="lead_name" value="${escapeHtml(currentName)}" required placeholder="e.g. Dr. Faizal Rahman or Skyline Builders" 
+                                           autocomplete="off"
+                                           oninput="window.handleLeadNameAutocomplete(this.value)"
+                                           onfocus="window.handleLeadNameAutocomplete(this.value)"
                                            style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
+                                    <!-- Dynamic Autocomplete Dropdown Menu -->
+                                    <div id="lead-name-autocomplete-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; width: 100%; max-height: 260px; overflow-y: auto; background: rgba(15, 23, 42, 0.98); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 8px; z-index: 100050; box-shadow: 0 10px 30px rgba(0,0,0,0.7); backdrop-filter: blur(16px);"></div>
                                 </div>
+                                <div id="lead-duplicate-alert" style="display: none; margin-top: 0.45rem; padding: 6px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.78rem; color: #fbbf24; align-items: center; gap: 6px;"></div>
                                 <div id="err_lead_name" style="display: none; color: #ef4444; font-size: 0.76rem; margin-top: 0.25rem;">Customer Name is required.</div>
                             </div>
 
@@ -665,6 +671,118 @@ window.cancelLeadForm = () => {
         window.navigate('leads');
     }
 };
+
+// Dynamic Customer Autocomplete & Duplicate Prevention for Leads
+window.handleLeadNameAutocomplete = (val) => {
+    const dropdown = document.getElementById('lead-name-autocomplete-dropdown');
+    const alertBox = document.getElementById('lead-duplicate-alert');
+    if (!dropdown) return;
+
+    const q = (val || '').trim().toLowerCase();
+    if (!q || q.length < 1) {
+        dropdown.style.display = 'none';
+        if (alertBox) alertBox.style.display = 'none';
+        return;
+    }
+
+    const store = window.Store || Store;
+    const customers = (window.UniversalCustomerSearch && typeof window.UniversalCustomerSearch.getAllCustomers === 'function')
+        ? window.UniversalCustomerSearch.getAllCustomers()
+        : (store && store.state && store.state.customers) || [];
+
+    const matches = customers.filter(c => {
+        const name = (c.name || '').toLowerCase();
+        const phone = (c.mobile || c.phone || '').toLowerCase();
+        const id = (c.id || '').toLowerCase();
+        return name.includes(q) || phone.includes(q) || id.includes(q);
+    });
+
+    const exactMatch = matches.find(c => (c.name || '').toLowerCase() === q);
+    if (exactMatch && alertBox) {
+        alertBox.style.display = 'flex';
+        alertBox.innerHTML = `
+            <span style="font-size: 1rem;">⚠️</span>
+            <div style="flex: 1;">
+                <strong>Duplicate Warning:</strong> Customer "<strong>${escapeHtml(exactMatch.name)}</strong>" (#${exactMatch.id}) is already registered in the system.
+            </div>
+            <button type="button" onclick="window.selectExistingCustomerForLeadById('${exactMatch.id}')" style="background: rgba(245, 158, 11, 0.25); border: 1px solid #f59e0b; color: #fef08a; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; cursor: pointer; font-weight: 600;">Autofill Existing</button>
+        `;
+    } else if (alertBox) {
+        alertBox.style.display = 'none';
+    }
+
+    if (matches.length === 0) {
+        dropdown.style.display = 'none';
+        return;
+    }
+
+    dropdown.style.display = 'block';
+    dropdown.innerHTML = `
+        <div style="padding: 6px 10px; font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.25); display: flex; justify-content: space-between;">
+            <span>Existing Customers (${matches.length})</span>
+            <span style="color: #38bdf8;">Click to autofill &amp; prevent duplicate</span>
+        </div>
+        ${matches.map(c => `
+            <div class="lead-auto-cust-row" onclick="window.selectExistingCustomerForLeadById('${c.id}')" style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; transition: background 0.15s ease;">
+                <div>
+                    <div style="font-weight: 600; font-size: 0.86rem; color: #ffffff;">${escapeHtml(c.name)}</div>
+                    <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 1px;">
+                        <span style="color: #38bdf8; font-family: monospace;">#${c.id || 'CUST'}</span>
+                        ${c.mobile || c.phone ? ` • 📞 ${c.mobile || c.phone}` : ''}
+                        ${c.district || c.city || c.address ? ` • 📍 ${c.district || c.city || c.address}` : ''}
+                    </div>
+                </div>
+                <span style="font-size: 0.68rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8;">
+                    Existing Customer
+                </span>
+            </div>
+        `).join('')}
+    `;
+};
+
+window.selectExistingCustomerForLeadById = (custId) => {
+    const store = window.Store || Store;
+    const all = (window.UniversalCustomerSearch && typeof window.UniversalCustomerSearch.getAllCustomers === 'function')
+        ? window.UniversalCustomerSearch.getAllCustomers()
+        : (store && store.state && store.state.customers) || [];
+    const cust = all.find(c => c.id === custId);
+    if (!cust) return;
+
+    const nameInput = document.getElementById('lead_name');
+    const phoneInput = document.getElementById('lead_phone');
+    const emailInput = document.getElementById('lead_email');
+    const cityInput = document.getElementById('lead_city');
+    const addressInput = document.getElementById('lead_address');
+    const dropdown = document.getElementById('lead-name-autocomplete-dropdown');
+    const alertBox = document.getElementById('lead-duplicate-alert');
+
+    if (nameInput) nameInput.value = cust.name || '';
+    if (phoneInput) phoneInput.value = cust.mobile || cust.phone || '';
+    if (emailInput && (cust.email || (cust.raw && cust.raw.email))) emailInput.value = cust.email || cust.raw.email;
+    if (cityInput && (cust.district || cust.city || (cust.raw && cust.raw.district))) cityInput.value = cust.district || cust.city || cust.raw.district;
+    if (addressInput && cust.address) addressInput.value = cust.address;
+
+    if (dropdown) dropdown.style.display = 'none';
+    if (alertBox) {
+        alertBox.style.display = 'flex';
+        alertBox.innerHTML = `
+            <span style="font-size: 1rem;">✅</span>
+            <div style="flex: 1;">
+                Linked to existing customer "<strong>${escapeHtml(cust.name)}</strong>" (#${cust.id}). Duplicate record prevented.
+            </div>
+        `;
+    }
+};
+
+// Close dropdown on click outside
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+        const dd = document.getElementById('lead-name-autocomplete-dropdown');
+        if (dd && !e.target.closest('#lead_name') && !e.target.closest('#lead-name-autocomplete-dropdown')) {
+            dd.style.display = 'none';
+        }
+    });
+}
 
 window.submitLeadForm = async (editLeadId = '') => {
     const nameInput = document.getElementById('lead_name');

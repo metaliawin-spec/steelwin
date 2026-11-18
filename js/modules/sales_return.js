@@ -1,14 +1,32 @@
 import { Store } from '../store.js';
+import { renderDebitCreditNoteForm } from './debit_credit_note.js';
 
-// --- SALES RETURN & CREDIT NOTES DEDICATED MODULE ---
+// --- CREDIT NOTE DEDICATED MODULE ---
 
 let returnSearchQuery = '';
 let returnRefundModeFilter = 'all';
+let srActiveView = 'register'; // 'register' or 'create'
 
 export function renderSalesReturn(state) {
     const store = window.Store || Store;
     if (!store.state.sales) store.state.sales = [];
     if (!store.state.salesReturns) store.state.salesReturns = [];
+
+    // If active view is 'create', render the full reference layout form
+    if (srActiveView === 'create') {
+        return renderDebitCreditNoteForm(
+            'credit',
+            null,
+            () => {
+                srActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            },
+            (savedData) => {
+                srActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            }
+        );
+    }
 
     const sales = store.state.sales || [];
     const allReturns = store.state.salesReturns || [];
@@ -50,18 +68,18 @@ export function renderSalesReturn(state) {
                     </div>
                     <div>
                         <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">
-                            Sales Return & Credit Notes
+                            Credit Note
                         </h1>
                         <p style="margin: 2px 0 0; font-size: 0.88rem; color: var(--color-text-muted);">
-                            Dedicated Return Vouchers, Credit Note Register, and Customer Ledger Balance Adjustments
+                            Customer Credit Notes, Sales Return Vouchers & Ledger Balance Adjustments
                         </p>
                     </div>
                 </div>
             </div>
 
             <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <button type="button" class="btn btn-primary" onclick="window.openNewSalesReturnModal()" style="background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #f59e0b; color: #000; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);">
-                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Sales Return / Credit Note
+                <button type="button" class="btn btn-primary" onclick="window.openNewCreditNoteModal()" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);">
+                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Credit Note
                 </button>
             </div>
         </div>
@@ -210,8 +228,8 @@ export function renderSalesReturn(state) {
                                 </div>
                                 <div style="font-weight: 600; color: #f8fafc; font-size: 1rem;">No Sales Return Vouchers Found</div>
                                 <p style="font-size: 0.82rem; margin: 4px 0 1rem; color: #94a3b8;">Record customer return vouchers or issue credit notes against billed invoices.</p>
-                                <button type="button" class="btn btn-primary" onclick="window.openNewSalesReturnModal()" style="background: #f59e0b; border-color: #f59e0b; color: #000; font-weight: 700; padding: 0.5rem 1.25rem;">
-                                    + Issue First Sales Return
+                                <button type="button" class="btn btn-primary" onclick="window.openNewCreditNoteModal()" style="background: #10b981; border-color: #10b981; color: #fff; font-weight: 700; padding: 0.5rem 1.25rem;">
+                                    + Issue First Credit Note
                                 </button>
                             </td>
                         </tr>
@@ -238,8 +256,14 @@ window.filterSalesReturnsByMode = (mode) => {
     if (store) store.notify();
 };
 
-// Modal for Creating New Sales Return / Credit Note
-window.openNewSalesReturnModal = () => {
+// Global Action: Switch to Create Credit Note view
+window.openNewCreditNoteModal = window.openNewSalesReturnModal = (initialData = null) => {
+    srActiveView = 'create';
+    const store = window.Store || Store;
+    if (store && typeof store.notify === 'function') store.notify();
+};
+
+window.openStandaloneSalesReturnModal = () => {
     const existing = document.getElementById('new-sr-modal');
     if (existing) existing.remove();
 

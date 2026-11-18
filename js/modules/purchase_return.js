@@ -1,14 +1,32 @@
 import { Store } from '../store.js';
+import { renderDebitCreditNoteForm } from './debit_credit_note.js';
 
-// --- PURCHASE RETURN & DEBIT NOTES DEDICATED MODULE ---
+// --- DEBIT NOTE DEDICATED MODULE ---
 
 let prSearchQuery = '';
 let prRefundModeFilter = 'all';
+let prActiveView = 'register'; // 'register' or 'create'
 
 export function renderPurchaseReturn(state) {
     const store = window.Store || Store;
     if (!store.state.purchases) store.state.purchases = [];
     if (!store.state.purchaseReturns) store.state.purchaseReturns = [];
+
+    // If active view is 'create', render the full reference layout form
+    if (prActiveView === 'create') {
+        return renderDebitCreditNoteForm(
+            'debit',
+            null,
+            () => {
+                prActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            },
+            (savedData) => {
+                prActiveView = 'register';
+                if (typeof store.notify === 'function') store.notify();
+            }
+        );
+    }
 
     const purchases = store.state.purchases || [];
     const allReturns = store.state.purchaseReturns || [];
@@ -54,18 +72,18 @@ export function renderPurchaseReturn(state) {
                     </div>
                     <div>
                         <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">
-                            Purchase Return & Debit Notes
+                            Debit Note
                         </h1>
                         <p style="margin: 2px 0 0; font-size: 0.88rem; color: var(--color-text-muted);">
-                            Dedicated Vendor Return Vouchers, Debit Note Register, and Supplier Payable Adjustments
+                            Vendor Debit Notes, Purchase Return Vouchers & Supplier Payable Adjustments
                         </p>
                     </div>
                 </div>
             </div>
 
             <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <button type="button" class="btn btn-primary" onclick="window.openNewPurchaseReturnModal()" style="background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #ef4444; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);">
-                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Purchase Return / Debit Note
+                <button type="button" class="btn btn-primary" onclick="window.openNewDebitNoteModal()" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 0.65rem 1.35rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);">
+                    <i data-lucide="plus" style="width: 18px; height: 18px;"></i> New Debit Note
                 </button>
             </div>
         </div>
@@ -252,12 +270,12 @@ export function renderPurchaseReturn(state) {
                                     <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); display: flex; align-items: center; justify-content: center; color: #ef4444;">
                                         <i data-lucide="rotate-ccw" style="width: 26px; height: 26px;"></i>
                                     </div>
-                                    <div style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">No purchase returns found</div>
+                                    <div style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">No debit notes found</div>
                                     <p style="font-size: 0.85rem; max-width: 400px; margin: 0; line-height: 1.5;">
-                                        Record defective material returns, damaged deliveries, and generate supplier debit notes.
+                                        Record defective material returns, vendor adjustments, and generate supplier debit notes.
                                     </p>
-                                    <button type="button" class="btn btn-primary" onclick="window.openNewPurchaseReturnModal()" style="background: #ef4444; border-color: #ef4444; color: #fff; font-weight: 700; margin-top: 0.5rem; padding: 0.5rem 1.25rem;">
-                                        + Record First Return
+                                    <button type="button" class="btn btn-primary" onclick="window.openNewDebitNoteModal()" style="background: #10b981; border-color: #10b981; color: #fff; font-weight: 700; margin-top: 0.5rem; padding: 0.5rem 1.25rem;">
+                                        + Create First Debit Note
                                     </button>
                                 </div>
                             </td>
@@ -285,8 +303,14 @@ window.setPurchaseReturnFilter = (filter) => {
     if (store && typeof store.notify === 'function') store.notify();
 };
 
-// Global Action: Modal to Record Purchase Return & Generate Debit Note
-window.openNewPurchaseReturnModal = () => {
+// Global Action: Switch to Create Debit Note view
+window.openNewDebitNoteModal = window.openNewPurchaseReturnModal = (initialData = null) => {
+    prActiveView = 'create';
+    const store = window.Store || Store;
+    if (store && typeof store.notify === 'function') store.notify();
+};
+
+window.openStandalonePurchaseReturnModal = () => {
     const existing = document.getElementById('new-pr-modal');
     if (existing) existing.remove();
 

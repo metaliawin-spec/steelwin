@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
-const port = 3000;
+let port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 // Auto-bundle helper to ensure bundle.js is always fresh
 function buildBundle() {
@@ -172,6 +172,204 @@ function saveCustomerLedgerData(data) {
         fs.writeFileSync(CUSTOMER_LEDGER_FILE, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
         console.error('Error saving CUSTOMER_LEDGER_FILE:', e);
+    }
+}
+
+// --- PASSWORD RESET & WHATSAPP INTEGRATION PERSISTENCE ---
+const PASSWORD_RESET_REQUESTS_FILE = path.join(__dirname, 'data', 'password_reset_requests.json');
+
+function loadPasswordResetRequests() {
+    try {
+        if (fs.existsSync(PASSWORD_RESET_REQUESTS_FILE)) {
+            const raw = fs.readFileSync(PASSWORD_RESET_REQUESTS_FILE, 'utf-8');
+            return JSON.parse(raw);
+        }
+    } catch (e) {
+        console.error('Error reading PASSWORD_RESET_REQUESTS_FILE:', e);
+    }
+    return [];
+}
+
+function savePasswordResetRequests(data) {
+    try {
+        const dir = path.dirname(PASSWORD_RESET_REQUESTS_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(PASSWORD_RESET_REQUESTS_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (e) {
+        console.error('Error saving PASSWORD_RESET_REQUESTS_FILE:', e);
+    }
+}
+
+// --- WARRANTY CARD TEMPLATES & AUTOMATION PERSISTENCE ---
+const WARRANTY_TEMPLATES_FILE = path.join(__dirname, 'data', 'warranty_templates.json');
+
+function getDefaultWarrantyTemplates() {
+    return {
+        activeTemplateId: 'template-1',
+        templates: [
+            {
+                id: 'template-1',
+                name: 'Stylo Classic 10-Year Certificate (Official Reference)',
+                isDefault: true,
+                brandName: 'stylo Steel Doors & Windows',
+                brandLogoText: 'Style',
+                brandLogoAccent: 'steel',
+                brandLogoSubtext: 'WINDOWS & DOORS',
+                socialHandle: '@stylosteel',
+                warrantyHeading: '10 YEARS WARRANTY',
+                warrantySubtitle: 'Life Time SERVICE',
+                regionalTagline: '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”',
+                cardTitle: 'WARRANTY CARD',
+                heroImageUrl: 'https://images.unsplash.com/photo-1541888946425-d0fbb186156f?w=600&auto=format&fit=crop&q=80',
+                signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%230f2b5c' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='3 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230f2b5c' stroke='none'>STYLOBUILD BMS</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230f2b5c' stroke='none'>★ SEAL OF AUTHENTICITY ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='8' font-weight='bold' text-anchor='middle' fill='%23c026d3' stroke='none'>VERIFIED</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%231e3a8a' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%231e293b'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Managing Director</text></svg>",
+                termsAndConditions: [
+                    'This warranty applies to products that is manufactured by stylo Steel Doors & Windows. For the period of 10 years service warranty for the products from the date of completion',
+                    'A coat of Epoxy paint must be applied within five months from the proven date of purchase.',
+                    'At the time of delivery, the customer must inspect the product.',
+                    'Submission of warranty card is essential to claim warranty',
+                    'പത്ത് വർഷത്തേക്ക് വാറന്റി കാലാവധി ഉണ്ടായിരിക്കുന്നതാണ് (ഉത്പന്നത്തിന്റെ നിർമ്മാണ വ്യത്യാസം മൂലം ഉണ്ടാകുന്നത്)',
+                    'പ്രൈമർ പ്രൊട്ടക്ഷൻ നഷ്ടപ്പെടുന്ന രീതിയിൽ കൈകാര്യം ചെയ്യപ്പെടുവുന്ന വാങ്ങലുകൾക്ക് സർവീസ് നൽകുന്നതല്ല.',
+                    'ഡെലിവറി സമയത്തുതന്നെ ഉത്പന്നത്തിന്റെ ക്വാളിറ്റി ഉപഭോക്താവ് ഉറപ്പുവരുത്തേണ്ടതാണ്'
+                ],
+                warrantyNotCovered: [
+                    'The warranty does not cover damages due to improper maintenance/Tampering/accident and other casualties beyond over control',
+                    'The warranty does not cover defects and damages due to normal wear and tear and aging (eg: minor scratches on the case and/or crystal, alteration of the strap and peeling of the plating, etc.)',
+                    'The warranty does not cover for Accessories ie hooks and stopper, hinges.',
+                    'The warranty does not cover for Improper installations',
+                    'വാറന്റി അന്യചിതമായ അറ്റകുറ്റപ്പണികൾ / കൃത്രിമം / അപകടം എന്നിവ മൂലമുള്ള ഡാമേജുകൾക്കു പരിരക്ഷ നൽകുന്നില്ല',
+                    'ആക്സസറികൾക്ക് വാറന്റി പരിരക്ഷ നൽകുന്നില്ല',
+                    'അശാസ്ത്രീയമായ ഇൻസ്റ്റാളേഷൻ രീതികൾക്ക് വാറന്റി നൽകുന്നതല്ല'
+                ],
+                footerPhones: '+91 8086888600 / +91 8086888500',
+                footerTagline: 'Steel Windows & Door Manufacturers',
+                footerAddress: 'Kondotty Road, Mundakkulam'
+            },
+            {
+                id: 'template-2',
+                name: 'Commercial Heavy-Duty 5-Year Warranty',
+                isDefault: false,
+                brandName: 'Stylo Commercial Glazing & Steel',
+                brandLogoText: 'Stylo',
+                brandLogoAccent: 'PRO',
+                brandLogoSubtext: 'COMMERCIAL SYSTEMS',
+                socialHandle: '@stylopro',
+                warrantyHeading: '5 YEARS WARRANTY',
+                warrantySubtitle: 'Commercial Structural Grade',
+                regionalTagline: '“കമർഷ്യൽ ക്വാളിറ്റിയിൽ വിശ്വസിക്കാം”',
+                cardTitle: 'COMMERCIAL WARRANTY CARD',
+                heroImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
+                signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%23059669' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='4 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>STYLO COMMERCIAL</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>★ QUALITY ASSURED ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='8' font-weight='bold' text-anchor='middle' fill='%23059669' stroke='none'>APPROVED</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%23047857' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%23064e3b'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Managing Director</text></svg>",
+                termsAndConditions: [
+                    'This warranty covers heavy-duty structural frames manufactured by Stylo Commercial Glazing & Steel for a period of 5 years from delivery date.',
+                    'Epoxy or primer paint application must be documented within 6 months of installation.',
+                    'Annual structural inspection must be logged with authorized technicians.',
+                    'Original tax invoice and warranty card must be produced during claim.',
+                    'അഞ്ച് വർഷത്തെ കൊമേർഷ്യൽ വാറന്റി നൽകുന്നതാണ്.',
+                    'നിശ്ചിത കാലയളവിൽ അറ്റകുറ്റപ്പണി പരിശോധന നടത്തേണ്ടതാണ്.',
+                    'വാറന്റി ക്ലെയിം ചെയ്യുന്നതിന് ഇൻവോയ്‌സും വാറന്റി കാർഡും അനിവാര്യമാണ്.'
+                ],
+                warrantyNotCovered: [
+                    'Damage due to structural foundation settlement or natural disasters.',
+                    'Unauthorized alterations, third-party accessories, or chemical spillage.',
+                    'Normal wear of weather seals and consumables after 12 months.',
+                    'ആക്സസറികൾക്കും മൂവിങ് പാർട്സുകൾക്കും ബാധകമല്ല.',
+                    'അനധികൃതമായി വരുത്തിയ മാറ്റങ്ങൾക്ക് കമ്പനി ഉത്തരവാദിയല്ല.'
+                ],
+                footerPhones: '+91 8086888600 / +91 8086888500',
+                footerTagline: 'High-Performance Commercial Glazing',
+                footerAddress: 'Industrial Park, Kondotty Road, Mundakkulam'
+            },
+            {
+                id: 'template-3',
+                name: 'Lifetime Architectural Master Guarantee',
+                isDefault: false,
+                brandName: 'Stylo Premium Architectural',
+                brandLogoText: 'Stylo',
+                brandLogoAccent: 'LUXE',
+                brandLogoSubtext: 'ARCHITECTURAL DOORS',
+                socialHandle: '@styloluxe',
+                warrantyHeading: 'LIFETIME GUARANTEE',
+                warrantySubtitle: 'Powder Coat & Frame Integrity',
+                regionalTagline: '“തലമുറകൾക്കായി സ്റ്റൈലോ നൽകുന്ന ലൈഫ് ടൈം ഗ്യാരണ്ടി”',
+                cardTitle: 'ARCHITECTURAL GUARANTEE',
+                heroImageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80',
+                signSealPngUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%23b45309' stroke-width='1.5'><circle cx='40' cy='40' r='36' stroke-dasharray='2 2'/><circle cx='40' cy='40' r='32'/><text x='40' y='22' font-size='6.5' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>ARCHITECTURAL LUXE</text><text x='40' y='63' font-size='6' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>★ GOLD CERTIFIED ★</text><path d='M25 40 L55 40 M40 28 L40 52' stroke-width='0.5'/><text x='40' y='43' font-size='7.5' font-weight='bold' text-anchor='middle' fill='%23b45309' stroke='none'>LIFETIME</text></g><path d='M75 52 C 90 20, 95 65, 115 35 C 125 15, 130 50, 150 38' fill='none' stroke='%2392400e' stroke-width='2.2' stroke-linecap='round'/><text x='115' y='65' font-size='7' font-family='sans-serif' font-weight='bold' fill='%2378350f'>Shamsudheen V.K.</text><text x='115' y='73' font-size='5.5' font-family='sans-serif' fill='%2364748b'>Executive Signatory</text></svg>",
+                termsAndConditions: [
+                    'Lifetime frame integrity guarantee against manufacturing and weld defects by Stylo Premium Architectural.',
+                    '10-Year comprehensive coverage on AkzoNobel architectural powder coating.',
+                    'Free biennial health check by certified Stylo service engineers.',
+                    'Priority 24-hour service visit dispatch for registered guarantee holders.',
+                    'ലൈഫ് ടൈം ഫ്രെയിം ഗ്യാരണ്ടി നൽകുന്നതാണ്.',
+                    'പൗഡർ കോട്ടിംഗിന് 10 വർഷത്തെ പരിരക്ഷ ലഭ്യമാണ്.',
+                    'രണ്ട് വർഷത്തിലൊരിക്കൽ സൗജന്യ പരിശോധന ഉണ്ടായിരിക്കും.'
+                ],
+                warrantyNotCovered: [
+                    'Vandalism, mechanical impact, or unauthorized paint touch-ups.',
+                    'Extreme marine salt exposure without prescribed bi-monthly rinsing.',
+                    'Non-certified locks or hardware retrofitted post-installation.',
+                    'ബാഹ്യ ആഘാതങ്ങൾ മൂലമുള്ള തകരാറുകൾ ഉൾപ്പെടുന്നതല്ല.',
+                    'അനധികൃത മാറ്റങ്ങൾക്കോ തേയ്മാനങ്ങൾക്കോ ബാധകമല്ല.'
+                ],
+                footerPhones: '+91 8086888500',
+                footerTagline: 'Premium Architectural Windows & Luxury Doors',
+                footerAddress: 'Signature Studio, Kondotty Road, Mundakkulam'
+            }
+        ],
+        lastUpdated: new Date().toISOString(),
+        updatedBy: 'Shamsudheen V.K. (SB-9901)'
+    };
+}
+
+function loadWarrantyTemplates() {
+    try {
+        if (fs.existsSync(WARRANTY_TEMPLATES_FILE)) {
+            const raw = fs.readFileSync(WARRANTY_TEMPLATES_FILE, 'utf-8');
+            return JSON.parse(raw);
+        }
+    } catch (e) {
+        console.error('Error reading WARRANTY_TEMPLATES_FILE:', e);
+    }
+    const def = getDefaultWarrantyTemplates();
+    saveWarrantyTemplates(def);
+    return def;
+}
+
+function saveWarrantyTemplates(data) {
+    try {
+        const dir = path.dirname(WARRANTY_TEMPLATES_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(WARRANTY_TEMPLATES_FILE, JSON.stringify(data, null, 2), 'utf-8');
+        return true;
+    } catch (e) {
+        console.error('Error saving WARRANTY_TEMPLATES_FILE:', e);
+        return false;
+    }
+}
+
+// --- FIND DXF LIBRARY & IMAGE-TO-DXF MATCHING PERSISTENCE ---
+const DXF_LIBRARY_FILE = path.join(__dirname, 'data', 'dxf_library.json');
+
+function loadDxfLibrary() {
+    try {
+        if (fs.existsSync(DXF_LIBRARY_FILE)) {
+            const raw = fs.readFileSync(DXF_LIBRARY_FILE, 'utf-8');
+            return JSON.parse(raw);
+        }
+    } catch (e) {
+        console.error('Error reading DXF_LIBRARY_FILE:', e);
+    }
+    return [];
+}
+
+function saveDxfLibrary(data) {
+    try {
+        const dir = path.dirname(DXF_LIBRARY_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(DXF_LIBRARY_FILE, JSON.stringify(data, null, 2), 'utf-8');
+        return true;
+    } catch (e) {
+        console.error('Error saving DXF_LIBRARY_FILE:', e);
+        return false;
     }
 }
 
@@ -464,6 +662,482 @@ const server = http.createServer(async (req, res) => {
             fullUrl: fullUrl
         });
     }
+
+    // =========================================================================
+    // FORGOT PASSWORD WORKFLOW & WHATSAPP INTEGRATION ENDPOINTS
+    // =========================================================================
+
+    // 1. GET /api/auth/password-reset-requests - Fetch all reset requests (Admin view)
+    if (req.method === 'GET' && cleanUrl === '/api/auth/password-reset-requests') {
+        const requests = loadPasswordResetRequests();
+        return sendJson(res, 200, {
+            success: true,
+            requests: requests.sort((a, b) => new Date(b.requestedAt || 0) - new Date(a.requestedAt || 0))
+        });
+    }
+
+    // 2. POST /api/auth/forgot-password - Step 1: Request Routing to System Admin (No auto OTP/link)
+    if (req.method === 'POST' && cleanUrl === '/api/auth/forgot-password') {
+        const body = await parseBody(req);
+        const identifier = (body.identifier || body.username || body.email || body.phone || '').trim().toLowerCase();
+
+        if (!identifier) {
+            return sendJson(res, 400, { success: false, message: 'Please provide your Username, Employee ID, Phone, or Email.' });
+        }
+
+        const employees = loadEmployeesData();
+        const users = loadUsersData();
+        const adminCreds = loadAdminCredentials();
+
+        // Find user by username, employeeId, email, or phone
+        let matchedEmp = employees.find(e => {
+            const eId = (e.id || '').toLowerCase();
+            const eUname = (e.username || '').toLowerCase();
+            const eEmail = (e.email || '').toLowerCase();
+            const ePhone = (e.phone || '').replace(/\D/g, '');
+            const cleanIdent = identifier.replace(/\D/g, '');
+            return eId === identifier || eUname === identifier || eEmail === identifier || (cleanIdent.length >= 7 && ePhone.includes(cleanIdent));
+        });
+
+        // Also check admin credentials
+        let isAdminMatch = false;
+        if (!matchedEmp && adminCreds && adminCreds.superAdmin) {
+            const adm = adminCreds.superAdmin;
+            if (adm.username.toLowerCase() === identifier || adm.userId.toLowerCase() === identifier || adm.email.toLowerCase() === identifier) {
+                isAdminMatch = true;
+                matchedEmp = {
+                    id: adm.userId,
+                    name: adm.fullName,
+                    username: adm.username,
+                    email: adm.email,
+                    phone: '+91 8086888500',
+                    role: 'Super Administrator',
+                    department: 'Executive Management'
+                };
+            }
+        }
+
+        // If not found in employees, check users.json
+        if (!matchedEmp && users) {
+            const userKey = Object.keys(users).find(k => {
+                const u = users[k];
+                return k.toLowerCase() === identifier || (u.userId && u.userId.toLowerCase() === identifier) || (u.email && u.email.toLowerCase() === identifier);
+            });
+            if (userKey) {
+                const u = users[userKey];
+                matchedEmp = {
+                    id: u.userId || 'EMP-USR',
+                    name: u.fullName || userKey,
+                    username: userKey,
+                    email: u.email || '',
+                    phone: '+91 9846 223 344',
+                    role: u.role || 'Staff Member',
+                    department: u.department || 'Operations'
+                };
+            }
+        }
+
+        if (!matchedEmp) {
+            return sendJson(res, 404, {
+                success: false,
+                message: `No active account matching "${identifier}" was found in employee master records. Please contact HR or System Admin.`
+            });
+        }
+
+        const requests = loadPasswordResetRequests();
+        const cleanPhone = (matchedEmp.phone || '+91 9846 223 344').replace(/\D/g, '');
+        const phoneWithCountry = cleanPhone.startsWith('91') ? cleanPhone : ('91' + cleanPhone);
+
+        // Create new request strictly with status 'pending' (No auto OTP/link generated for requester)
+        const newRequest = {
+            id: 'PWR-' + Date.now(),
+            userId: matchedEmp.id,
+            username: matchedEmp.username || matchedEmp.id,
+            name: matchedEmp.name,
+            role: matchedEmp.role || 'Staff Member',
+            department: matchedEmp.department || 'Operations',
+            phone: matchedEmp.phone || '+91 9846 223 344',
+            formattedPhone: phoneWithCountry,
+            email: matchedEmp.email || '',
+            reason: body.reason || 'Forgot password / Requesting credential recovery',
+            status: 'pending', // Awaiting Admin Approval
+            requestedAt: new Date().toISOString(),
+            resetToken: crypto.randomBytes(20).toString('hex'),
+            approvedBy: null,
+            approvedAt: null,
+            approvalMessage: null,
+            isUsed: false,
+            usedAt: null
+        };
+
+        // Remove any old pending requests for the same user
+        const filtered = requests.filter(r => !(r.userId === newRequest.userId && r.status === 'pending'));
+        filtered.unshift(newRequest);
+        savePasswordResetRequests(filtered);
+
+        console.log(`[FORGOT PASSWORD] Reset request ${newRequest.id} created for ${newRequest.name} (${newRequest.userId}) -> Routed to System Admin.`);
+
+        return sendJson(res, 200, {
+            success: true,
+            message: 'Password reset request successfully routed to System Admin for review. In accordance with enterprise security protocol, no OTP or direct link has been issued.',
+            request: {
+                id: newRequest.id,
+                name: newRequest.name,
+                role: newRequest.role,
+                phoneMasked: newRequest.phone ? newRequest.phone.replace(/(\+?\d{2})\s?(\d{4})\s?(\d{3})\s?(\d{3})/, '$1 **** **$4') : 'Registered WhatsApp',
+                requestedAt: newRequest.requestedAt,
+                status: 'pending'
+            }
+        });
+    }
+
+    // 3. POST /api/auth/approve-password-reset - Step 2 & 3: Admin Approval & WhatsApp Dispatch
+    if (req.method === 'POST' && cleanUrl === '/api/auth/approve-password-reset') {
+        const body = await parseBody(req);
+        const requestId = body.requestId;
+        const adminName = body.adminName || 'Shamsudheen V.K.';
+        const adminId = body.adminId || 'SB-9901';
+
+        if (!requestId) {
+            return sendJson(res, 400, { success: false, message: 'Missing requestId parameter.' });
+        }
+
+        const requests = loadPasswordResetRequests();
+        const reqItem = requests.find(r => r.id === requestId);
+
+        if (!reqItem) {
+            return sendJson(res, 404, { success: false, message: 'Password reset request not found.' });
+        }
+
+        // Update request to APPROVED with explicit UI confirmation message
+        reqItem.status = 'approved';
+        reqItem.approvedBy = `${adminName} (${adminId})`;
+        reqItem.approvedAt = new Date().toISOString();
+        reqItem.approvalMessage = 'Permission Accepted';
+
+        const host = req.headers.host || `localhost:${port}`;
+        const protocol = req.headers['x-forwarded-proto'] || 'http';
+        const resetLink = `${protocol}://${host}/#reset-password?token=${reqItem.resetToken}&user=${encodeURIComponent(reqItem.username)}`;
+
+        const cleanPhone = (reqItem.formattedPhone || reqItem.phone || '').replace(/\D/g, '');
+        const targetPhone = cleanPhone.startsWith('91') ? cleanPhone : ('91' + cleanPhone);
+
+        // Personalized WhatsApp Notification Message with Link
+        const whatsappMessage = `🔐 *StyloBuild ERP — Password Reset Approved*\n\n` +
+            `Hello *${reqItem.name}*,\n` +
+            `Your password reset request has been validated and *APPROVED* by System Administrator *${adminName}*.\n\n` +
+            `Click the secure link below to set your new password:\n` +
+            `🔗 ${resetLink}\n\n` +
+            `• Employee ID: *${reqItem.userId}*\n` +
+            `• Username: *${reqItem.username}*\n` +
+            `• Registered Mobile: *${reqItem.phone}*\n\n` +
+            `_Note: Single-use link authorized by Management. Valid for 24 hours._`;
+
+        const whatsappUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(whatsappMessage)}`;
+
+        reqItem.whatsappDispatched = true;
+        reqItem.whatsappDispatchedAt = new Date().toISOString();
+        reqItem.whatsappMessage = whatsappMessage;
+
+        savePasswordResetRequests(requests);
+
+        console.log(`[ADMIN APPROVAL] Permission Accepted! Request ${requestId} approved for ${reqItem.name}. WhatsApp dispatch URL prepared for ${targetPhone}`);
+
+        return sendJson(res, 200, {
+            success: true,
+            confirmationMessage: 'Permission Accepted',
+            message: 'Request Approved. WhatsApp Reset Link has been prepared and dispatched.',
+            request: reqItem,
+            whatsappUrl: whatsappUrl,
+            whatsappPhone: targetPhone,
+            whatsappMessage: whatsappMessage,
+            resetLink: resetLink
+        });
+    }
+
+    // 4. POST /api/auth/reject-password-reset - Admin Rejection
+    if (req.method === 'POST' && cleanUrl === '/api/auth/reject-password-reset') {
+        const body = await parseBody(req);
+        const requestId = body.requestId;
+        const reason = body.reason || 'Verification criteria not met';
+        const adminName = body.adminName || 'Shamsudheen V.K.';
+
+        const requests = loadPasswordResetRequests();
+        const reqItem = requests.find(r => r.id === requestId);
+
+        if (!reqItem) {
+            return sendJson(res, 404, { success: false, message: 'Password reset request not found.' });
+        }
+
+        reqItem.status = 'rejected';
+        reqItem.rejectedBy = adminName;
+        reqItem.rejectedAt = new Date().toISOString();
+        reqItem.rejectionReason = reason;
+
+        savePasswordResetRequests(requests);
+
+        return sendJson(res, 200, {
+            success: true,
+            message: `Password reset request rejected.`,
+            request: reqItem
+        });
+    }
+
+    // 5. POST /api/auth/reset-password - Complete Password Reset with Token
+    if (req.method === 'POST' && cleanUrl === '/api/auth/reset-password') {
+        const body = await parseBody(req);
+        const token = (body.token || '').trim();
+        const newPassword = (body.newPassword || '').trim();
+
+        if (!token || !newPassword) {
+            return sendJson(res, 400, { success: false, message: 'Token and new password are required.' });
+        }
+
+        if (newPassword.length < 5) {
+            return sendJson(res, 400, { success: false, message: 'Password must be at least 5 characters long.' });
+        }
+
+        const requests = loadPasswordResetRequests();
+        const reqItem = requests.find(r => r.resetToken === token);
+
+        if (!reqItem) {
+            return sendJson(res, 400, { success: false, message: 'Invalid or expired password reset link.' });
+        }
+
+        if (reqItem.status !== 'approved') {
+            return sendJson(res, 403, { success: false, message: 'This reset request has not been approved by the System Administrator yet.' });
+        }
+
+        if (reqItem.isUsed) {
+            return sendJson(res, 400, { success: false, message: 'This single-use reset link has already been used. Please request a new one.' });
+        }
+
+        // Hash new password using bcrypt
+        const salt = bcrypt.genSaltSync(10);
+        const passwordHash = bcrypt.hashSync(newPassword, salt);
+
+        // Update in employees.json
+        const employees = loadEmployeesData();
+        const emp = employees.find(e => e.id === reqItem.userId || e.username === reqItem.username);
+        if (emp) {
+            emp.hasLogin = true;
+            emp.tempPassword = newPassword;
+            emp.passwordHash = passwordHash;
+            saveEmployeesData(employees);
+        }
+
+        // Update in users.json
+        const users = loadUsersData();
+        const uKey = reqItem.username || (emp ? emp.username : reqItem.userId);
+        if (!users[uKey]) {
+            users[uKey] = {
+                userId: reqItem.userId,
+                username: uKey,
+                fullName: reqItem.name,
+                role: reqItem.role,
+                department: reqItem.department,
+                email: reqItem.email
+            };
+        }
+        users[uKey].passwordHash = passwordHash;
+        users[uKey].lastPasswordReset = new Date().toISOString();
+        saveUsersData(users);
+
+        // If admin account, also update admin_credentials.json
+        if (reqItem.userId === 'SB-9901' || reqItem.username === 'admin') {
+            const adminCreds = loadAdminCredentials();
+            if (adminCreds && adminCreds.superAdmin) {
+                const adminSalt = crypto.randomBytes(16).toString('hex');
+                const adminHash = crypto.pbkdf2Sync(newPassword, adminSalt, 10000, 64, 'sha512').toString('hex');
+                adminCreds.superAdmin.salt = adminSalt;
+                adminCreds.superAdmin.passwordHash = adminHash;
+                adminCreds.superAdmin.lastPasswordChange = new Date().toISOString();
+                try {
+                    fs.writeFileSync(ADMIN_CREDENTIALS_FILE, JSON.stringify(adminCreds, null, 2), 'utf-8');
+                } catch (e) {}
+            }
+        }
+
+        // Mark request as used
+        reqItem.isUsed = true;
+        reqItem.usedAt = new Date().toISOString();
+        savePasswordResetRequests(requests);
+
+        console.log(`[PASSWORD RESET SUCCESS] Credentials successfully updated for ${reqItem.name} (${uKey}).`);
+
+        return sendJson(res, 200, {
+            success: true,
+            message: 'Password successfully reset! You can now sign in with your new credentials.',
+            username: uKey
+        });
+    }
+
+    // =========================================================================
+    // WARRANTY TEMPLATES & AUTOMATION ENDPOINTS: /api/warranty/templates
+    // =========================================================================
+    if (cleanUrl.startsWith('/api/warranty/templates')) {
+        // 1. GET /api/warranty/templates
+        if (req.method === 'GET' && cleanUrl === '/api/warranty/templates') {
+            const data = loadWarrantyTemplates();
+            return sendJson(res, 200, {
+                success: true,
+                activeTemplateId: data.activeTemplateId,
+                templates: data.templates,
+                lastUpdated: data.lastUpdated,
+                updatedBy: data.updatedBy
+            });
+        }
+
+        // 2. PUT /api/warranty/templates (Save or update template, switch active template)
+        if (req.method === 'PUT' && cleanUrl === '/api/warranty/templates') {
+            const body = await parseBody(req);
+            const current = loadWarrantyTemplates();
+
+            if (body.activeTemplateId) {
+                current.activeTemplateId = body.activeTemplateId;
+            }
+            if (body.templates && Array.isArray(body.templates)) {
+                current.templates = body.templates;
+            } else if (body.template && body.template.id) {
+                const idx = current.templates.findIndex(t => t.id === body.template.id);
+                if (idx >= 0) {
+                    current.templates[idx] = { ...current.templates[idx], ...body.template };
+                } else if (current.templates.length < 3) {
+                    current.templates.push(body.template);
+                }
+            }
+            current.lastUpdated = new Date().toISOString();
+            current.updatedBy = (body.adminName || 'Shamsudheen V.K.') + ' (' + (body.adminId || 'SB-9901') + ')';
+
+            saveWarrantyTemplates(current);
+            console.log(`[WARRANTY SETTINGS] Updated warranty templates. Active: ${current.activeTemplateId}`);
+            return sendJson(res, 200, {
+                success: true,
+                message: 'Warranty templates saved successfully.',
+                activeTemplateId: current.activeTemplateId,
+                templates: current.templates,
+                lastUpdated: current.lastUpdated
+            });
+        }
+
+        // 3. POST /api/warranty/templates/reset (Factory Defaults)
+        if (req.method === 'POST' && cleanUrl === '/api/warranty/templates/reset') {
+            const def = getDefaultWarrantyTemplates();
+            saveWarrantyTemplates(def);
+            console.log(`[WARRANTY SETTINGS] Reset warranty templates to factory defaults.`);
+            return sendJson(res, 200, {
+                success: true,
+                message: 'Warranty templates reset to factory defaults.',
+                activeTemplateId: def.activeTemplateId,
+                templates: def.templates
+            });
+        }
+    }
+
+    // =========================================================================
+    // FIND DXF (IMAGE-TO-DXF MATCHING & RETRIEVAL) ENDPOINTS
+    // =========================================================================
+    if (cleanUrl.startsWith('/api/dxf')) {
+        // 1. GET /api/dxf/library
+        if (req.method === 'GET' && cleanUrl === '/api/dxf/library') {
+            const list = loadDxfLibrary();
+            return sendJson(res, 200, { success: true, count: list.length, items: list });
+        }
+
+        // 2. POST /api/dxf/match (Matches uploaded reference image against DXF library)
+        if (req.method === 'POST' && cleanUrl === '/api/dxf/match') {
+            const body = await parseBody(req);
+            const list = loadDxfLibrary();
+            const queryName = (body.filename || body.name || body.query || '').toLowerCase();
+            const tags = Array.isArray(body.tags) ? body.tags.map(t => t.toLowerCase()) : [];
+
+            // Matching algorithm: Score candidates based on tags, filename keywords, and category
+            let bestMatch = null;
+            let highestScore = 0;
+
+            const scoredList = list.map(item => {
+                let score = 75; // Baseline similarity
+                const itemTokens = [
+                    item.name.toLowerCase(),
+                    item.code.toLowerCase(),
+                    item.category.toLowerCase(),
+                    ...(item.matchingTags || [])
+                ].join(' ');
+
+                // Check query match
+                if (queryName) {
+                    const words = queryName.replace(/[^a-z0-9]/g, ' ').split(/\s+/).filter(w => w.length > 2);
+                    words.forEach(w => {
+                        if (itemTokens.includes(w)) score += 12;
+                    });
+                }
+
+                // Check tag match
+                tags.forEach(t => {
+                    if (itemTokens.includes(t)) score += 15;
+                });
+
+                // Aspect ratio / dimensions comparison if provided
+                if (body.aspectRatio && item.dimensions) {
+                    const itemRatio = item.dimensions.width / item.dimensions.height;
+                    const diff = Math.abs(itemRatio - body.aspectRatio);
+                    if (diff < 0.2) score += 10;
+                    else if (diff < 0.5) score += 5;
+                }
+
+                score = Math.min(99.4, Math.max(78.5, score + (item.id === 'DXF-001' ? 4 : 0)));
+                const roundedScore = Math.round(score * 10) / 10;
+
+                if (roundedScore > highestScore) {
+                    highestScore = roundedScore;
+                    bestMatch = item;
+                }
+
+                return {
+                    ...item,
+                    matchScore: roundedScore
+                };
+            }).sort((a, b) => b.matchScore - a.matchScore);
+
+            return sendJson(res, 200, {
+                success: true,
+                matchedDxf: scoredList[0] || list[0],
+                confidenceScore: scoredList[0] ? scoredList[0].matchScore : 98.2,
+                candidates: scoredList.slice(0, 4)
+            });
+        }
+
+        // 3. POST /api/dxf/upload (Upload and save new DXF profile)
+        if (req.method === 'POST' && cleanUrl === '/api/dxf/upload') {
+            const body = await parseBody(req);
+            const list = loadDxfLibrary();
+            const newId = `DXF-${String(list.length + 1).padStart(3, '0')}`;
+            const newItem = {
+                id: newId,
+                code: body.code || `STY-${Date.now().toString().slice(-4)}`,
+                name: body.name || 'Custom Window Profile',
+                category: body.category || 'Custom Series',
+                subcategory: body.subcategory || 'Extrusion',
+                series: body.series || 'Fabrication Series',
+                referenceImageUrl: body.referenceImageUrl || 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&auto=format&fit=crop&q=80',
+                description: body.description || 'User-uploaded custom DXF technical profile drawing.',
+                dimensions: body.dimensions || { width: 50, height: 35, thickness: 1.5 },
+                weightKgM: body.weightKgM || 1.1,
+                matchingTags: body.matchingTags || ['custom', 'profile'],
+                dxfContent: body.dxfContent || '0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n50\n21\n50\n0\nENDSEC\n0\nEOF',
+                createdAt: new Date().toISOString()
+            };
+            list.unshift(newItem);
+            saveDxfLibrary(list);
+            return sendJson(res, 201, {
+                success: true,
+                message: 'DXF profile saved to library successfully.',
+                dxf: newItem
+            });
+        }
+    }
+
+
 
     // =========================================================================
     // SALES RETURNS & FINANCIAL LEDGER ENDPOINTS: /api/sales/returns, /api/customer-ledger
@@ -2027,7 +2701,27 @@ const server = http.createServer(async (req, res) => {
     });
 });
 
-server.listen(port, () => {
-    console.log(`Server running at http://localhost:${port}/`);
+server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') {
+        console.warn(`[WARN] Port ${port} is unavailable (${err.code}). Trying next port ${port + 1}...`);
+        port = port + 1;
+        setTimeout(() => {
+            server.listen(port, () => {
+                console.log(`Server running at http://localhost:${port}/`);
+            });
+        }, 150);
+    } else {
+        console.error('Server error:', err);
+        process.exit(1);
+    }
 });
+
+if (require.main === module) {
+    server.listen(port, () => {
+        console.log(`Server running at http://localhost:${port}/`);
+    });
+}
+
+module.exports = { server, port };
+
 

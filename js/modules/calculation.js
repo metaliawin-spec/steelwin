@@ -1002,8 +1002,88 @@ window.manualUpdateSheet = (id, field, value) => { const item = Store.state.manu
 // --- RENDER FUNCTIONS ---
 
 export function renderCalculation(state) {
+    if (!state.calcTab || state.calcTab === 'detailed') state.calcTab = 'manual';
+    initOptimizerState();
+
+    const activeTab = state.calcTab || 'manual';
+
+    // Fast In-Place Update: If calculation view is ALREADY mounted in DOM, do NOT rebuild the entire layout!
+    // This completely eliminates blinking/flashing when switching calculation tabs or updating inputs.
+    const existingContainer = document.querySelector('#main-view > .calculation-view');
+    const innerMount = document.getElementById('calc-inner-mount');
+    const headerTitle = document.getElementById('calc-header-title');
+
+    if (existingContainer && innerMount) {
+        // 1. Update inner sidebar nav buttons
+        const tabQuick = document.getElementById('tab-quick-calc');
+        const tabQuote = document.getElementById('tab-quote-calc');
+        const tabMat = document.getElementById('tab-material-catalog');
+
+        if (tabQuick) tabQuick.className = `calc-nav-item ${activeTab === 'manual' ? 'active' : ''}`;
+        if (tabQuote) tabQuote.className = `calc-nav-item ${activeTab === 'quotes' ? 'active' : ''}`;
+        if (tabMat) tabMat.className = `calc-nav-item ${activeTab === 'settings' ? 'active' : ''}`;
+
+        // 2. Update header title & icon
+        if (headerTitle) {
+            headerTitle.innerHTML = `
+                ${getTabIcon(state.calcTab)}
+                ${getTabTitle(state.calcTab)}
+            `;
+        }
+
+        const scrollContainer = document.getElementById('calc-content-scroll');
+        const lastTab = (typeof existingContainer.getAttribute === 'function') ? existingContainer.getAttribute('data-active-tab') : null;
+        const isTabSwitch = (lastTab !== activeTab);
+        const prevScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+
+        if (typeof existingContainer.setAttribute === 'function') existingContainer.setAttribute('data-active-tab', activeTab);
+
+        // 3. Preserve active focus/selection if user was typing
+        const activeEl = document.activeElement;
+        const activeId = activeEl && activeEl.id ? activeEl.id : null;
+        const activeOnchange = activeEl ? activeEl.getAttribute('onchange') : null;
+        const selStart = (activeEl && typeof activeEl.selectionStart === 'number') ? activeEl.selectionStart : null;
+        const selEnd = (activeEl && typeof activeEl.selectionEnd === 'number') ? activeEl.selectionEnd : null;
+
+        // 4. Update tab content
+        innerMount.innerHTML = getTabContent(state);
+
+        // 5. Restore scroll and focus
+        if (isTabSwitch) {
+            if (scrollContainer) scrollContainer.scrollTop = 0;
+        } else {
+            if (scrollContainer) scrollContainer.scrollTop = prevScroll;
+            if (activeId) {
+                const restoredEl = innerMount.querySelector('#' + CSS.escape(activeId));
+                if (restoredEl) {
+                    restoredEl.focus();
+                    if (selStart !== null && selEnd !== null && typeof restoredEl.setSelectionRange === 'function') {
+                        try { restoredEl.setSelectionRange(selStart, selEnd); } catch (e) {}
+                    }
+                }
+            } else if (activeOnchange) {
+                const restoredEl = innerMount.querySelector(`input[onchange="${CSS.escape(activeOnchange)}"]`);
+                if (restoredEl) {
+                    restoredEl.focus();
+                    if (selStart !== null && selEnd !== null && typeof restoredEl.setSelectionRange === 'function') {
+                        try { restoredEl.setSelectionRange(selStart, selEnd); } catch (e) {}
+                    }
+                }
+            }
+        }
+
+        // 6. Refresh icons inside mount & header
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        return existingContainer;
+    }
+
+    // First-Time Mount: Create full calculation view shell
     const container = document.createElement('div');
-    container.className = 'calculation-view animate-fade-in';
+    container.className = 'calculation-view';
+    container.setAttribute('data-active-tab', activeTab);
     container.style.position = 'absolute';
     container.style.top = '0';
     container.style.left = '0';
@@ -1011,11 +1091,6 @@ export function renderCalculation(state) {
     container.style.bottom = '0';
     container.style.display = 'flex';
     container.style.backgroundColor = 'var(--color-bg-main)';
-
-    if (!state.calcTab || state.calcTab === 'detailed') state.calcTab = 'manual';
-    initOptimizerState();
-
-    const activeTab = state.calcTab || 'manual';
 
     container.innerHTML = `
         <!-- Studio Inner Sidebar -->
@@ -1067,7 +1142,7 @@ export function renderCalculation(state) {
         <div style="flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; background: radial-gradient(circle at top right, var(--color-primary-subtle), transparent 40%);">
             <header style="height: 64px; border-bottom: 1px solid var(--glass-border); background: var(--color-bg-surface-glass); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; backdrop-filter: blur(10px);">
                 <div>
-                     <h2 style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.75rem; font-weight: 700; color: var(--color-text-heading);">
+                     <h2 id="calc-header-title" style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.75rem; font-weight: 700; color: var(--color-text-heading);">
                         ${getTabIcon(state.calcTab)}
                         ${getTabTitle(state.calcTab)}
                      </h2>
@@ -1087,8 +1162,6 @@ export function renderCalculation(state) {
         </div>
     `;
 
-
-
     setTimeout(() => {
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
@@ -1097,6 +1170,7 @@ export function renderCalculation(state) {
 
     return container;
 }
+window.renderCalculation = renderCalculation;
 
 function getTabTitle(tab) {
     if (tab === 'manual') return 'Quick Calculation';
@@ -1361,7 +1435,7 @@ export function renderMaterialCatalog(state) {
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                     <div style="position: relative; width: 280px;">
                         <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #888;"></i>
-                        <input type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
+                        <input id="mat-catalog-search-input" type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
                         ${window.matCatalogSearchQuery ? `
                             <button onclick="window.setCatalogSearch('')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; padding: 2px;">
                                 <i data-lucide="x" style="width: 13px; height: 13px;"></i>

@@ -1,4 +1,13 @@
 {
+  "name": "winpro-steelwin",
+  "version": "2.8.0",
+  "description": "WINPRO – Windows Calculation & Quotation System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "bundle": "node scripts/bundle.js"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "puppeteer": "^25.14.0"

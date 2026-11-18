@@ -1,4 +1,5 @@
 import { Store } from '../store.js';
+import { renderWarrantySettingsHTML } from './warranty.js';
 
 // --- Accounts Configuration Master Security Gate State ---
 window.accountsConfigUnlocked = false;
@@ -24,6 +25,8 @@ export function renderSettings(state) {
     const store = window.Store || Store;
     const activeUser = (typeof store.getActiveUser === 'function') ? store.getActiveUser() : (state.user || { isSuperAdmin: true, name: 'Shamsudheen V.K.', role: 'Super Administrator' });
     const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetRequests = ((store && store.state && store.state.passwordResetRequests) || state.passwordResetRequests || []);
+    const pendingResetCount = resetRequests.filter(r => r.status === 'pending').length;
 
     // Initialize active tab if needed
     if (state.activeSettingsTab) {
@@ -35,10 +38,11 @@ export function renderSettings(state) {
 
     const renderTabNav = (id, label, icon) => {
         const isActive = window.currentSettingsTab === id;
+        const hasBadge = id === 'employees' && isSuperAdmin && pendingResetCount > 0;
         return `
             <button onclick="window.switchSettingsTab('${id}')" 
                 style="
-                    display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; border: none; 
+                    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 16px; border: none; 
                     background: ${isActive ? 'var(--color-primary-glow)' : 'transparent'}; 
                     color: ${isActive ? 'var(--color-primary)' : 'var(--color-text-muted)'}; 
                     border-left: 3px solid ${isActive ? 'var(--color-primary)' : 'transparent'};
@@ -47,7 +51,10 @@ export function renderSettings(state) {
                 onmouseover="this.style.background = '${isActive ? 'var(--color-primary-glow)' : 'rgba(255,255,255,0.05)'}'"
                 onmouseout="this.style.background = '${isActive ? 'var(--color-primary-glow)' : 'transparent'}'"
             >
-                <i data-lucide="${icon}" style="width: 18px;"></i> ${label}
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="${icon}" style="width: 18px;"></i> ${label}
+                </div>
+                ${hasBadge ? `<span style="background: #ef4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 1px 7px; border-radius: 9999px;">${pendingResetCount}</span>` : ''}
             </button>
         `;
     };
@@ -1055,8 +1062,11 @@ export function renderSettings(state) {
 }
 
 // --- GLOBAL HELPERS for SETTINGS ---
-window.switchSettingsTab = (tabId) => {
+window.switchSettingsTab = (tabId, subTabId = null) => {
     window.currentSettingsTab = tabId;
+    if (subTabId) {
+        window.accountsConfigSubTab = subTabId;
+    }
     if (tabId === 'accounts_config' && !window.isAccountsConfigUnlocked()) {
         setTimeout(() => {
             if (typeof window.openAccountsConfigUnlockModal === 'function') {
@@ -1067,6 +1077,13 @@ window.switchSettingsTab = (tabId) => {
     const store = window.Store || Store;
     if (store) store.notify();
 };
+
+window.switchAccountsConfigSubTab = (subTab) => {
+    window.accountsConfigSubTab = subTab;
+    const store = window.Store || Store;
+    if (store) store.notify();
+};
+
 
 window.saveUserProfileSettings = () => {
     const store = window.Store || Store;
@@ -1488,6 +1505,9 @@ function renderEmployeesTabHTML(state) {
     const store = window.Store || Store;
     const staffList = (store && store.state && store.state.staff) || state.staff || [];
     const activeUser = (store && typeof store.getActiveUser === 'function') ? store.getActiveUser() : { id: 'SB-9901', name: 'Shamsudheen V.K.', role: 'Super Administrator', isSuperAdmin: true };
+    const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetRequests = ((store && store.state && store.state.passwordResetRequests) || state.passwordResetRequests || []);
+    const pendingResetRequests = resetRequests.filter(r => r.status === 'pending');
 
     const totalOT = staffList.reduce((acc, s) => acc + (parseFloat(s.overtimeHours) || 0), 0);
     const totalOTAmount = staffList.reduce((acc, s) => acc + (parseFloat(s.overtime) || 0), 0);
@@ -1506,7 +1526,29 @@ function renderEmployeesTabHTML(state) {
                         Manage employees across Accounts, Sales, Designing, Supervisor, Production, Machinery, Fabrication, and Painting. Configure shift timings, overtime (OT), and module-level View-Only vs Functional access.
                     </p>
                 </div>
-                <div style="display: flex; gap: 0.65rem; align-items: center;">
+                <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                    <!-- Password Reset Requests Pill Button for Admin (Requested in Settings -> Employees & Roles) -->
+                    ${isSuperAdmin ? `
+                        <button onclick="window.openPasswordResetAdminModal()" class="btn" id="btnSettingsResetRequests" title="Password Reset Requests (${pendingResetRequests.length} Pending)" style="
+                            background: ${pendingResetRequests.length > 0 ? 'rgba(239, 68, 68, 0.16)' : 'var(--glass-bg)'};
+                            border: 1px solid ${pendingResetRequests.length > 0 ? '#ef4444' : 'var(--glass-border)'};
+                            color: ${pendingResetRequests.length > 0 ? '#f87171' : 'var(--color-text-main)'};
+                            font-size: 0.78rem;
+                            font-weight: 600;
+                            padding: 0.55rem 1.05rem;
+                            border-radius: 9999px;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.45rem;
+                            cursor: pointer;
+                            transition: all 0.2s ease;
+                            ${pendingResetRequests.length > 0 ? 'box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);' : ''}
+                        ">
+                            <i data-lucide="bell" style="width: 14px; height: 14px; color: ${pendingResetRequests.length > 0 ? '#ef4444' : 'var(--color-primary)'};"></i>
+                            <span>Reset Requests</span>
+                            ${pendingResetRequests.length > 0 ? `<span style="background: #ef4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 9999px;">${pendingResetRequests.length}</span>` : ''}
+                        </button>
+                    ` : ''}
                     <button onclick="window.openAddEmployeeModal()" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; padding: 0.6rem 1.25rem; font-size: 0.88rem;">
                         <i data-lucide="user-plus" style="width: 17px; height: 17px;"></i> Add New Employee
                     </button>
@@ -1538,6 +1580,46 @@ function renderEmployeesTabHTML(state) {
                     <span style="font-size: 0.7rem; color: #4ade80;">₹ ${totalOTAmount.toLocaleString()} Overtime Pay</span>
                 </div>
             </div>
+
+            <!-- Pending Password Reset Authorization Banner -->
+            ${(isSuperAdmin && pendingResetRequests.length > 0) ? `
+                <div style="
+                    background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(245, 158, 11, 0.12));
+                    border: 1.5px solid rgba(239, 68, 68, 0.4);
+                    border-radius: 12px;
+                    padding: 1rem 1.35rem;
+                    margin-bottom: 1.5rem;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    flex-wrap: wrap;
+                    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.15);
+                ">
+                    <div style="display: flex; align-items: center; gap: 0.85rem;">
+                        <div style="width: 42px; height: 42px; border-radius: 50%; background: rgba(239, 68, 68, 0.2); border: 1.5px solid #ef4444; display: flex; align-items: center; justify-content: center; color: #ef4444; flex-shrink: 0; box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">
+                            <i data-lucide="shield-alert" style="width: 22px; height: 22px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-weight: 700; color: #f8fafc; font-size: 0.95rem;">Pending Password Reset Requests</span>
+                                <span style="background: #ef4444; color: white; font-size: 0.68rem; font-weight: 800; padding: 1px 8px; border-radius: 9999px;">
+                                    ${pendingResetRequests.length} PENDING APPROVAL
+                                </span>
+                            </div>
+                            <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 2px;">
+                                Employees have requested password resets routed to System Admin. Review, validate and dispatch secure reset link via WhatsApp.
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="window.openPasswordResetAdminModal()" style="
+                        padding: 0.55rem 1.25rem; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #10b981; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 15px rgba(16, 185, 129, 0.35); cursor: pointer;
+                    ">
+                        <i data-lucide="check-circle-2" style="width: 15px; height: 15px;"></i>
+                        <span>Review &amp; Authorize (${pendingResetRequests.length})</span>
+                    </button>
+                </div>
+            ` : ''}
 
             <!-- Active User Switch Banner -->
             ${!activeUser.isSuperAdmin ? `
@@ -1589,6 +1671,10 @@ function renderEmployeesTabHTML(state) {
 function renderEmployeeCardsList(staffList, activeUser) {
     const curFilter = window.employeeFilterDept || 'All';
     const keyword = (window.employeeSearchKeyword || '').toLowerCase().trim();
+    const store = window.Store || Store;
+    const isSuperAdmin = activeUser.isSuperAdmin !== false;
+    const resetReqs = ((store && store.state && store.state.passwordResetRequests) || []);
+    const pendingResetRequests = resetReqs.filter(r => r.status === 'pending');
 
     const filtered = staffList.filter(emp => {
         if (curFilter !== 'All' && (emp.department || '').toLowerCase() !== curFilter.toLowerCase()) {
@@ -1617,12 +1703,18 @@ function renderEmployeeCardsList(staffList, activeUser) {
         const viewCount = Object.values(perms).filter(v => v === 'view').length;
         const isCurrentActive = activeUser.id === emp.id;
 
+        const empPendingReset = pendingResetRequests.find(r => 
+            (r.empId && r.empId === emp.id) || 
+            (r.username && (emp.username && r.username.toLowerCase() === emp.username.toLowerCase())) ||
+            (r.phone && emp.phone && r.phone.replace(/\D/g, '').endsWith(emp.phone.replace(/\D/g, '').slice(-10)))
+        );
+
         return `
             <div style="
                 background: ${isCurrentActive ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(14, 165, 233, 0.12))' : 'rgba(255,255,255,0.03)'};
-                border: 1.5px solid ${isCurrentActive ? 'var(--color-primary)' : 'var(--glass-border)'};
+                border: 1.5px solid ${isCurrentActive ? 'var(--color-primary)' : (empPendingReset ? '#ef4444' : 'var(--glass-border)')};
                 border-radius: var(--radius-md); padding: 1.25rem 1.4rem; transition: all 0.2s ease;
-                box-shadow: ${isCurrentActive ? '0 0 15px var(--color-primary-glow)' : 'none'};
+                box-shadow: ${isCurrentActive ? '0 0 15px var(--color-primary-glow)' : (empPendingReset ? '0 0 15px rgba(239, 68, 68, 0.2)' : 'none')};
             ">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
                     <!-- Left: Employee Identity & Role -->
@@ -1642,6 +1734,11 @@ function renderEmployeeCardsList(staffList, activeUser) {
                                     ${emp.department || 'Operations'}
                                 </span>
                                 ${isCurrentActive ? `<span style="font-size: 0.68rem; background: #22c55e; color: #052e16; font-weight: 800; padding: 1px 7px; border-radius: 9999px;">ACTIVE SESSION</span>` : ''}
+                                ${empPendingReset ? `
+                                    <span onclick="window.openPasswordResetAdminModal('${empPendingReset.id}')" style="font-size: 0.7rem; padding: 2px 8px; border-radius: 9999px; background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 0 10px rgba(239, 68, 68, 0.25);" title="Pending password reset request - click to approve">
+                                        <i data-lucide="bell" style="width: 11px; height: 11px;"></i> Reset Requested
+                                    </span>
+                                ` : ''}
                             </div>
                             <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                                 <span><i data-lucide="phone" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${emp.phone || '-'}</span>
@@ -1655,6 +1752,11 @@ function renderEmployeeCardsList(staffList, activeUser) {
 
                     <!-- Right: Quick Action Controls -->
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                        ${(isSuperAdmin && empPendingReset) ? `
+                            <button onclick="window.openPasswordResetAdminModal('${empPendingReset.id}')" class="btn" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; font-weight: 700; background: linear-gradient(135deg, #dc2626, #ef4444); color: white; border: 1px solid #ef4444; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);" title="Review & Approve Reset Request for ${emp.name}">
+                                <i data-lucide="bell" style="width: 13px; height: 13px;"></i> Approve Reset
+                            </button>
+                        ` : ''}
                         ${isCurrentActive ? `
                             <button onclick="window.switchActiveUser('admin')" class="btn" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; font-weight: 600; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i data-lucide="shield" style="width: 14px; height: 14px;"></i> Return to Admin
@@ -2478,8 +2580,38 @@ function renderAccountsConfigTabHTML(state) {
         'HR': 'background: rgba(244, 63, 94, 0.15); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.35);'
     };
 
+    if (!window.accountsConfigSubTab) window.accountsConfigSubTab = 'modules';
+
+    const subTabHeaderHtml = `
+        <div style="display: flex; gap: 8px; margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; flex-wrap: wrap;">
+            <button type="button" onclick="window.switchAccountsConfigSubTab('modules')" 
+                    id="subtab-accounts-modules"
+                    style="padding: 0.6rem 1.35rem; font-size: 0.86rem; font-weight: 700; border-radius: 8px; border: 1.5px solid ${window.accountsConfigSubTab === 'modules' ? '#38bdf8' : 'rgba(255,255,255,0.1)'}; background: ${window.accountsConfigSubTab === 'modules' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255,255,255,0.03)'}; color: ${window.accountsConfigSubTab === 'modules' ? '#38bdf8' : '#94a3b8'}; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;">
+                <i data-lucide="sliders" style="width: 16px; height: 16px;"></i>
+                <span>All ERP Modules (${totalModules})</span>
+            </button>
+            <button type="button" onclick="window.switchAccountsConfigSubTab('warranty')" 
+                    id="subtab-accounts-warranty"
+                    style="padding: 0.6rem 1.35rem; font-size: 0.86rem; font-weight: 700; border-radius: 8px; border: 1.5px solid ${window.accountsConfigSubTab === 'warranty' ? '#10b981' : 'rgba(255,255,255,0.1)'}; background: ${window.accountsConfigSubTab === 'warranty' ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255,255,255,0.03)'}; color: ${window.accountsConfigSubTab === 'warranty' ? '#4ade80' : '#94a3b8'}; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;">
+                <i data-lucide="shield-check" style="width: 16px; height: 16px; color: #10b981;"></i>
+                <span>Warranty Configuration (3 Templates)</span>
+            </button>
+        </div>
+    `;
+
+    if (window.accountsConfigSubTab === 'warranty') {
+        return `
+            <div class="accounts-config-container">
+                ${subTabHeaderHtml}
+                ${typeof renderWarrantySettingsHTML === 'function' ? renderWarrantySettingsHTML(state) : (window.renderWarrantySettingsHTML ? window.renderWarrantySettingsHTML(state) : 'Warranty settings module loading...')}
+            </div>
+        `;
+    }
+
     return `
         <div class="accounts-config-container">
+            ${subTabHeaderHtml}
+
             
             <!-- Executive Header Banner -->
             <div class="accounts-config-header">
@@ -2656,8 +2788,8 @@ function renderAccountsConfigTabHTML(state) {
                                 </div>
 
                                 <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.65rem;">
-                                    <button type="button" class="btn btn-primary" onclick="window.openModuleConfigModal('${mod.id}')" style="padding: 0.5rem 0.85rem; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                        <i data-lucide="sliders" style="width: 14px; height: 14px;"></i> Configure
+                                    <button type="button" class="btn btn-primary" onclick="${mod.id === 'warranty' ? `window.switchAccountsConfigSubTab('warranty')` : `window.openModuleConfigModal('${mod.id}')`}" style="padding: 0.5rem 0.85rem; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                                        <i data-lucide="${mod.id === 'warranty' ? 'shield-check' : 'sliders'}" style="width: 14px; height: 14px;"></i> ${mod.id === 'warranty' ? 'Configure Templates' : 'Configure'}
                                     </button>
                                     <button type="button" class="btn btn-secondary" onclick="window.promptResetModule('${mod.id}')" title="Reset to Baseline Factory Defaults" style="padding: 0.5rem 0.75rem; font-size: 0.82rem; color: #94a3b8; display: inline-flex; align-items: center; justify-content: center;" onmouseover="this.style.color='#f87171'" onmouseout="this.style.color='#94a3b8'">
                                         <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>

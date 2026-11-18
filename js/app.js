@@ -18,6 +18,9 @@ import { renderSiteVisits } from './modules/site_visits.js';
 import { renderServiceVisits } from './modules/service_visits.js';
 import { renderReportView } from './modules/reports.js';
 import { initLeoAssistant } from './modules/leo_ai.js';
+import { renderLoginScreen, renderResetPasswordScreen } from './modules/auth.js';
+import { renderFindModule } from './modules/find.js';
+import './modules/warranty.js';
 
 // Navigation Configuration - Strict hierarchy for StyloBuild ERP
 const navItems = [
@@ -28,11 +31,12 @@ const navItems = [
     { id: 'quotations', label: 'Quotations', icon: 'file-text' },
     { id: 'orders', label: 'Orders', icon: 'clipboard-list' },
     { id: 'sales', label: 'Sales', icon: 'shopping-cart' },
-    { id: 'sales_return', label: 'Sales Return', icon: 'rotate-ccw' },
+    { id: 'sales_return', label: 'Credit Note', icon: 'file-minus' },
     { id: 'purchase', label: 'Purchase', icon: 'shopping-bag' },
-    { id: 'purchase_return', label: 'Purchase Return', icon: 'rotate-ccw' },
+    { id: 'purchase_return', label: 'Debit Note', icon: 'file-plus' },
     { id: 'payments', label: 'Payments', icon: 'credit-card' },
     { id: 'stock_manager', label: 'Inventory', icon: 'package' },
+    { id: 'find', label: 'Find', icon: 'search' },
     { id: 'production', label: 'Production', icon: 'hammer' },
     { id: 'site_visit', label: 'Site Visits', icon: 'map-pin' },
     { id: 'service_visit', label: 'Service Visits', icon: 'wrench' },
@@ -212,17 +216,22 @@ async function initApp() {
 
         renderSidebar();
         Store.subscribe(updateView);
+        if (typeof Store.getPasswordResetRequests === 'function') {
+            Store.getPasswordResetRequests();
+        }
         
-        // Listen for direct URL hash routing (e.g. #settings, #quotations)
+        // Listen for direct URL hash routing (e.g. #settings, #quotations, #login, #reset-password)
         window.addEventListener('hashchange', () => {
-            const hash = window.location.hash.replace('#', '').trim();
-            if (hash && Store.state.currentView !== hash) {
-                window.navigate(hash);
+            const rawHash = window.location.hash.replace('#', '').trim();
+            const route = rawHash.split('?')[0];
+            if (route && Store.state.currentView !== route) {
+                window.navigate(route);
             }
         });
 
         // Initialize view based on initial hash or default dashboard
-        const initialHash = window.location.hash.replace('#', '').trim();
+        const initialRawHash = window.location.hash.replace('#', '').trim();
+        const initialHash = initialRawHash.split('?')[0];
         if (initialHash) {
             window.navigate(initialHash);
         } else {
@@ -254,6 +263,52 @@ function renderSidebar() {
         if (isSuperAdmin) return true;
         return store.can(item.id, 'view');
     });
+
+    const userKey = `${activeUser.id || 'admin'}_${activeUser.role || 'admin'}_${visibleItems.map(i => i.id).join(',')}`;
+
+    // Fast In-Place Sidebar Update: If sidebar buttons are already rendered for this user, do NOT rewrite DOM!
+    // This completely eliminates sidebar flickering / blinking when navigating or making changes.
+    if (navContainer && typeof navContainer.getAttribute === 'function' && navContainer.getAttribute('data-rendered-user') === userKey && navContainer.children && navContainer.children.length > 0) {
+        const navBtns = navContainer.querySelectorAll('.nav-item');
+        navBtns.forEach(btn => {
+            const itemId = btn.getAttribute('data-nav-id');
+            let isActive = false;
+            if (itemId === 'calculation') {
+                isActive = (cur === 'calculation' || cur === 'calc_quick' || cur === 'calc_detailed');
+            } else if (itemId === 'reports') {
+                isActive = (cur === 'reports' || (cur && cur.startsWith('report_')));
+            } else if (itemId === 'settings') {
+                isActive = (cur === 'settings' || cur === 'accounts_config');
+            } else {
+                isActive = (cur === itemId);
+            }
+
+            if (isActive) {
+                if (!btn.classList.contains('active')) {
+                    btn.classList.add('active');
+                    btn.style.background = 'var(--button-primary-bg)';
+                    btn.style.borderColor = 'var(--color-primary)';
+                    btn.style.color = 'white';
+                    btn.style.fontWeight = '600';
+                    btn.style.boxShadow = 'var(--shadow-sm), 0 2px 8px var(--color-primary-glow)';
+                    const icon = btn.querySelector('svg, i');
+                    if (icon) icon.style.color = 'white';
+                }
+            } else {
+                if (btn.classList.contains('active')) {
+                    btn.classList.remove('active');
+                    btn.style.background = 'transparent';
+                    btn.style.borderColor = 'transparent';
+                    btn.style.color = 'var(--color-text-main)';
+                    btn.style.fontWeight = '500';
+                    btn.style.boxShadow = 'none';
+                    const icon = btn.querySelector('svg, i');
+                    if (icon) icon.style.color = 'var(--color-primary)';
+                }
+            }
+        });
+        return;
+    }
 
     let html = '';
 
@@ -295,6 +350,7 @@ function renderSidebar() {
         html += `
             <button 
                 class="nav-item ${isActive ? 'active' : ''}" 
+                data-nav-id="${item.id}"
                 onclick="window.navigate('${item.id}')"
                 style="
                     display: flex; align-items: center; justify-content: space-between;
@@ -327,10 +383,12 @@ function renderSidebar() {
     });
 
     navContainer.innerHTML = html;
+    if (typeof navContainer.setAttribute === 'function') navContainer.setAttribute('data-rendered-user', userKey);
 
-    // Render Sidebar Footer
+    // Render Sidebar Footer once
     const sidebarFooter = document.getElementById('sidebar-footer') || document.querySelector('#sidebar > div:last-child');
-    if (sidebarFooter) {
+    if (sidebarFooter && (!sidebarFooter.getAttribute || !sidebarFooter.getAttribute('data-ready'))) {
+        if (typeof sidebarFooter.setAttribute === 'function') sidebarFooter.setAttribute('data-ready', 'true');
         sidebarFooter.innerHTML = `
             <div style="font-size: 0.65rem; color: var(--color-text-muted); text-align: center; border-top: 1px solid var(--glass-border); padding-top: 0.6rem;">
                 STELLO BUILD BMS v2.8.0
@@ -340,11 +398,24 @@ function renderSidebar() {
 
     if (window.lucide) window.lucide.createIcons();
 }
+window.renderSidebar = renderSidebar;
 
 window.navigate = (viewId) => {
     let targetView = viewId;
     let targetModule = viewId;
-    if (viewId === 'accounts_config') {
+    if (viewId === 'login' || viewId.startsWith('login')) {
+        targetView = 'login';
+        targetModule = 'login';
+    } else if (viewId === 'reset-password' || viewId.startsWith('reset-password')) {
+        targetView = 'reset-password';
+        targetModule = 'reset-password';
+    } else if (viewId === 'credit_note' || viewId === 'credit-note') {
+        targetView = 'sales_return';
+        targetModule = 'sales_return';
+    } else if (viewId === 'debit_note' || viewId === 'debit-note') {
+        targetView = 'purchase_return';
+        targetModule = 'purchase_return';
+    } else if (viewId === 'accounts_config') {
         window.currentSettingsTab = 'accounts_config';
         targetView = 'settings';
         targetModule = 'accounts_config';
@@ -487,7 +558,8 @@ window.openOverdueInvoicesModal = (overdueList, triggerSource = 'login') => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
-};
+}
+window.renderSidebar = renderSidebar;;
 
 window.openSecureLogoutModal = () => {
     const existing = document.getElementById('secure-logout-modal');
@@ -539,13 +611,21 @@ window.openSecureLogoutModal = () => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
-};
+}
+window.renderSidebar = renderSidebar;;
 
 window.confirmSecureLogoutSession = () => {
     const modal = document.getElementById('secure-logout-modal');
     if (modal) modal.remove();
-    alert('Session securely terminated. User logged out.');
-    window.location.reload();
+    const store = window.Store || Store;
+    store.state.isLoggedOut = true;
+    store.state.currentView = 'login';
+    store.saveState();
+    store.notify();
+    window.location.hash = '#login';
+    if (window.showStudioToast) {
+        window.showStudioToast('✓ Session securely terminated. You have been logged out.');
+    }
 };
 
 window.switchActiveUser = (userId) => {
@@ -569,6 +649,17 @@ function updateView(state) {
         const main = document.getElementById('main-view');
         if (!main) return;
 
+        const sidebar = document.getElementById('sidebar');
+        const isAuthView = state.currentView === 'login' || state.currentView === 'reset-password';
+        if (sidebar) {
+            sidebar.style.display = isAuthView ? 'none' : 'flex';
+        }
+        if (isAuthView) {
+            main.style.padding = '0';
+        } else {
+            main.style.padding = '';
+        }
+
         const prevScroll = main.scrollTop;
         let newContent = null;
 
@@ -585,13 +676,13 @@ function updateView(state) {
             permKey = 'reports';
         } else if (permKey === 'settings' && window.currentSettingsTab === 'accounts_config') {
             permKey = 'accounts_config';
-        } else if (permKey === 'sales_return') {
-            permKey = perms['sales_return'] ? 'sales_return' : 'sales';
-        } else if (permKey === 'purchase_return') {
-            permKey = perms['purchase_return'] ? 'purchase_return' : 'purchase';
+        } else if (permKey === 'sales_return' || permKey === 'credit_note') {
+            permKey = perms['sales_return'] || perms['credit_note'] ? 'sales_return' : 'sales';
+        } else if (permKey === 'purchase_return' || permKey === 'debit_note') {
+            permKey = perms['purchase_return'] || perms['debit_note'] ? 'purchase_return' : 'purchase';
         }
 
-        const canAccess = isSuperAdmin || store.can(permKey, 'view');
+        const canAccess = isSuperAdmin || isAuthView || store.can(permKey, 'view');
 
         // If permission is completely denied, show graceful Access Restricted panel
         if (!canAccess) {
@@ -649,6 +740,12 @@ function updateView(state) {
             newContent = deniedDiv;
         } else {
             switch (state.currentView) {
+                case 'login':
+                    newContent = renderLoginScreen(state);
+                    break;
+                case 'reset-password':
+                    newContent = renderResetPasswordScreen(state);
+                    break;
                 case 'dashboard':
                     newContent = renderDashboard(state);
                     break;
@@ -704,6 +801,9 @@ function updateView(state) {
                     break;
                 case 'stock_manager':
                     newContent = renderStockManager(state);
+                    break;
+                case 'find':
+                    newContent = renderFindModule(state);
                     break;
                 case 'settings':
                     newContent = renderSettings(state);
@@ -789,17 +889,23 @@ function updateView(state) {
         }
 
         if (newContent) {
-            main.replaceChildren(newContent);
+            if (main.firstElementChild !== newContent) {
+                main.replaceChildren(newContent);
+            }
             main.scrollTop = prevScroll;
         }
 
-        if (window.lucide) window.lucide.createIcons();
+        if (window.lucide && (main.firstElementChild !== newContent || window._lastRenderedView !== state.currentView)) {
+            window.lucide.createIcons();
+            window._lastRenderedView = state.currentView;
+        }
     } catch (e) {
         console.error('Render Failed:', e);
         const main = document.getElementById('main-view');
         if (main) main.innerHTML = `<div style="padding:2rem; color:red;"><h3>Render Failed</h3><p>${e.message}</p><pre>${e.stack}</pre></div>`;
     }
 }
+window.updateView = updateView;
 
 // Global Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {

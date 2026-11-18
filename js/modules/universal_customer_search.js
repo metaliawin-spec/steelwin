@@ -425,6 +425,12 @@ export const UniversalCustomerSearch = {
             }
             itemsList.appendChild(empty);
         } else {
+            if (q) {
+                const header = document.createElement('div');
+                header.style.cssText = 'padding: 4px 10px; font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.2); display: flex; justify-content: space-between; border-radius: 4px; margin-bottom: 4px;';
+                header.innerHTML = `<span>Matching Records (${filtered.length})</span><span style="color: #38bdf8;">Select to avoid duplicate</span>`;
+                itemsList.appendChild(header);
+            }
             filtered.forEach(cust => {
                 const isSelected = currentVal && cust.name && cust.name.toLowerCase() === currentVal.toLowerCase();
                 const row = document.createElement('div');

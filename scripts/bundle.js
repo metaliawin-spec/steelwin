@@ -20,16 +20,16 @@ function createBundle() {
     for (const f of moduleFiles) {
         let modContent = fs.readFileSync(path.join(modulesDir, f), 'utf8');
         // Remove import statements
-        modContent = modContent.replace(/import\s*\{[^}]*\}\s*from\s*['"][^'"]*['"];?/g, '');
-        // Replace export function / export const
-        modContent = modContent.replace(/export\s+(function|const|let|var)\s+([a-zA-Z0-9_$]+)/g, '$1 $2');
+        modContent = modContent.replace(/import\s+(?:\{[^}]*\}|(?:\*\s+as\s+[a-zA-Z0-9_$]+)|[a-zA-Z0-9_$]+)?\s*(?:from\s*)?['"][^'"]*['"];?/g, '');
+        // Replace export function / export const / export async function
+        modContent = modContent.replace(/export\s+(async\s+)?(function|const|let|var)\s+([a-zA-Z0-9_$]+)/g, (match, p1, p2, p3) => `${p1 || ''}${p2} ${p3}`);
         output += `\n// --- MODULE: ${f} ---\n` + modContent + '\n';
     }
 
     // 3. App
     let appContent = fs.readFileSync(appPath, 'utf8');
     // Remove imports
-    appContent = appContent.replace(/import\s*\{[^}]*\}\s*from\s*['"][^'"]*['"];?/g, '');
+    appContent = appContent.replace(/import\s+(?:\{[^}]*\}|(?:\*\s+as\s+[a-zA-Z0-9_$]+)|[a-zA-Z0-9_$]+)?\s*(?:from\s*)?['"][^'"]*['"];?/g, '');
     output += '\n// --- APP CORE ---\n' + appContent + '\n';
 
     output += '\n})();\n';

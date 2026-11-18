@@ -248,6 +248,11 @@ export function renderOrders(state) {
                                     <!-- Actions -->
                                     <td style="padding: 0.9rem 1rem; text-align: right;">
                                         <div style="display: inline-flex; gap: 0.4rem; align-items: center;">
+                                            <!-- Item Sticker Print Button (100x50 mm) -->
+                                            <button type="button" class="btn btn-secondary" onclick="window.openItemStickerModal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);" title="Generate & Print Item Sticker (100mm x 50mm)">
+                                                <i data-lucide="tag" style="width: 13px; height: 13px;"></i> Sticker
+                                            </button>
+
                                             <!-- Customer Portal Button -->
                                             <button type="button" class="btn btn-secondary" onclick="window.openCustomerPortal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" title="Launch Customer Tracking Portal View">
                                                 <i data-lucide="external-link" style="width: 13px; height: 13px;"></i> Portal
@@ -476,9 +481,12 @@ window.openCustomerPortal = (orderId) => {
                         </div>
                     </div>
 
-                    <div style="margin-top: 1.25rem;">
+                    <div style="margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem;">
                         <button type="button" class="btn btn-primary" onclick="window.downloadOrderQuotationDoc('${order.id}')" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0.65rem 1rem; font-weight: 600;">
                             <i data-lucide="download" style="width: 16px; height: 16px;"></i> Download Approved Quotation PDF
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="window.openItemStickerModal('${order.id}')" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0.65rem 1rem; font-weight: 600; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);">
+                            <i data-lucide="tag" style="width: 16px; height: 16px;"></i> Print Item Sticker (100 × 50 mm)
                         </button>
                     </div>
                 </div>

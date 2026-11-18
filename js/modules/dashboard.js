@@ -4,7 +4,29 @@
 // Supports smooth mouse drag and touch panning across both zoomed & default views
 // ============================================================================
 
-window.indiaMapHasDragged = false;
+if (typeof window !== 'undefined') {
+    window.indiaMapHasDragged = false;
+    try {
+        const savedPlacement = typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_map_placement') : null;
+        window.dashboardMapPlacement = savedPlacement || window.dashboardMapPlacement || 'bottom';
+    } catch (e) {
+        window.dashboardMapPlacement = window.dashboardMapPlacement || 'bottom';
+    }
+
+    window.toggleDashboardMapPlacement = () => {
+        window.dashboardMapPlacement = window.dashboardMapPlacement === 'middle' ? 'bottom' : 'middle';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('dashboard_map_placement', window.dashboardMapPlacement);
+            }
+        } catch (e) {}
+        if (typeof Store !== 'undefined' && typeof Store.notify === 'function') {
+            Store.notify();
+        } else if (typeof window !== 'undefined' && window.Store && typeof window.Store.notify === 'function') {
+            window.Store.notify();
+        }
+    };
+}
 
 function initIndiaMapPanAndDrag() {
     const svg = document.getElementById('india-3d-map-svg');
@@ -13,7 +35,7 @@ function initIndiaMapPanAndDrag() {
     let isDragging = false;
     let startScreenX = 0;
     let startScreenY = 0;
-    let startVb = [0, 0, 612, 696];
+    let startVb = [0, -10, 612, 735];
     let dragDistance = 0;
 
     const setCursor = (grabbing) => {
@@ -46,7 +68,7 @@ function initIndiaMapPanAndDrag() {
         startScreenX = e.clientX;
         startScreenY = e.clientY;
 
-        const currentVb = (svg.getAttribute('viewBox') || '0 0 612 696').split(' ').map(Number);
+        const currentVb = (svg.getAttribute('viewBox') || '25 10 550 660').split(' ').map(Number);
         startVb = currentVb;
 
         svg.style.transition = 'none';
@@ -86,8 +108,8 @@ function initIndiaMapPanAndDrag() {
         const padY = Math.max(40, origH * 0.2);
         const minX = -padX;
         const maxX = 612 - origW + padX;
-        const minY = -padY;
-        const maxY = 696 - origH + padY;
+        const minY = -padY - 15;
+        const maxY = 735 - origH + padY;
 
         newX = Math.max(minX, Math.min(maxX, newX));
         newY = Math.max(minY, Math.min(maxY, newY));
@@ -217,6 +239,7 @@ export function renderDashboard(state) {
     const userPhoto = activeUser.photo || (state.user && state.user.photo) || (typeof localStorage !== 'undefined' && localStorage.getItem('gl_admin_avatar')) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
     const staffList = (state.staff || []).filter(s => s.status !== 'Resigned' && !s.isResigned);
     const isCurrentAdmin = activeUser.isSuperAdmin !== false || activeUser.id === 'SB-9901' || activeUser.roleCode === 'admin';
+    const pendingResetRequests = ((state && state.passwordResetRequests) || []).filter(r => r.status === 'pending');
 
     // 1. TOP HEADER BAR: Aligned User ID at top right, Date/Time & Ask Leo AI right below it
     const topHeaderHtml = `
@@ -268,6 +291,10 @@ export function renderDashboard(state) {
                                     </div>
                                 </div>
                                 <div class="admin-header-actions" style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
+                                    <button type="button" id="adminDropdownResetBtn" class="admin-header-gear-btn" onclick="window.openPasswordResetAdminModal(); window.closeAdminProfileMenu();" title="Password Reset Authorization Center" style="position: relative;">
+                                        <i data-lucide="key-round" style="width: 15px; height: 15px; color: ${pendingResetRequests.length > 0 ? '#f59e0b' : 'var(--color-primary)'};"></i>
+                                        ${pendingResetRequests.length > 0 ? `<span style="position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>` : ''}
+                                    </button>
                                     <button type="button" id="adminDropdownSettingsBtn" class="admin-header-gear-btn" onclick="window.navigate('settings'); window.closeAdminProfileMenu();" title="System Settings">
                                         <i data-lucide="settings" style="width: 15px; height: 15px; color: var(--color-primary);"></i>
                                     </button>
@@ -397,9 +424,50 @@ export function renderDashboard(state) {
         </div>
     `;
 
-    // 2. TOP HORIZONTAL METRICS ROW (5 Clickable Cards: Total Stock Revenue, Total Orders, Total Sales, Total Purchases, Pending Orders)
+    // 1.5. ADMIN PASSWORD RESET HIGH-PRIORITY REVIEW BANNER
+    const adminResetBannerHtml = (isCurrentAdmin && pendingResetRequests.length > 0) ? `
+        <div class="glass-panel animate-fade-in" style="
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(245, 158, 11, 0.08));
+            border: 1.5px solid rgba(239, 68, 68, 0.4);
+            border-radius: var(--radius-md, 10px);
+            padding: 0.85rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: 0 4px 20px rgba(239, 68, 68, 0.15);
+            margin-bottom: 0.25rem;
+        ">
+            <div style="display: flex; align-items: center; gap: 0.85rem;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); display: flex; align-items: center; justify-content: center; color: #ef4444; flex-shrink: 0; box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">
+                    <i data-lucide="shield-alert" style="width: 22px; height: 22px;"></i>
+                </div>
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <strong style="color: #f8fafc; font-size: 0.92rem;">Password Reset Request Routed to Administrator</strong>
+                        <span style="font-size: 0.68rem; background: #ef4444; color: white; padding: 1px 7px; border-radius: 9999px; font-weight: 800;">
+                            ${pendingResetRequests.length} PENDING REVIEW
+                        </span>
+                    </div>
+                    <p style="margin: 2px 0 0; font-size: 0.78rem; color: #cbd5e1;">
+                        <strong>${pendingResetRequests[0].name} (${pendingResetRequests[0].role})</strong> has requested password reset. Upon Admin approval, single-use link will auto-dispatch via WhatsApp.
+                    </p>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-shrink: 0;">
+                <button type="button" class="btn btn-primary" onclick="window.openPasswordResetAdminModal('${pendingResetRequests[0].id}')" style="
+                    padding: 0.55rem 1.25rem; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #10b981; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 15px rgba(16, 185, 129, 0.35); cursor: pointer;
+                ">
+                    <i data-lucide="check-circle-2" style="width: 15px; height: 15px;"></i>
+                    <span>Review &amp; Authorize</span>
+                </button>
+            </div>
+        </div>
+    ` : '';
+
+    // 2. TOP HORIZONTAL METRICS: Single Unified Row (All 5 Cards in Same Row with Equal Height)
     const topHorizontalMetricsHtml = `
-        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
+        <div class="dashboard-kpi-unified-row" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem; align-items: stretch; width: 100%; box-sizing: border-box;">
             ${createSparklineKpiCard('Total Stock Revenue', '₹ 48,73,320', '↑ 6%', '#22c55e', 'package', 'M 0,22 Q 25,26 50,15 T 100,5', 'Total value of current stock', '', 'report_stock')}
             ${createSparklineKpiCard('Total Orders', '1,248', '↑ 14%', '#38bdf8', 'file-text', 'M 0,25 Q 30,12 60,18 T 100,4', 'Current month total orders', 'Yearly: 14,820 Orders', 'report_orders')}
             ${createSparklineKpiCard('Total Sales', '₹ 36,42,180', '↑ 20%', '#22c55e', 'trending-up', 'M 0,26 Q 25,18 55,20 T 100,3', 'Current month total sales', 'Yearly: ₹ 4,12,50,000 (4.12 Cr)', 'report_sales')}
@@ -408,245 +476,29 @@ export function renderDashboard(state) {
         </div>
     `;
 
-    // 3. MAIN SECTION: Expanded 3D India Map Area (Center, 6/9) + Proportional Right Panel (Out of Stock & Low Stock, 3/9)
-    const mainExpandedSectionHtml = `
-        <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr); gap: 1.25rem; align-items: stretch; height: 780px; min-height: 780px; max-height: 780px; box-sizing: border-box;">
-            
-            <!-- CENTER: Expanded 3D India Map Area with Clean UI & Smart Auto-Framing -->
-            <div class="glass-panel map-canvas-card" style="padding: 1.15rem 1.35rem; display: flex; flex-direction: column; height: 100%; max-height: 780px; box-sizing: border-box; border-radius: var(--radius-lg); position: relative; overflow: hidden;">
-                
-                <!-- Map Header (Clutter & manual zoom buttons completely removed) -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; z-index: 5; flex-wrap: wrap; gap: 0.75rem; flex-shrink: 0;">
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 0.65rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); box-shadow: 0 0 10px var(--color-primary-glow);">
-                                <i data-lucide="map-pin" style="width: 20px; height: 20px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h3 style="margin: 0; font-size: 1.25rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.2px;">Delivery Locations</h3>
-                                    <span id="map-active-region-pill" style="font-size: 0.7rem; color: var(--color-primary); background: var(--color-primary-subtle); border: 1px solid var(--color-primary-border); padding: 1px 8px; border-radius: 9999px; font-weight: 600;">
-                                        Official All-India Map: Metropolitan & Logistics View
-                                    </span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: var(--color-text-muted);">
-                                    100% Politically accurate India map • Official Political Boundaries & Metropolitan Logistics Corridor from PIN 673638
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+    // Stock data for Out of Stock and Low Stock tables
+    const outOfStockItems = [
+        { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
+        { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
+        { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
+        { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
+        { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
+        { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
+        { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
+        { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 }
+    ];
 
-                    <!-- Clean Status Badges -->
-                    <div style="display: flex; gap: 0.6rem; align-items: center; background: var(--color-bg-card); padding: 5px 12px; border-radius: 9999px; border: 1px solid var(--glass-border); font-size: 0.74rem;">
-                        <span style="display: inline-flex; align-items: center; gap: 5px; color: var(--color-primary); font-weight: 500;">
-                            <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 8px var(--color-primary);"></span>
-                            Unified Delivery Pins
-                        </span>
-                        <span style="color: var(--color-text-muted); opacity: 0.4;">|</span>
-                        <span style="display: inline-flex; align-items: center; gap: 5px; color: #fbbf24; font-weight: 500;">
-                            <span style="width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b;"></span>
-                            Origin: PIN 673638
-                        </span>
-                    </div>
-                </div>
+    const lowStockItems = [
+        { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
+        { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
+        { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
+        { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
+        { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
+        { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
+        { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
+        { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 }
+    ];
 
-                <!-- 3D India Map Vector Canvas (Occupies full space, zero clutter) -->
-                <div style="position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; overflow: hidden; border-radius: var(--radius-md); user-select: none;">
-                    ${createSmartZoomIndiaMapSvg()}
-                </div>
-
-                <!-- HORIZONTAL DELIVERY METRICS (Inside Map Box at the Bottom, Fitted & Perfectly Aligned without Clipping) -->
-                <div id="mapDeliveryMetricsBar" class="map-delivery-metrics-bar" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; overflow: hidden; flex-shrink: 0;">
-                    
-                    <!-- 1. Total Locations -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all 248 delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="map-pin" style="width: 13px; height: 13px; color: var(--color-primary-light); flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Total Locations</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: var(--color-text-heading);">248</span>
-                                <span style="font-size: 0.68rem; color: #10b981; font-weight: 600;">↑ 12%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: var(--color-primary-light); display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>View</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 2. Active Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('active')" title="Click to filter active in-transit deliveries" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="truck" style="width: 13px; height: 13px; color: #10b981; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Active Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #10b981;">186</span>
-                                <span style="font-size: 0.68rem; color: #10b981; font-weight: 600;">↑ 18%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: #10b981; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 3. Pending Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('pending')" title="Click to filter pending orders in dispatch queue" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="clock" style="width: 13px; height: 13px; color: #f59e0b; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Pending Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #f59e0b;">42</span>
-                                <span style="font-size: 0.68rem; color: #f59e0b; font-weight: 600;">↓ 6%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.7rem; color: #f59e0b; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                    <!-- 4. Delayed Deliveries -->
-                    <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('delayed')" title="Click to filter delayed deliveries needing attention" style="min-width: 0; box-sizing: border-box; padding: 0.5rem 0.65rem;">
-                        <div style="min-width: 0; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.15rem; white-space: nowrap;">
-                                <i data-lucide="alert-circle" style="width: 13px; height: 13px; color: #ef4444; flex-shrink: 0;"></i>
-                                <span style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; text-overflow: ellipsis; overflow: hidden;">Delayed Deliveries</span>
-                            </div>
-                            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
-                                <span style="font-size: 1.15rem; font-weight: 700; color: #ef4444;">20</span>
-                                <span style="font-size: 0.68rem; color: #ef4444; font-weight: 600;">↓ 3%</span>
-                            </div>
-                        </div>
-                        <div style="font-size: 0.68rem; color: #ef4444; display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: 2px;">
-                            <span>Filter</span> <i data-lucide="chevron-right" style="width: 12px; height: 12px;"></i>
-                        </div>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <!-- RIGHT SIDE PANEL: Vertical Stack of 'Out of Stock' & 'Low Stock' Widgets (Dual Scrolling) -->
-            <div style="display: flex; flex-direction: column; gap: 1.25rem; height: 100%; max-height: 780px; box-sizing: border-box; min-height: 0;">
-                <!-- 1. Out of Stock Alert Card (Red) with Dual Scrolling -->
-                <div class="glass-panel stock-alert-card-danger" style="padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); flex: 1; min-height: 0; height: calc(50% - 0.625rem); max-height: calc(50% - 0.625rem); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.65rem; flex-shrink: 0;">
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.25); display: flex; align-items: center; justify-content: center; color: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); flex-shrink: 0;">
-                                <i data-lucide="alert-triangle" style="width: 19px; height: 19px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h4 style="margin: 0; font-size: 1.05rem; color: var(--color-text-heading); font-weight: 700;">Out of Stock</h4>
-                                    <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">12</span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Real-time inventory alerts</p>
-                            </div>
-                        </div>
-                        <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dual-Scrolling Mini Table: Out of Stock (Auto & Wheel Scroll with locked height) -->
-                    <div class="dual-scroll-container" id="out-of-stock-scroll-container" style="flex: 1; min-height: 0; width: 100%; position: relative; overflow-y: auto;">
-                        <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
-                            <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                                <tr style="color: var(--color-text-muted); text-align: left;">
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${renderStockAlertRows([
-                                    { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
-                                    { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
-                                    { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
-                                    { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
-                                    { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
-                                    { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
-                                    { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
-                                    { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 },
-                                    // Duplicate loop for seamless continuous scrolling
-                                    { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
-                                    { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
-                                    { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
-                                    { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
-                                    { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
-                                    { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
-                                    { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
-                                    { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 }
-                                ], '#ef4444')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- 2. Low Stock Alert Card (Orange) with Dual Scrolling -->
-                <div class="glass-panel stock-alert-card-warning" style="padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); flex: 1; min-height: 0; height: calc(50% - 0.625rem); max-height: calc(50% - 0.625rem); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.65rem; flex-shrink: 0;">
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(245, 158, 11, 0.25); display: flex; align-items: center; justify-content: center; color: #f59e0b; box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); flex-shrink: 0;">
-                                <i data-lucide="alert-circle" style="width: 19px; height: 19px;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 0.55rem;">
-                                    <h4 style="margin: 0; font-size: 1.05rem; color: var(--color-text-heading); font-weight: 700;">Low Stock</h4>
-                                    <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">8</span>
-                                </div>
-                                <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Threshold alert (&lt; 10 units)</p>
-                            </div>
-                        </div>
-                        <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dual-Scrolling Mini Table: Low Stock (Auto & Wheel Scroll with locked height) -->
-                    <div class="dual-scroll-container" id="low-stock-scroll-container" style="flex: 1; min-height: 0; width: 100%; position: relative; overflow-y: auto;">
-                        <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
-                            <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                                <tr style="color: var(--color-text-muted); text-align: left;">
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
-                                    <th style="padding: 0.55rem 0.45rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${renderStockAlertRows([
-                                    { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
-                                    { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
-                                    { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
-                                    { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
-                                    { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
-                                    { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
-                                    { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
-                                    { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 },
-                                    // Duplicate loop for seamless continuous scrolling
-                                    { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
-                                    { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
-                                    { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
-                                    { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
-                                    { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
-                                    { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
-                                    { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
-                                    { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 }
-                                ], '#f59e0b')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    `;
-
-    // 4. BOTTOM HORIZONTAL LAYOUT: 'Site Visit & Service' (Renamed with Tags) + 'Quotation Pending'
     const siteVisitAndServiceData = [
         { type: 'Site Visit', date: '07 Oct 2026', time: '10:30 AM', customer: 'Luxury Villa Project', loc: 'Malappuram, Kerala', purpose: 'Pre-fabrication opening measurement', staff: 'Rajeesh Kumar', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
         { type: 'Service', date: '07 Oct 2026', time: '01:30 PM', customer: 'Arun Kumar', loc: 'Kozhikode, Kerala', purpose: 'Window Sash Vibration & Latch Alignment', staff: 'Mani Kangan', status: 'Approved', pillBg: '#064e3b', pillColor: '#6ee7b7' },
@@ -669,55 +521,13 @@ export function renderDashboard(state) {
         { id: 'Q-2026-006', customer: 'Green Valley Villa', loc: 'Wayanad, Kerala', date: '18 Jan 2026', amount: 72000, status: 'Draft', pillBg: 'rgba(245, 158, 11, 0.2)', pillColor: '#fbbf24' }
     ];
 
-    const bottomHorizontalLayoutHtml = `
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: stretch;">
+    // 3. MIDDLE SECTION: Quotation & Service (Left Column, 25% wider) + Stock Sections (Right Column)
+    const middleTwoColumnSectionHtml = `
+        <div class="dashboard-main-two-columns" style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 1.25rem; align-items: stretch; width: 100%; box-sizing: border-box; margin-bottom: 1.25rem;">
             
-            <!-- LEFT WIDGET: 'Site Visit & Service' with Type Badges & Dual Scrolling (Increased Vertical Space) -->
-            <div class="glass-panel" style="padding: 1.25rem 1.4rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
-                    <div style="display: flex; align-items: center; gap: 0.65rem;">
-                        <div style="width: 36px; height: 36px; border-radius: 8px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); flex-shrink: 0;">
-                            <i data-lucide="calendar" style="width: 19px; height: 19px;"></i>
-                        </div>
-                        <div>
-                            <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Site Visit & Service</h3>
-                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Customer site inspections & maintenance service tickets</p>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
-                        <button onclick="window.navigate('site_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Site Visits</button>
-                        <button onclick="window.navigate('service_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Services</button>
-                        <a href="javascript:void(0)" onclick="window.navigate('site_visit')" style="font-size: 0.78rem; color: var(--color-primary-light); display: inline-flex; align-items: center; gap: 3px; font-weight: 500; white-space: nowrap;">
-                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Dual-Scrolling Table Body for Site Visit & Service (Comfortable 315px height) -->
-                <div class="dual-scroll-container" id="site-visit-service-scroll-container" style="height: 315px; position: relative;">
-                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
-                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
-                            <tr style="color: var(--color-text-muted); text-align: left;">
-                                <th style="width: 95px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Type</th>
-                                <th style="width: 95px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
-                                <th style="width: 75px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Time</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Location</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Purpose / Issue</th>
-                                <th style="width: 90px; padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${renderSiteVisitAndServiceRows([...siteVisitAndServiceData, ...siteVisitAndServiceData])}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- RIGHT WIDGET: 'Quotation Pending' with Dual Scrolling (Comfortable 315px height) -->
-            <div class="glass-panel" style="padding: 1.25rem 1.4rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <!-- TOP ROW, LEFT: Quotation Pending -->
+            <div id="dashboard-quotation-pending-card" class="glass-panel dashboard-quotation-card" style="padding: 1.35rem 1.65rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 360px; height: 100%; box-sizing: border-box; grid-column: 1; grid-row: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 0.65rem;">
                         <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.2); display: flex; align-items: center; justify-content: center; color: #fbbf24;">
                             <i data-lucide="file-text" style="width: 19px; height: 19px;"></i>
@@ -740,17 +550,17 @@ export function renderDashboard(state) {
                     </div>
                 </div>
 
-                <!-- Dual-Scrolling Table Body for Pending Quotations (Comfortable 315px height) -->
-                <div class="dual-scroll-container" id="quotation-pending-scroll-container" style="height: 315px; position: relative;">
-                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
+                <!-- Dual-Scrolling Table Body for Pending Quotations -->
+                <div class="dual-scroll-container" id="quotation-pending-scroll-container" style="flex: 1; min-height: 250px; max-height: 275px; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem;">
                         <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
                             <tr style="color: var(--color-text-muted); text-align: left;">
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Quote ID</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Amount</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: center; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
-                                <th style="padding: 0.55rem 0.35rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Action</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Quote ID</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Amount</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: center; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
+                                <th style="padding: 0.65rem 0.55rem; font-weight: 600; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -760,14 +570,266 @@ export function renderDashboard(state) {
                 </div>
             </div>
 
+            <!-- TOP ROW, RIGHT: Out of Stock (Height slightly decreased to perfectly match Quotation Pending) -->
+            <div id="dashboard-out-of-stock-card" class="glass-panel stock-alert-card-danger dashboard-out-of-stock-card" style="padding: 1.35rem 1.45rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 360px; height: 100%; box-sizing: border-box; overflow: hidden; grid-column: 2; grid-row: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.25); display: flex; align-items: center; justify-content: center; color: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); flex-shrink: 0;">
+                            <i data-lucide="alert-triangle" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem;">
+                                <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Out of Stock</h4>
+                                <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">12</span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Real-time inventory alerts</p>
+                        </div>
+                    </div>
+                    <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
+                        View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                    </a>
+                </div>
+
+                <!-- Dual-Scrolling Mini Table: Out of Stock -->
+                <div class="dual-scroll-container" id="out-of-stock-scroll-container" style="flex: 1; min-height: 250px; max-height: 275px; width: 100%; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderStockAlertRows([
+                                ...outOfStockItems,
+                                ...outOfStockItems
+                            ], '#ef4444')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW, LEFT: Site Visit & Service -->
+            <div id="dashboard-site-visit-card" class="glass-panel dashboard-site-visit-card" style="padding: 1.35rem 1.65rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px; height: 100%; box-sizing: border-box; grid-column: 1; grid-row: 2;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 8px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); flex-shrink: 0;">
+                            <i data-lucide="calendar" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Site Visit & Service</h3>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Customer site inspections & maintenance service tickets</p>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                        <button onclick="window.navigate('site_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Site Visits</button>
+                        <button onclick="window.navigate('service_visit')" class="btn btn-secondary" style="height: 28px; min-width: 82px; padding: 0 10px; font-size: 0.74rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; box-sizing: border-box;">Services</button>
+                        <a href="javascript:void(0)" onclick="window.navigate('site_visit')" style="font-size: 0.78rem; color: var(--color-primary-light); display: inline-flex; align-items: center; gap: 3px; font-weight: 500; white-space: nowrap;">
+                            View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Dual-Scrolling Table Body for Site Visit & Service -->
+                <div class="dual-scroll-container" id="site-visit-service-scroll-container" style="flex: 1; min-height: 285px; max-height: 305px; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="width: 95px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Type</th>
+                                <th style="width: 95px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Date</th>
+                                <th style="width: 75px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Time</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Customer</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Location</th>
+                                <th style="padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Purpose / Issue</th>
+                                <th style="width: 90px; padding: 0.65rem 0.45rem; font-weight: 600; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderSiteVisitAndServiceRows([...siteVisitAndServiceData, ...siteVisitAndServiceData])}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW, RIGHT: Low Stock (Height adjusted to perfectly match Site Visit) -->
+            <div id="dashboard-low-stock-card" class="glass-panel stock-alert-card-warning dashboard-low-stock-card" style="padding: 1.35rem 1.45rem; border-radius: var(--radius-lg); position: relative; display: flex; flex-direction: column; min-height: 395px; height: 100%; box-sizing: border-box; overflow: hidden; grid-column: 2; grid-row: 2;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(245, 158, 11, 0.25); display: flex; align-items: center; justify-content: center; color: #f59e0b; box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); flex-shrink: 0;">
+                            <i data-lucide="alert-circle" style="width: 19px; height: 19px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem;">
+                                <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Low Stock</h4>
+                                <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">8</span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Threshold alert (&lt; 10 units)</p>
+                        </div>
+                    </div>
+                    <a href="javascript:void(0)" onclick="window.navigate('stock_manager')" style="font-size: 0.78rem; color: var(--color-primary-light); font-weight: 500; display: inline-flex; align-items: center; gap: 3px;">
+                        View All <i data-lucide="arrow-right" style="width: 13px; height: 13px;"></i>
+                    </a>
+                </div>
+
+                <!-- Dual-Scrolling Mini Table: Low Stock -->
+                <div class="dual-scroll-container" id="low-stock-scroll-container" style="flex: 1; min-height: 285px; max-height: 305px; width: 100%; position: relative; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; table-layout: fixed;">
+                        <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background-color: var(--table-sticky-header-bg);">
+                            <tr style="color: var(--color-text-muted); text-align: left;">
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 53%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Product</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 30%; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Category</th>
+                                <th style="padding: 0.65rem 0.5rem; font-weight: 600; width: 17%; text-align: right; position: sticky; top: 0; background-color: var(--table-sticky-header-bg); z-index: 20; border-bottom: 1px solid var(--glass-border); box-shadow: 0 1px 0 var(--glass-border);">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${renderStockAlertRows([
+                                ...lowStockItems,
+                                ...lowStockItems
+                            ], '#f59e0b')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
     `;
 
+    // 4. DELIVERY LOCATION MAP SECTION: Spans 100% Full Width of the Grid Above (Left edge aligns with Site Visit, Right edge aligns with Low Stock)
+    const deliveryMapSectionHtml = `
+        <div class="dashboard-delivery-map-section" style="width: 100%; box-sizing: border-box; margin-top: 0.5rem; margin-bottom: 1.25rem;">
+            <div class="glass-panel map-canvas-card" style="width: 100%; max-width: 100%; padding: 1.35rem 1.65rem; display: flex; flex-direction: column; box-sizing: border-box; border-radius: var(--radius-lg); position: relative; overflow: hidden;">
+                
+                <!-- Map Header -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; z-index: 5; flex-wrap: wrap; gap: 0.75rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--color-primary-subtle); display: flex; align-items: center; justify-content: center; color: var(--color-primary); box-shadow: 0 0 10px var(--color-primary-glow);">
+                            <i data-lucide="map-pin" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                                <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.2px;">Delivery Locations</h3>
+                                <span id="map-active-region-pill" style="font-size: 0.68rem; color: var(--color-primary); background: var(--color-primary-subtle); border: 1px solid var(--color-primary-border); padding: 1px 8px; border-radius: 9999px; font-weight: 600;">
+                                    Official All-India Map: Metropolitan & Logistics View
+                                </span>
+                            </div>
+                            <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">
+                                100% Politically accurate India map • Origin: PIN 673638
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Clean Status Badges -->
+                    <div style="display: flex; gap: 0.6rem; align-items: center; background: var(--color-bg-card); padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--glass-border); font-size: 0.72rem;">
+                        <span style="display: inline-flex; align-items: center; gap: 5px; color: var(--color-primary); font-weight: 500;">
+                            <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 8px var(--color-primary);"></span>
+                            Unified Delivery Pins
+                        </span>
+                        <span style="color: var(--color-text-muted); opacity: 0.4;">|</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px; color: #fbbf24; font-weight: 500;">
+                            <span style="width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b;"></span>
+                            Origin: PIN 673638
+                        </span>
+                    </div>
+                </div>
+
+                <!-- DELIVERY MAP & VERTICAL STATS SIDE-BY-SIDE ROW -->
+                <div class="delivery-map-content-row" style="display: flex; gap: 1.5rem; align-items: stretch; flex: 1; width: 100%; min-height: 500px; box-sizing: border-box;">
+                    
+                    <!-- 1. MAP EXPANSION (Left): Completely Fills the Available Space of its Container -->
+                    <div class="delivery-map-canvas-wrapper" style="position: relative; flex: 1; min-width: 0; height: 100%; min-height: 500px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-md); user-select: none;">
+                        ${createSmartZoomIndiaMapSvg()}
+                    </div>
+
+                    <!-- 2. STATS RELOCATION (Right): Vertically Stacked Statistic Cards Column Alongside Expanded Map -->
+                    <div id="mapDeliveryMetricsBar" class="map-delivery-metrics-bar vertical-stats-column" style="display: flex; flex-direction: column; gap: 0.85rem; width: 280px; flex-shrink: 0; justify-content: space-between; box-sizing: border-box; margin: 0; padding: 0; border: none; z-index: 10;">
+                        
+                        <!-- 1. Total Locations -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all 248 delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="map-pin" style="width: 14px; height: 14px; color: var(--color-primary-light); flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Total Locations</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--color-text-heading); line-height: 1.1;">248</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 12%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: var(--color-primary-light); display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>View</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 2. Active Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('active')" title="Click to filter active in-transit deliveries" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="truck" style="width: 14px; height: 14px; color: #10b981; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Active Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #10b981; line-height: 1.1;">186</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 18%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #10b981; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 3. Pending Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('pending')" title="Click to filter pending orders in dispatch queue" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="clock" style="width: 14px; height: 14px; color: #f59e0b; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Pending Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #f59e0b; line-height: 1.1;">42</span>
+                                    <span style="font-size: 0.7rem; color: #f59e0b; font-weight: 600;">↓ 6%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #f59e0b; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                        <!-- 4. Delayed Deliveries -->
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('delayed')" title="Click to filter delayed deliveries needing attention" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                            <div style="min-width: 0; overflow: hidden;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
+                                    <i data-lucide="alert-circle" style="width: 14px; height: 14px; color: #ef4444; flex-shrink: 0;"></i>
+                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Delayed Deliveries</span>
+                                </div>
+                                <div style="display: flex; align-items: baseline; gap: 0.45rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #ef4444; line-height: 1.1;">20</span>
+                                    <span style="font-size: 0.7rem; color: #ef4444; font-weight: 600;">↓ 3%</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #ef4444; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                                <span>Filter</span> <i data-lucide="chevron-right" style="width: 13px; height: 13px;"></i>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    `;
+
+    const bottomHorizontalLayoutHtml = middleTwoColumnSectionHtml;
+    const mainExpandedSectionHtml = deliveryMapSectionHtml;
+
     container.innerHTML = `
         ${topHeaderHtml}
+        ${adminResetBannerHtml}
         ${topHorizontalMetricsHtml}
-        ${mainExpandedSectionHtml}
-        ${bottomHorizontalLayoutHtml}
+        ${middleTwoColumnSectionHtml}
+        ${deliveryMapSectionHtml}
     `;
 
     // Initialize Interactive Features: Dual-Scrolling, Smart-Zoom, Live Clock & Modals
@@ -799,38 +861,43 @@ function initDashboardHeaderClock() {
     window._dashClockTimer = setInterval(updateClock, 1000);
 }
 
-// Helper: KPI card with Sparkline & Clickable Report Statement Navigation
+// Helper: KPI card with Sparkline & Clickable Report Statement Navigation (Strictly Uniform Height & Single Row)
 function createSparklineKpiCard(title, value, change, color, icon, sparklinePath, subtitle = '', yearlyText = '', route = '') {
     return `
-        <div class="glass-panel" 
+        <div class="glass-panel kpi-metric-card" 
              onclick="${route ? `window.navigate('${route}')` : ''}"
              title="${route ? `Click to view ${title} Detailed Statement & Report` : ''}"
              style="
-                 padding: 0.95rem 1.15rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; 
+                 padding: 0.85rem 1rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: stretch; 
                  position: relative; overflow: hidden; background: var(--color-bg-card); border: 1px solid var(--glass-border); 
                  cursor: ${route ? 'pointer' : 'default'}; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+                 height: 100%; min-height: 146px; box-sizing: border-box;
              " 
              onmouseover="this.style.transform='translateY(-3px)'; this.style.borderColor='${color}80'; this.style.boxShadow='var(--shadow-md), 0 0 16px ${color}30';" 
              onmouseout="this.style.transform='none'; this.style.borderColor='var(--glass-border)'; this.style.boxShadow='none';">
-            <div style="flex: 1;">
-                <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem;">
-                    <div style="width: 24px; height: 24px; border-radius: 6px; background: ${color}20; display: flex; align-items: center; justify-content: center; color: ${color};">
-                        <i data-lucide="${icon}" style="width: 14px; height: 14px;"></i>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem;">
+                        <div style="width: 24px; height: 24px; border-radius: 6px; background: ${color}20; display: flex; align-items: center; justify-content: center; color: ${color}; flex-shrink: 0;">
+                            <i data-lucide="${icon}" style="width: 14px; height: 14px;"></i>
+                        </div>
+                        <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${title}">${title}</span>
+                        <span style="font-size: 0.72rem; color: ${color}; font-weight: 700; margin-left: auto; flex-shrink: 0;">${change}</span>
                     </div>
-                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">${title}</span>
-                    <span style="font-size: 0.7rem; color: ${color}; font-weight: 700; margin-left: auto;">${change}</span>
+                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: -0.3px; line-height: 1.25; margin-bottom: 0.15rem;">${value}</div>
+                    <div style="font-size: 0.69rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">${subtitle || '&nbsp;'}</div>
+                    <div style="font-size: 0.71rem; color: var(--color-text-subtle); margin-top: 3px; font-weight: 500; min-height: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${yearlyText ? yearlyText : '<span style="visibility: hidden; user-select: none;">&nbsp;</span>'}
+                    </div>
                 </div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: -0.3px;">${value}</div>
-                ${subtitle ? `<div style="font-size: 0.68rem; color: var(--color-text-muted); margin-top: 2px;">${subtitle}</div>` : ''}
-                ${yearlyText ? `<div style="font-size: 0.72rem; color: var(--color-text-subtle); margin-top: 3px; font-weight: 500;">${yearlyText}</div>` : ''}
                 ${route ? `
-                    <div style="display: flex; align-items: center; gap: 3px; font-size: 0.66rem; color: ${color}; margin-top: 5px; font-weight: 600; opacity: 0.95;">
+                    <div style="display: flex; align-items: center; gap: 3px; font-size: 0.68rem; color: ${color}; margin-top: 0.45rem; font-weight: 600; opacity: 0.95;">
                         <span>Click for Statement</span>
                         <i data-lucide="chevron-right" style="width: 11px; height: 11px;"></i>
                     </div>
                 ` : ''}
             </div>
-            <div style="width: 65px; height: 32px; margin-left: 0.5rem; opacity: 0.85;">
+            <div style="width: 52px; height: 32px; margin-left: 0.5rem; opacity: 0.85; flex-shrink: 0; align-self: center;">
                 <svg viewBox="0 0 100 32" style="width: 100%; height: 100%; overflow: visible;">
                     <path d="${sparklinePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" />
                     <circle cx="100" cy="4" r="3.5" fill="${color}" />
@@ -986,9 +1053,9 @@ function createSmartZoomIndiaMapSvg() {
         { name: 'ARUNACHAL PRADESH', x: 550, y: 224 }
     ];
 
-    // Default Full India ViewBox: 0 0 612 696 matching official India map
+    // Default Full India ViewBox: 25 10 550 660 with optimized ~15% default zoom and southern clearance (Kerala, Tamil Nadu, Kanyakumari)
     return `
-        <svg id="india-3d-map-svg" ondblclick="window.handleIndiaMapDoubleClick(event)" viewBox="0 0 612 696" style="width: 100%; height: 100%; max-height: 580px; filter: drop-shadow(0 15px 35px rgba(0,0,0,0.65)); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
+        <svg id="india-3d-map-svg" ondblclick="window.handleIndiaMapDoubleClick(event)" viewBox="25 10 550 660" style="width: 100%; height: 100%; min-height: 500px; max-height: 580px; object-fit: contain; filter: drop-shadow(0 15px 35px rgba(0,0,0,0.65)); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
             <defs>
                 <linearGradient id="indiaStateGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="var(--map-state-fill-start)" />
@@ -1364,7 +1431,7 @@ function setupDashboardModals(state) {
         window.dashboardMapCurrentZoom = mode;
 
         if (mode === 'all_india') {
-            svg.setAttribute('viewBox', '0 0 612 696');
+            svg.setAttribute('viewBox', '25 10 550 660');
             if (smartBtn) smartBtn.classList.remove('active');
             if (allBtn) allBtn.classList.add('active');
             if (pill) {
@@ -1508,7 +1575,7 @@ function setupDashboardModals(state) {
 
             // Clamp inside SVG frame
             targetX = Math.max(-10, Math.min(612 - targetW + 10, targetX));
-            targetY = Math.max(-10, Math.min(696 - targetH + 10, targetY));
+            targetY = Math.max(-15, Math.min(735 - targetH + 10, targetY));
 
             window.animateSvgViewBox(svg, [Math.round(targetX), Math.round(targetY), targetW, targetH], 600, () => {
                 // Enhance town labels
@@ -1538,7 +1605,7 @@ function setupDashboardModals(state) {
             let targetY = clickY - targetH / 2;
 
             targetX = Math.max(-10, Math.min(612 - targetW + 10, targetX));
-            targetY = Math.max(-10, Math.min(696 - targetH + 10, targetY));
+            targetY = Math.max(-15, Math.min(735 - targetH + 10, targetY));
 
             window.animateSvgViewBox(svg, [Math.round(targetX), Math.round(targetY), targetW, targetH], 650, () => {
                 // Prominently reveal town-level details, PIN codes, order counts
@@ -1565,7 +1632,7 @@ function setupDashboardModals(state) {
 
         } else {
             // STEP 3: Final Double-Click -> Reset / Full Zoom-Out to Default Framed View
-            window.animateSvgViewBox(svg, [0, 0, 612, 696], 650, () => {
+            window.animateSvgViewBox(svg, [25, 10, 550, 660], 650, () => {
                 document.querySelectorAll('.town-main-name').forEach(t => {
                     t.setAttribute('font-size', '3.6');
                     t.style.opacity = '0.5';

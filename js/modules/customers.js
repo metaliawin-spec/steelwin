@@ -301,6 +301,7 @@ export function renderAddCustomerFullScreen(state) {
                                 </label>
                                 <input type="text" id="cust-name" required placeholder="e.g. Green Valley Residency / Dr. Arun Kumar" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                             `}
+                            <div id="cust-duplicate-alert" style="display: none; margin-top: 0.5rem; padding: 7px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.4); font-size: 0.8rem; color: #fbbf24; align-items: center; gap: 8px;"></div>
                         </div>
 
                         <!-- Mobile Phone -->
@@ -462,9 +463,21 @@ export function renderAddCustomerFullScreen(state) {
             window.UniversalCustomerSearch.register('cust-identity-search', {
                 onSelect: (cust) => {
                     window.populateCustomerIdentity(cust);
+                    const alertBox = document.getElementById('cust-duplicate-alert');
+                    if (alertBox && cust && cust.id) {
+                        alertBox.style.display = 'flex';
+                        alertBox.innerHTML = `
+                            <span style="font-size: 1.1rem;">⚠️</span>
+                            <div style="flex: 1;">
+                                <strong>Existing Customer Selected:</strong> Record for <strong>${cust.name}</strong> (#${cust.id}) loaded. Saving will update this customer without creating a duplicate.
+                            </div>
+                        `;
+                    }
                 },
                 onClear: () => {
                     window.clearCustomerIdentity();
+                    const alertBox = document.getElementById('cust-duplicate-alert');
+                    if (alertBox) alertBox.style.display = 'none';
                 }
             });
         }
