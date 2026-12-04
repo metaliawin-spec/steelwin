@@ -2,13 +2,10 @@
   "version": 2,
   "installCommand": "npm install --omit=dev",
   "buildCommand": "npm run bundle",
+  "outputDirectory": ".",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index.js"
-    },
-    {
-      "source": "/((?!api/|css/|js/|favicon\\.svg|.*\\.[a-zA-Z0-9]+$).*)",
+      "source": "/((?!css/|js/|favicon\\.svg|.*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
     }
   ]
