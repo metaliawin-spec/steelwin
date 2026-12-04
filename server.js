@@ -20,19 +20,22 @@ function buildBundle() {
     }
 }
 
-// Initial bundle
-buildBundle();
+const IS_VERCEL = Boolean(process.env.VERCEL);
 
-// Watch js files for development auto-bundling
-try {
-    fs.watch(path.join(__dirname, 'js'), { recursive: true }, (eventType, filename) => {
-        if (filename && filename !== 'bundle.js' && filename.endsWith('.js')) {
-            console.log(`File change detected (${filename}), rebundling...`);
-            buildBundle();
-        }
-    });
-} catch (e) {
-    // Watch recursive might not be supported on all environments
+// Initial bundle & file watcher (local development only; skipped in Vercel serverless runtime)
+if (!IS_VERCEL && require.main === module) {
+    buildBundle();
+
+    try {
+        fs.watch(path.join(__dirname, 'js'), { recursive: true }, (eventType, filename) => {
+            if (filename && filename !== 'bundle.js' && filename.endsWith('.js')) {
+                console.log(`File change detected (${filename}), rebundling...`);
+                buildBundle();
+            }
+        });
+    } catch (e) {
+        // Watch recursive might not be supported on all environments
+    }
 }
 
 const mimeTypes = {
@@ -56,14 +59,21 @@ const mimeTypes = {
 };
 
 // --- ACCOUNTS CONFIGURATION PERSISTENCE & API LOGIC ---
-const CONFIG_FILE = path.join(__dirname, 'data', 'accounts_configurations.json');
-const DEFAULT_CONFIG_FILE = path.join(__dirname, 'data', 'default_accounts_configurations.json');
-const RBAC_FILE = path.join(__dirname, 'data', 'rbac_roles_permissions.json');
-const LEADS_FILE = path.join(__dirname, 'data', 'leads.json');
-const META_CONFIG_FILE = path.join(__dirname, 'data', 'meta_webhook_config.json');
-const ADMIN_CREDENTIALS_FILE = path.join(__dirname, 'data', 'admin_credentials.json');
-const EMPLOYEES_FILE = path.join(__dirname, 'data', 'employees.json');
-const USERS_FILE = path.join(__dirname, 'data', 'users.json');
+const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'steelwin-data') : path.join(__dirname, 'data');
+try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+} catch (e) {}
+
+const CONFIG_FILE = path.join(DATA_DIR, 'accounts_configurations.json');
+const DEFAULT_CONFIG_FILE = fs.existsSync(path.join(__dirname, 'data', 'default_accounts_configurations.json'))
+    ? path.join(__dirname, 'data', 'default_accounts_configurations.json')
+    : path.join(DATA_DIR, 'default_accounts_configurations.json');
+const RBAC_FILE = path.join(DATA_DIR, 'rbac_roles_permissions.json');
+const LEADS_FILE = path.join(DATA_DIR, 'leads.json');
+const META_CONFIG_FILE = path.join(DATA_DIR, 'meta_webhook_config.json');
+const ADMIN_CREDENTIALS_FILE = path.join(DATA_DIR, 'admin_credentials.json');
+const EMPLOYEES_FILE = path.join(DATA_DIR, 'employees.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
 function loadEmployeesData() {
     try {
@@ -109,9 +119,9 @@ function saveUsersData(data) {
     }
 }
 
-const SALES_RETURNS_FILE = path.join(__dirname, 'data', 'sales_returns.json');
-const PURCHASE_RETURNS_FILE = path.join(__dirname, 'data', 'purchase_returns.json');
-const CUSTOMER_LEDGER_FILE = path.join(__dirname, 'data', 'customer_ledger.json');
+const SALES_RETURNS_FILE = path.join(DATA_DIR, 'sales_returns.json');
+const PURCHASE_RETURNS_FILE = path.join(DATA_DIR, 'purchase_returns.json');
+const CUSTOMER_LEDGER_FILE = path.join(DATA_DIR, 'customer_ledger.json');
 
 function loadSalesReturnsData() {
     try {
@@ -177,7 +187,7 @@ function saveCustomerLedgerData(data) {
 }
 
 // --- PASSWORD RESET & WHATSAPP INTEGRATION PERSISTENCE ---
-const PASSWORD_RESET_REQUESTS_FILE = path.join(__dirname, 'data', 'password_reset_requests.json');
+const PASSWORD_RESET_REQUESTS_FILE = path.join(DATA_DIR, 'password_reset_requests.json');
 
 function loadPasswordResetRequests() {
     try {
@@ -202,7 +212,7 @@ function savePasswordResetRequests(data) {
 }
 
 // --- WARRANTY CARD TEMPLATES & AUTOMATION PERSISTENCE ---
-const WARRANTY_TEMPLATES_FILE = path.join(__dirname, 'data', 'warranty_templates.json');
+const WARRANTY_TEMPLATES_FILE = path.join(DATA_DIR, 'warranty_templates.json');
 
 function getDefaultWarrantyTemplates() {
     return {
@@ -348,7 +358,7 @@ function saveWarrantyTemplates(data) {
 }
 
 // --- FIND DXF LIBRARY & IMAGE-TO-DXF MATCHING PERSISTENCE ---
-const DXF_LIBRARY_FILE = path.join(__dirname, 'data', 'dxf_library.json');
+const DXF_LIBRARY_FILE = path.join(DATA_DIR, 'dxf_library.json');
 
 function loadDxfLibrary() {
     try {
@@ -1638,7 +1648,7 @@ const server = http.createServer(async (req, res) => {
                     try {
                         writeEmptyArray(EMPLOYEES_FILE);
                         saveUsersData({});
-                        const pwdResetFile = path.join(__dirname, 'data', 'password_reset_requests.json');
+                        const pwdResetFile = path.join(DATA_DIR, 'password_reset_requests.json');
                         writeEmptyArray(pwdResetFile);
                         try {
                             const rbacData = loadRbacData();
