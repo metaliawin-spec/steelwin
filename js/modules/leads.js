@@ -181,7 +181,7 @@ function renderFullPageLeadForm(lead = null) {
     const currentSource = isEdit ? (lead.source || 'Direct Walk-in') : 'Direct Walk-in';
     const currentTimeline = isEdit ? (lead.expectedTimeline || 'Immediate (1-2 Weeks)') : 'Immediate (1-2 Weeks)';
     const currentBudget = isEdit ? (lead.estimatedBudget || 150000) : 150000;
-    const currentAssigned = isEdit ? (lead.assignedTo || 'Rohit Sharma (Sales)') : 'Rohit Sharma (Sales)';
+    const currentAssigned = isEdit ? (lead.assignedTo || '') : '';
     const currentNotes = isEdit ? (lead.notes || '') : '';
     const selectedProducts = isEdit ? (lead.products || []) : [];
 
@@ -223,7 +223,7 @@ function renderFullPageLeadForm(lead = null) {
         </div>
 
         <!-- 2-Column Responsive Form Layout -->
-        <form id="leadCreationForm" onsubmit="event.preventDefault(); window.submitLeadForm('${isEdit ? lead.id : ''}');">
+        <form autocomplete="off" id="leadCreationForm" onsubmit="event.preventDefault(); window.submitLeadForm('${isEdit ? lead.id : ''}');">
             <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.5rem; align-items: start;">
                 
                 <!-- Left Column: Customer & Site Coordinates -->
@@ -244,7 +244,7 @@ function renderFullPageLeadForm(lead = null) {
                                 <div style="position: relative;">
                                     <i data-lucide="user" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
                                     <input type="text" id="lead_name" value="${escapeHtml(currentName)}" required placeholder="e.g. Dr. Faizal Rahman or Skyline Builders" 
-                                           autocomplete="off"
+                                           autocomplete="new-password"
                                            oninput="window.handleLeadNameAutocomplete(this.value)"
                                            onfocus="window.handleLeadNameAutocomplete(this.value)"
                                            style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
@@ -263,7 +263,7 @@ function renderFullPageLeadForm(lead = null) {
                                     </label>
                                     <div style="position: relative;">
                                         <i data-lucide="phone" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #22c55e;"></i>
-                                        <input type="tel" id="lead_phone" value="${escapeHtml(currentPhone)}" required placeholder="+91 9847 112 233" 
+                                        <input autocomplete="new-password" type="tel" id="lead_phone" value="${escapeHtml(currentPhone)}" required placeholder="+91 9847 112 233" 
                                                oninput="window.validateLeadPhone(this.value)"
                                                style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
                                     </div>
@@ -276,7 +276,7 @@ function renderFullPageLeadForm(lead = null) {
                                     </label>
                                     <div style="position: relative;">
                                         <i data-lucide="mail" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                                        <input type="email" id="lead_email" value="${escapeHtml(currentEmail)}" placeholder="client@example.com" 
+                                        <input autocomplete="new-password" type="email" id="lead_email" value="${escapeHtml(currentEmail)}" placeholder="client@example.com" 
                                                style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
                                     </div>
                                 </div>
@@ -287,7 +287,7 @@ function renderFullPageLeadForm(lead = null) {
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.4rem;">
                                     Full Address / Site Location
                                 </label>
-                                <textarea id="lead_address" rows="2" placeholder="e.g. Villa 14, Hilltop Enclave, Wayanad Road"
+                                <textarea autocomplete="new-password" id="lead_address" rows="2" placeholder="e.g. Villa 14, Hilltop Enclave, Wayanad Road"
                                           style="width: 100%; padding: 0.65rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.9rem; resize: vertical;">${escapeHtml(currentAddress)}</textarea>
                             </div>
 
@@ -346,22 +346,34 @@ function renderFullPageLeadForm(lead = null) {
                                 </label>
                                 <div style="position: relative;">
                                     <span style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: #34d399; font-weight: 700;">₹</span>
-                                    <input type="number" id="lead_budget" value="${currentBudget}" step="5000" min="0" placeholder="150000"
+                                    <input autocomplete="new-password" type="number" id="lead_budget" value="${currentBudget}" step="5000" min="0" placeholder="150000"
                                            style="width: 100%; padding: 0.65rem 0.85rem 0.65rem 2.2rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.92rem;" />
                                 </div>
                             </div>
                         </div>
 
-                        <div style="margin-top: 1rem;">
-                            <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.4rem;">
-                                Assigned Sales Executive
-                            </label>
-                            <select id="lead_assigned" style="width: 100%; padding: 0.65rem 0.85rem; background: #0f172a; border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.9rem;">
-                                <option value="Rohit Sharma (Sales)" ${currentAssigned === 'Rohit Sharma (Sales)' ? 'selected' : ''}>Rohit Sharma (Sales Executive)</option>
-                                <option value="Anshid (Projects Lead)" ${currentAssigned === 'Anshid (Projects Lead)' ? 'selected' : ''}>Anshid (Projects Lead)</option>
-                                <option value="Shamsudheen V.K. (Director)" ${currentAssigned === 'Shamsudheen V.K. (Director)' ? 'selected' : ''}>Shamsudheen V.K. (Director / Super Admin)</option>
-                            </select>
-                        </div>
+                        ${(() => {
+    const salesExecs = typeof window.getEligibleSalesExecutives === 'function' ? window.getEligibleSalesExecutives(Store && Store.state) : [];
+    return `
+        <div style="margin-top: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem;">
+                <label style="font-size: 0.85rem; font-weight: 600; color: #e2e8f0;">
+                    Assign Sales Executive
+                </label>
+                <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 500;">
+                    HR Permission Filtered
+                </span>
+            </div>
+            <select id="lead_assigned" style="width: 100%; padding: 0.65rem 0.85rem; background: #0f172a; border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.9rem;">
+                <option value="">-- Select Sales Executive --</option>
+                ${salesExecs.map(s => `<option value="${s.name}" ${currentAssigned === s.name ? 'selected' : ''}>${s.name} (${s.role || 'Sales'}${s.department ? ' • ' + s.department : ''})</option>`).join('')}
+            </select>
+            <p style="margin: 4px 0 0; font-size: 0.72rem; color: #94a3b8;">
+                Staff members added in HR module with active Sales module permissions.
+            </p>
+        </div>
+    `;
+})()}
                     </div>
 
                     <!-- Notes / Admin Remarks Card -->
@@ -369,7 +381,7 @@ function renderFullPageLeadForm(lead = null) {
                         <h3 style="margin: 0 0 1rem; font-size: 1.05rem; font-weight: 600; color: #f8fafc; display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;">
                             <i data-lucide="file-text" style="width: 18px; height: 18px; color: #a855f7;"></i> Notes & Technical Remarks
                         </h3>
-                        <textarea id="lead_notes" rows="3" placeholder="Enter special architectural preferences, elevation specifications, site visit notes, glass specifications, or customer constraints..."
+                        <textarea autocomplete="new-password" id="lead_notes" rows="3" placeholder="Enter special architectural preferences, elevation specifications, site visit notes, glass specifications, or customer constraints..."
                                   style="width: 100%; padding: 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: white; font-size: 0.9rem; resize: vertical;">${escapeHtml(currentNotes)}</textarea>
                     </div>
 
@@ -638,10 +650,13 @@ window.openNewLeadForm = () => {
     window.leadViewMode = 'create';
     window.activeEditingLead = null;
     window.tempUploadedLeadFiles = [];
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('leads', { view: 'create' });
+    }
     if (Store && typeof Store.notify === 'function') {
         Store.notify();
     } else {
-        window.navigate('leads');
+        window.navigate('leads', { preserveHash: true });
     }
 };
 
@@ -654,10 +669,13 @@ window.openEditLeadForm = (leadId) => {
     window.leadViewMode = 'edit';
     window.activeEditingLead = lead;
     window.tempUploadedLeadFiles = lead.attachments ? [...lead.attachments] : [];
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('leads', { view: 'edit', id: leadId });
+    }
     if (Store && typeof Store.notify === 'function') {
         Store.notify();
     } else {
-        window.navigate('leads');
+        window.navigate('leads', { preserveHash: true });
     }
 };
 
@@ -665,10 +683,13 @@ window.cancelLeadForm = () => {
     window.leadViewMode = 'list';
     window.activeEditingLead = null;
     window.tempUploadedLeadFiles = [];
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('leads', {});
+    }
     if (Store && typeof Store.notify === 'function') {
         Store.notify();
     } else {
-        window.navigate('leads');
+        window.navigate('leads', { preserveHash: true });
     }
 };
 
@@ -845,7 +866,7 @@ window.submitLeadForm = async (editLeadId = '') => {
         source: sourceInput ? sourceInput.value : 'Direct Walk-in',
         expectedTimeline: timelineInput ? timelineInput.value : 'Immediate (1-2 Weeks)',
         estimatedBudget: budgetInput ? Number(budgetInput.value) || 150000 : 150000,
-        assignedTo: assignedInput ? assignedInput.value : 'Rohit Sharma (Sales)',
+        assignedTo: assignedInput ? assignedInput.value : '',
         notes: notesInput ? notesInput.value.trim() : '',
         products: products,
         attachments: [...window.tempUploadedLeadFiles]
@@ -899,20 +920,20 @@ function renderLeadsList(leads) {
     });
 
     listWrapper.innerHTML = `
+        <div style="display: flex; align-items: center; margin-bottom: 0.85rem; width: 100%;">
+            <button type="button" class="compact-back-btn" onclick="window.navigate('dashboard')" title="Back to Dashboard">
+                <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+            </button>
+        </div>
         <!-- Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
             <div>
-                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                    <span style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--color-primary); letter-spacing: 0.05em; background: rgba(56, 189, 248, 0.1); padding: 2px 8px; border-radius: 4px;">
-                        CRM & Sales Pipeline
-                    </span>
-                    <span style="font-size: 0.75rem; color: #22c55e; background: rgba(34, 197, 94, 0.1); padding: 2px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="width: 6px; height: 6px; border-radius: 50%; background: #22c55e; animation: pulse 2s infinite;"></span> Meta Webhook Active
-                    </span>
-                </div>
-                <h1 style="margin: 0; font-size: 1.75rem; font-weight: 700; color: #f8fafc;">Leads & CRM Pipeline</h1>
+                <h1 style="margin: 0; font-size: 1.75rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 0.65rem;">
+                    <i data-lucide="users" class="module-title-icon" style="width: 26px; height: 26px; color: var(--color-primary); flex-shrink: 0;"></i>
+                    Leads
+                </h1>
                 <p style="margin: 0.25rem 0 0; color: var(--color-text-muted); font-size: 0.88rem;">
-                    Capture, qualify, and convert potential customers into Quotations & Confirmed Fabrication Orders.
+                    Manage potential client leads and conversions into Quotations & Orders.
                 </p>
             </div>
             
@@ -963,7 +984,7 @@ function renderLeadsList(leads) {
             <!-- Search Bar -->
             <div style="position: relative; flex: 1; max-width: 380px; min-width: 240px;">
                 <i data-lucide="search" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--color-text-muted);"></i>
-                <input type="text" value="${escapeHtml(window.leadSearchQuery)}" placeholder="Search by customer name, phone, city, or ID..." 
+                <input autocomplete="new-password" type="text" value="${escapeHtml(window.leadSearchQuery)}" placeholder="Search by customer name, phone, city, or ID..." 
                        oninput="window.setLeadSearchQuery(this.value)"
                        style="width: 100%; padding: 0.5rem 0.85rem 0.5rem 2.35rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 6px); color: white; font-size: 0.86rem;" />
             </div>
@@ -1187,7 +1208,7 @@ window.toggleLeadRowActions = (leadId, btn, event) => {
             <i data-lucide="edit" style="width: 14px; height: 14px; color: #fbbf24; margin-right: 8px;"></i> Edit Details
         </button>
 
-        <button type="button" onclick="window.convertLeadToQuotation('${leadId}'); window.closeLeadDropdown();" class="btn" 
+        <button type="button" onclick="window.openConvertLeadConfirmationModal('${leadId}'); window.closeLeadDropdown();" class="btn" 
                 style="justify-content: flex-start; font-size: 0.82rem; padding: 0.5rem 0.65rem; background: transparent; color: #34d399; font-weight: 600; border-radius: 6px;"
                 onmouseover="this.style.background='rgba(52, 211, 153, 0.12)'" onmouseout="this.style.background='transparent'">
             <i data-lucide="file-text" style="width: 14px; height: 14px; color: #34d399; margin-right: 8px;"></i> Convert to Quotation
@@ -1199,6 +1220,12 @@ window.toggleLeadRowActions = (leadId, btn, event) => {
                 style="justify-content: flex-start; font-size: 0.82rem; padding: 0.5rem 0.65rem; background: transparent; color: #ef4444; border-radius: 6px;"
                 onmouseover="this.style.background='rgba(239, 68, 68, 0.12)'" onmouseout="this.style.background='transparent'">
             <i data-lucide="x-circle" style="width: 14px; height: 14px; color: #ef4444; margin-right: 8px;"></i> Mark as Lost / Archive
+        </button>
+
+        <button type="button" onclick="window.promptDeleteLead('${leadId}'); window.closeLeadDropdown();" class="btn" 
+                style="justify-content: flex-start; font-size: 0.82rem; padding: 0.5rem 0.65rem; background: transparent; color: #f87171; border-radius: 6px;"
+                onmouseover="this.style.background='rgba(239, 68, 68, 0.18)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px; color: #ef4444; margin-right: 8px;"></i> Delete Lead
         </button>
     `;
 
@@ -1214,6 +1241,25 @@ window.closeLeadDropdown = () => {
     const dropdown = document.getElementById('lead-row-actions-dropdown');
     if (dropdown) dropdown.remove();
     window.removeEventListener('click', window.closeLeadDropdown);
+};
+
+window.promptDeleteLead = (leadId) => {
+    const store = window.Store || Store;
+    const lead = (store.state.leads || []).find(l => l.id === leadId);
+    const leadName = lead ? lead.name : leadId;
+
+    if (!confirm(`Are you sure you want to delete lead "${leadName}"? This action cannot be undone.`)) return;
+
+    const idx = (store.state.leads || []).findIndex(l => l.id === leadId);
+    if (idx >= 0) {
+        store.state.leads.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        try {
+            fetch('/api/leads/' + leadId, { method: 'DELETE' }).catch(() => {});
+        } catch (e) {}
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Lead "${leadName}" deleted.`);
+    }
 };
 
 // =============================================================================
@@ -1365,7 +1411,7 @@ window.openLeadStageTransitionModal = (leadId, preselectedStage = null) => {
                     <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.4rem;">
                         Activity / Transition Notes (Optional)
                     </label>
-                    <input type="text" id="stage_transition_notes" placeholder="e.g., Telecon completed with client; site visit requested" 
+                    <input autocomplete="new-password" type="text" id="stage_transition_notes" placeholder="e.g., Telecon completed with client; site visit requested" 
                            style="width: 100%; padding: 0.65rem 0.85rem; background: rgba(0,0,0,0.35); border: 1px solid var(--glass-border); border-radius: 8px; color: white; font-size: 0.88rem;" />
                 </div>
 
@@ -1645,7 +1691,7 @@ function renderLeadDetailsDrawer(lead) {
                         </div>
                         <div>
                             <strong style="color: #94a3b8; font-size: 0.76rem; text-transform: uppercase; display: block; margin-bottom: 2px;">Assigned Representative:</strong>
-                            <span style="color: #f8fafc;">${escapeHtml(lead.assignedTo || 'Rohit Sharma (Sales)')}</span>
+                            <span style="color: #f8fafc;">${escapeHtml(lead.assignedTo || '')}</span>
                         </div>
                     </div>
                     ${lead.notes ? `
@@ -1725,7 +1771,7 @@ function renderLeadDetailsDrawer(lead) {
                     <button type="button" class="btn btn-secondary" onclick="window.openEditLeadForm('${lead.id}'); window.closeLeadDetails();" style="padding: 0.65rem 1.25rem; font-size: 0.86rem; display: inline-flex; align-items: center; gap: 6px;">
                         <i data-lucide="edit" style="width: 14px; height: 14px; color: #fbbf24;"></i> Edit Details
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="window.convertLeadToQuotation('${lead.id}'); window.closeLeadDetails();" style="padding: 0.65rem 1.45rem; font-size: 0.86rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(52, 211, 153, 0.35); background: #10b981;">
+                    <button type="button" class="btn btn-primary" onclick="window.openConvertLeadConfirmationModal('${lead.id}'); window.closeLeadDetails();" style="padding: 0.65rem 1.45rem; font-size: 0.86rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(52, 211, 153, 0.35); background: #10b981;">
                         <i data-lucide="file-text" style="width: 15px; height: 15px;"></i> Convert to Quotation
                     </button>
                 </div>
@@ -1756,15 +1802,17 @@ window.convertLeadToQuotation = async (leadId) => {
         await store.updateLeadStatus(leadId, 'Converted', 'Lead converted to formal Quotation');
     }
 
-    // Call quotation pre-filler
-    if (typeof window.initQuotationFromLead === 'function') {
-        window.initQuotationFromLead(lead);
-    } else {
-        // Fallback navigate
-        if (typeof window.navigate === 'function') window.navigate('quotations');
-    }
+    // Direct navigation to Calculation Quotation (calc_detailed) with prefilled customer and advance to Step 2
+    store.state.currentView = 'calc_detailed';
+    store.state.calcTab = 'quotation';
+    if (!store.state.quoteStudio) store.state.quoteStudio = { step: 'info', currentWindow: null, items: [] };
+    store.state.quoteStudio.customer = lead.name;
+    store.state.quoteStudio.step = 'editor';
+    store.notify();
 
-    showLeadToast(`Lead ${lead.id} successfully converted! Customer & requirements loaded into Quotation builder.`);
+    if (typeof showLeadToast === 'function') {
+        showLeadToast(`Lead ${lead.id} converted! Customer ${lead.name} loaded into Quotation Window Studio.`);
+    }
 };
 
 // =============================================================================
@@ -1772,6 +1820,9 @@ window.convertLeadToQuotation = async (leadId) => {
 // =============================================================================
 window.openMetaModal = async () => {
     window.metaModalOpen = true;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('leads', { tab: 'meta-webhook' });
+    }
     try {
         const res = await fetch('/api/leads/meta-config');
         if (res.ok) {
@@ -1785,6 +1836,9 @@ window.openMetaModal = async () => {
 
 window.closeMetaModal = () => {
     window.metaModalOpen = false;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('leads', {});
+    }
     if (Store && typeof Store.notify === 'function') Store.notify();
 };
 
@@ -1848,14 +1902,14 @@ function renderMetaConfigModal() {
                     <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">
                         Meta Page ID
                     </label>
-                    <input type="text" id="meta_page_id" value="${escapeHtml(cfg.pageId || '')}" 
+                    <input autocomplete="new-password" type="text" id="meta_page_id" value="${escapeHtml(cfg.pageId || '')}" 
                            style="width: 100%; padding: 0.55rem 0.75rem; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.85rem;" />
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">
                         Lead Gen Form ID
                     </label>
-                    <input type="text" id="meta_form_id" value="${escapeHtml(cfg.formId || '')}" 
+                    <input autocomplete="new-password" type="text" id="meta_form_id" value="${escapeHtml(cfg.formId || '')}" 
                            style="width: 100%; padding: 0.55rem 0.75rem; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.85rem;" />
                 </div>
             </div>
@@ -1865,14 +1919,14 @@ function renderMetaConfigModal() {
                     <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">
                         Webhook Verify Token
                     </label>
-                    <input type="text" id="meta_verify_token" value="${escapeHtml(cfg.verifyToken || '')}" 
+                    <input autocomplete="new-password" type="text" id="meta_verify_token" value="${escapeHtml(cfg.verifyToken || '')}" 
                            style="width: 100%; padding: 0.55rem 0.75rem; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.85rem;" />
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">
                         Page Access Token (Graph API)
                     </label>
-                    <input type="password" id="meta_access_token" value="${escapeHtml(cfg.pageAccessToken || '')}" 
+                    <input autocomplete="new-password" type="password" id="meta_access_token" value="${escapeHtml(cfg.pageAccessToken || '')}" 
                            style="width: 100%; padding: 0.55rem 0.75rem; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.85rem;" />
                 </div>
             </div>
@@ -1883,7 +1937,7 @@ function renderMetaConfigModal() {
                     Webhook Callback URL (Paste into Meta App Dashboard)
                 </label>
                 <div style="display: flex; gap: 0.5rem;">
-                    <input type="text" readonly value="${window.location.origin}/api/webhooks/meta" 
+                    <input autocomplete="new-password" type="text" readonly value="${window.location.origin}/api/webhooks/meta" 
                            id="metaWebhookUrlField"
                            style="width: 100%; padding: 0.55rem 0.75rem; background: rgba(0,0,0,0.6); border: 1px solid var(--glass-border); border-radius: 6px; color: #38bdf8; font-family: monospace; font-size: 0.82rem;" />
                     <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('metaWebhookUrlField').value); showLeadToast('Webhook URL copied to clipboard!');" style="white-space: nowrap; font-size: 0.8rem; padding: 0.55rem 0.85rem;">
@@ -2033,3 +2087,104 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
+
+
+// =========================================================================
+// LEADS ENHANCEMENTS: HR PERMISSION FILTER & CENTERED CONVERT MODAL
+// =========================================================================
+
+window.getEligibleSalesExecutives = function(state) {
+    const store = window.Store || Store;
+    const staffList = (state && state.staff) || (store && store.state && store.state.staff) || [];
+    return staffList.filter(s => {
+        if (s.status === 'Resigned' || s.isResigned) return false;
+        if (s.isSuperAdmin) return true;
+        const role = (s.role || s.designation || '').toLowerCase();
+        const dept = (s.department || '').toLowerCase();
+        if (role.includes('sales') || dept.includes('sales') || dept.includes('crm')) return true;
+        if (s.permissions) {
+            if (typeof s.permissions === 'object' && !Array.isArray(s.permissions)) {
+                if (s.permissions.sales || s.permissions.leads) return true;
+            } else if (Array.isArray(s.permissions)) {
+                if (s.permissions.includes('sales') || s.permissions.includes('leads') || s.permissions.includes('ALL_PERMISSIONS')) return true;
+            }
+        }
+        return false;
+    });
+};
+
+window.reassignLead = function(leadId, newAssigned) {
+    const store = window.Store || Store;
+    const leads = (store && store.state && store.state.leads) || [];
+    const lead = leads.find(l => l.id === leadId);
+    if (lead) {
+        lead.assignedTo = newAssigned || '';
+        store.notify();
+        if (typeof showLeadToast === 'function') {
+            showLeadToast(`Lead ${lead.id} assigned to ${newAssigned || 'Unassigned'}`);
+        }
+    }
+};
+
+window.openConvertLeadConfirmationModal = function(leadId) {
+    const store = window.Store || Store;
+    const leads = (store && store.state && store.state.leads) || [];
+    const lead = leads.find(l => l.id === leadId);
+    if (!lead) return;
+
+    let modal = document.getElementById('convertLeadConfirmationModal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'convertLeadConfirmationModal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 100050; padding: 1.5rem;';
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid rgba(52, 211, 153, 0.4); border-radius: var(--radius-lg, 12px); width: 100%; max-width: 480px; padding: 2rem; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.6); position: relative;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); border: 1.5px solid rgba(16, 185, 129, 0.35); display: inline-flex; align-items: center; justify-content: center; color: #10b981; margin-bottom: 1.25rem; box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);">
+                <i data-lucide="file-text" style="width: 26px; height: 26px;"></i>
+            </div>
+            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.35rem; font-weight: 700; color: #f8fafc;">Convert Lead to Quotation?</h3>
+            <p style="margin: 0 0 1.5rem 0; font-size: 0.9rem; color: #94a3b8; line-height: 1.5;">
+                Are you sure you want to convert lead <strong style="color: #f1f5f9;">"${lead.name}"</strong> (<span style="color: #38bdf8; font-family: monospace;">#${lead.id}</span>) into a formal Quotation?
+                <br>This will transition the lead status to <span style="color: #10b981; font-weight: 600;">Converted</span> and advance directly to the Quotation Studio.
+            </p>
+            <div style="display: flex; justify-content: center; gap: 0.85rem;">
+                <button type="button" class="btn btn-secondary" onclick="window.closeConvertLeadConfirmationModal()" style="padding: 0.65rem 1.35rem; font-size: 0.88rem;">
+                    Cancel
+                </button>
+                <button type="button" id="confirmConvertLeadBtn" class="btn btn-primary" onclick="window.executeConvertLeadToQuotation('${lead.id}')" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; padding: 0.65rem 1.65rem; font-size: 0.88rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);">
+                    <i data-lucide="check" style="width: 16px; height: 16px;"></i> OK
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+
+    const handleKeydown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            window.executeConvertLeadToQuotation(leadId);
+        } else if (e.key === 'Escape') {
+            window.closeConvertLeadConfirmationModal();
+        }
+    };
+    modal._keyHandler = handleKeydown;
+    document.addEventListener('keydown', handleKeydown);
+};
+
+window.closeConvertLeadConfirmationModal = function() {
+    const modal = document.getElementById('convertLeadConfirmationModal');
+    if (modal) {
+        if (modal._keyHandler) document.removeEventListener('keydown', modal._keyHandler);
+        modal.remove();
+    }
+};
+
+window.executeConvertLeadToQuotation = async function(leadId) {
+    window.closeConvertLeadConfirmationModal();
+    await window.convertLeadToQuotation(leadId);
+};

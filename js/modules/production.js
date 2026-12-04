@@ -19,6 +19,7 @@ export function renderProduction(state) {
     ];
 
     container.innerHTML = `
+        ${window.renderCompactBackButton ? window.renderCompactBackButton('dashboard') : ''}
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
             <div>
                 <h1>Production Floor</h1>
@@ -27,7 +28,7 @@ export function renderProduction(state) {
             <div style="display: flex; gap: 1rem; align-items: center;">
                  <div style="position: relative;">
                     <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; color: var(--color-text-muted);"></i>
-                    <input type="text" id="search-input" placeholder="Search Client or ID..." style="padding-left: 2.5rem; width: 250px;">
+                    <input autocomplete="new-password" type="text" id="search-input" placeholder="Search Client or ID..." style="padding-left: 2.5rem; width: 250px;">
                  </div>
                  
                  <button class="btn" onclick="window.toggleFilter()" style="background: var(--glass-bg);">
@@ -458,3 +459,58 @@ export function renderProduction(state) {
 
     return container;
 }
+
+window.openStageTransitionConfirmModal = (order, targetStage, onConfirm) => {
+    const existing = document.getElementById('stage-confirm-modal');
+    if (existing) existing.remove();
+    const modal = document.createElement('div');
+    modal.id = 'stage-confirm-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100098; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="width: 440px; max-width: 95vw; background: #0f172a; border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 14px; padding: 1.75rem; text-align: center; color: #f8fafc; box-shadow: 0 25px 70px rgba(0,0,0,0.9);">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(56, 189, 248, 0.16); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; color: #38bdf8;">
+                <i data-lucide="arrow-right-circle" style="width: 26px; height: 26px;"></i>
+            </div>
+            <h3 style="margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 800;">Advance Order Stage?</h3>
+            <p style="color: #94a3b8; font-size: 0.86rem; margin: 0 0 1.25rem; line-height: 1.5;">
+                Move order to <strong><span style="color: #38bdf8;">${targetStage}</span></strong>?
+            </p>
+            <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.85rem; margin-bottom: 1.5rem; text-align: left; font-size: 0.82rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: #94a3b8;">Order ID:</span>
+                    <strong style="color: #f8fafc;">${order.id}</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: #94a3b8;">Customer:</span>
+                    <strong style="color: #34d399;">${order.client || 'Valued Customer'}</strong>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: center; gap: 1rem;">
+                <button type="button" class="btn btn-secondary" id="stage-confirm-cancel-btn" style="padding: 0.6rem 1.4rem;">Cancel</button>
+                <button type="button" class="btn btn-primary" id="stage-confirm-ok-btn" style="padding: 0.6rem 1.8rem; font-weight: 700; background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid #38bdf8;">OK</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+    const close = () => {
+        document.removeEventListener('keydown', handleKey);
+        modal.remove();
+    };
+    const confirmAction = () => {
+        close();
+        if (onConfirm) onConfirm();
+    };
+    const handleKey = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmAction();
+        } else if (e.key === 'Escape') {
+            close();
+        }
+    };
+    document.addEventListener('keydown', handleKey);
+    document.getElementById('stage-confirm-ok-btn').onclick = confirmAction;
+    document.getElementById('stage-confirm-cancel-btn').onclick = close;
+};

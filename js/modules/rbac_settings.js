@@ -640,7 +640,7 @@ function renderSuperAdminTabHTML(state, activeUser, auditLogs) {
     `;
 }
 
-function renderEmployeesTabHTML(state, selectedStaff, staffList, erpModules, resolveModulePerm) {
+function renderRbacEmployeesMatrixHTML(state, selectedStaff, staffList, erpModules, resolveModulePerm) {
     const isLoginActive = selectedStaff.hasLogin !== false && !selectedStaff.isResigned;
 
     return `
@@ -660,7 +660,7 @@ function renderEmployeesTabHTML(state, selectedStaff, staffList, erpModules, res
                             onfocus="window.filterRbacStaffDropdown(this.value)"
                             class="glass-input" 
                             style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;"
-                            autocomplete="off"
+                            autocomplete="new-password"
                         >
                         <div id="rbacStaffSearchResults" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; width: 100%; background: #0f172a; border: 1.5px solid #38bdf8; border-radius: 8px; max-height: 250px; overflow-y: auto; z-index: 1000; box-shadow: 0 10px 30px rgba(0,0,0,0.8);"></div>
                     </div>
@@ -928,7 +928,7 @@ export function renderRolesPermissionsMatrixTabHTML(state, activeUser) {
             </div>
 
             <!-- 3. TAB CONTENT -->
-            ${activeTab === 'super_admin' ? renderSuperAdminTabHTML(state, activeUser, auditLogs) : renderEmployeesTabHTML(state, selectedStaff, staffList, erpModules, resolveModulePerm)}
+            ${activeTab === 'super_admin' ? renderSuperAdminTabHTML(state, activeUser, auditLogs) : renderRbacEmployeesMatrixHTML(state, selectedStaff, staffList, erpModules, resolveModulePerm)}
 
         </div>
     `;
@@ -1154,8 +1154,8 @@ window.setRbacEmployeeFilter = (filter) => {
 };
 
 window.openEmployeeAccessProvisioning = (empId) => {
-    window.currentSettingsTab = 'roles';
-    window.rbacMode = 'employee_access';
+    window.currentSettingsTab = 'employees_rules';
+    window.expandedSettingsEmployeeId = empId || null;
     if (empId) {
         window.rbacSelectedEmployeeId = empId;
     }
@@ -1163,7 +1163,7 @@ window.openEmployeeAccessProvisioning = (empId) => {
         window.navigate('settings');
     }
     if (typeof window.switchSettingsTab === 'function') {
-        window.switchSettingsTab('roles');
+        window.switchSettingsTab('employees_rules', 'roles');
     }
     const store = window.Store || Store;
     if (store) store.notify();

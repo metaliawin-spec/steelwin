@@ -59,10 +59,7 @@ export function renderServiceVisits(state) {
                 </p>
             </div>
 
-            <button onclick="window.openNewServiceRequestModal()" class="btn btn-primary" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem; font-size: 0.95rem; font-weight: 600; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3); background: #f59e0b; border-color: #f59e0b; color: black;">
-                <i data-lucide="plus-circle" style="width: 18px; height: 18px;"></i>
-                Log Service Request
-            </button>
+            <button onclick="window.openNewServiceRequestModal()" class="btn btn-primary" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem; font-size: 0.95rem; font-weight: 600; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3); background: #f59e0b; border-color: #f59e0b; color: black;"><i data-lucide="plus-circle" style="width: 18px; height: 18px;"></i> Service Request</button>
         </div>
 
         <!-- KPI Summary Cards -->
@@ -129,7 +126,7 @@ export function renderServiceVisits(state) {
             <!-- Search input -->
             <div style="position: relative; min-width: 280px;">
                 <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                <input type="text" 
+                <input autocomplete="new-password" type="text" 
                        value="${window.serviceVisitSearch || ''}" 
                        placeholder="Search customer, issue, technician..."
                        oninput="window.setServiceVisitSearch(this.value)"
@@ -326,6 +323,24 @@ function renderServiceVisitCard(service) {
                 <!-- Action Buttons -->
                 <div style="display: flex; gap: 0.5rem; align-items: center;">
                     
+                    <!-- Edit Button -->
+                    <button onclick="window.openEditServiceVisitModal('${service.id}')" 
+                            class="btn btn-secondary" 
+                            style="padding: 0.45rem 0.75rem; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 0.35rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);"
+                            title="Edit Service Details">
+                        <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                        Edit
+                    </button>
+
+                    <!-- Delete Button -->
+                    <button onclick="window.deleteServiceVisit('${service.id}')" 
+                            class="btn btn-secondary" 
+                            style="padding: 0.45rem 0.75rem; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 0.35rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4);"
+                            title="Delete Service Visit">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                        Delete
+                    </button>
+                    
                     <!-- Technician Staff Update Button -->
                     <button onclick="window.openServiceResolutionModal('${service.id}')"
                             class="btn btn-secondary"
@@ -400,19 +415,19 @@ window.openNewServiceRequestModal = () => {
     modal.style.padding = '1rem';
 
     modal.innerHTML = `
-        <div class="glass-panel visit-modal-content" style="width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; padding: 2rem; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl);">
+        <div class="glass-panel visit-modal-content" style="width: 960px; max-width: 96vw; max-height: 92vh; overflow-y: auto; padding: 2.2rem; border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 16px; box-shadow: 0 25px 80px rgba(0,0,0,0.95); background: #0b1120;">
             
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;">
                 <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; color: var(--color-text-heading);">
                     <i data-lucide="wrench" style="color: #f59e0b;"></i>
-                    Log Service Request
+                    Service Request
                 </h3>
                 <button onclick="document.getElementById('new-service-modal').remove()" style="background: none; border: none; color: var(--color-text-muted); cursor: pointer;">
                     <i data-lucide="x"></i>
                 </button>
             </div>
 
-            <form onsubmit="window.saveNewServiceRequest(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveNewServiceRequest(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 
                 <!-- Universal Customer Search -->
                 <div>
@@ -434,14 +449,14 @@ window.openNewServiceRequestModal = () => {
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                             Customer Name <span style="color: #ef4444;">*</span>
                         </label>
-                        <input type="text" id="srv-cust-name" required placeholder="e.g. Arun Kumar" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="srv-cust-name" required placeholder="e.g. Arun Kumar" class="glass-input" style="width: 100%;">
                     </div>
 
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                             Customer Phone / Contact <span style="color: #ef4444;">*</span>
                         </label>
-                        <input type="text" id="srv-cust-phone" required placeholder="e.g. 9846112233" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="srv-cust-phone" required placeholder="e.g. 9846112233" class="glass-input" style="width: 100%;">
                     </div>
                 </div>
 
@@ -449,7 +464,7 @@ window.openNewServiceRequestModal = () => {
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Site Location / Address <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="text" id="srv-location" required placeholder="e.g. Kozhikode, Kerala" class="glass-input" style="width: 100%;">
+                    <input autocomplete="new-password" type="text" id="srv-location" required placeholder="e.g. Kozhikode, Kerala" class="glass-input" style="width: 100%;">
                 </div>
 
                 <!-- Specific Issue / Complaint -->
@@ -457,14 +472,14 @@ window.openNewServiceRequestModal = () => {
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Specific Issue / Complaint Title <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="text" id="srv-issue-title" required placeholder="e.g. Friction stay hinge loose, window vibrating in wind" class="glass-input" style="width: 100%;">
+                    <input autocomplete="new-password" type="text" id="srv-issue-title" required placeholder="e.g. Friction stay hinge loose, window vibrating in wind" class="glass-input" style="width: 100%;">
                 </div>
 
                 <div>
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Complaint Details & Observations
                     </label>
-                    <textarea id="srv-issue-details" rows="2" placeholder="e.g. Master bedroom French window top transom loose; customer noticed rattling during heavy winds." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
+                    <textarea autocomplete="new-password" id="srv-issue-details" rows="2" placeholder="e.g. Master bedroom French window top transom loose; customer noticed rattling during heavy winds." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
@@ -479,7 +494,7 @@ window.openNewServiceRequestModal = () => {
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Service Date *</label>
-                        <input type="date" id="srv-date" required value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="date" id="srv-date" required value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Assign Technician *</label>
@@ -625,6 +640,68 @@ window.saveNewServiceRequest = (e) => {
     document.getElementById('new-service-modal')?.remove();
 };
 
+window.openEditServiceVisitModal = (serviceId) => {
+    const store = window.Store || Store;
+    const service = (store.state.services || []).find(s => s.id === serviceId);
+    if (!service) return alert('Service Request not found!');
+
+    window.openNewServiceRequestModal();
+    setTimeout(() => {
+        const titleEl = document.querySelector('#new-service-modal h3');
+        if (titleEl) titleEl.innerHTML = `<i data-lucide="edit-3" style="color: #f59e0b;"></i> Edit Service Request #${service.id}`;
+
+        const nameInp = document.getElementById('srv-cust-name');
+        const phoneInp = document.getElementById('srv-cust-phone');
+        const locInp = document.getElementById('srv-location');
+        const issueInp = document.getElementById('srv-issue-title');
+        const detailsInp = document.getElementById('srv-issue-details');
+        const prioInp = document.getElementById('srv-priority');
+        const dateInp = document.getElementById('srv-date');
+        const techInp = document.getElementById('srv-tech');
+
+        if (nameInp) nameInp.value = service.customer || '';
+        if (phoneInp) phoneInp.value = service.phone || '';
+        if (locInp) locInp.value = service.location || '';
+        if (issueInp) issueInp.value = service.issue || '';
+        if (detailsInp) detailsInp.value = service.details || '';
+        if (prioInp) prioInp.value = service.priority || 'Medium';
+        if (dateInp) dateInp.value = service.date || '';
+        if (techInp) techInp.value = service.technician || '';
+
+        const form = document.querySelector('#new-service-modal form');
+        if (form) {
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                service.customer = document.getElementById('srv-cust-name').value.trim();
+                service.phone = document.getElementById('srv-cust-phone').value.trim();
+                service.location = document.getElementById('srv-location').value.trim();
+                service.issue = document.getElementById('srv-issue-title').value.trim();
+                service.details = document.getElementById('srv-issue-details').value.trim();
+                service.priority = document.getElementById('srv-priority').value;
+                service.date = document.getElementById('srv-date').value;
+                service.technician = document.getElementById('srv-tech').value;
+
+                if (typeof store.saveState === 'function') store.saveState();
+                store.notify();
+                document.getElementById('new-service-modal')?.remove();
+                if (window.showStudioToast) window.showStudioToast(`Service Visit #${service.id} updated.`);
+            };
+        }
+    }, 100);
+};
+
+window.deleteServiceVisit = (serviceId) => {
+    if (!confirm(`Are you sure you want to permanently delete Service Visit #${serviceId}? This action cannot be undone.`)) return;
+    const store = window.Store || Store;
+    const idx = (store.state.services || []).findIndex(s => s.id === serviceId);
+    if (idx >= 0) {
+        store.state.services.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Service Visit #${serviceId} deleted.`);
+    }
+};
+
 // --- MODAL: STAFF UPDATE FEATURE (TECHNICIAN COMPLETION OF WORK) ---
 window.openServiceResolutionModal = (serviceId) => {
     const store = window.Store || Store;
@@ -667,7 +744,7 @@ window.openServiceResolutionModal = (serviceId) => {
                 </button>
             </div>
 
-            <form onsubmit="window.saveServiceResolution(event, '${s.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveServiceResolution(event, '${s.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
                 
                 <div style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; padding: 0.85rem; font-size: 0.85rem;">
                     <div style="color: #ef4444; font-weight: 700;">Issue: ${s.issue}</div>
@@ -678,7 +755,7 @@ window.openServiceResolutionModal = (serviceId) => {
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Details of Resolution (Work Performed) <span style="color: #ef4444;">*</span>
                     </label>
-                    <textarea id="res-notes" required rows="3" placeholder="e.g. Replaced worn 4-inch friction stay hinges, resealed outer transom weather bead with neutral silicone, lubricated lock espag mechanism, tested 10 opening cycles smoothly." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
+                    <textarea autocomplete="new-password" id="res-notes" required rows="3" placeholder="e.g. Replaced worn 4-inch friction stay hinges, resealed outer transom weather bead with neutral silicone, lubricated lock espag mechanism, tested 10 opening cycles smoothly." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
@@ -686,14 +763,14 @@ window.openServiceResolutionModal = (serviceId) => {
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                             Parts / Hardware Replaced
                         </label>
-                        <input type="text" id="res-parts" placeholder="e.g. 2x SS Hinges 4in, 1x Weather Silicone" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="res-parts" placeholder="e.g. 2x SS Hinges 4in, 1x Weather Silicone" class="glass-input" style="width: 100%;">
                     </div>
 
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                             Technician Name
                         </label>
-                        <input type="text" id="res-tech" value="${s.technician || 'Service Tech'}" required class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="res-tech" value="${s.technician || 'Service Tech'}" required class="glass-input" style="width: 100%;">
                     </div>
                 </div>
 
@@ -872,20 +949,20 @@ window.openSalesApprovalModal = (serviceId) => {
                 </div>
 
                 <!-- Verification Form Fields -->
-                <form onsubmit="window.submitSalesApproval(event, '${s.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+                <form autocomplete="off" onsubmit="window.submitSalesApproval(event, '${s.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
                     
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">
                             Sales Staff Verifier Name *
                         </label>
-                        <input type="text" id="app-verifier" value="${(app && app.verifiedBy) || 'Rohit Sharma (Sales Lead)'}" required class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="app-verifier" value="${(app && app.verifiedBy) || 'Rohit Sharma (Sales Lead)'}" required class="glass-input" style="width: 100%;">
                     </div>
 
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">
                             Customer Verification & Quality Notes *
                         </label>
-                        <textarea id="app-notes" required rows="3" placeholder="e.g. Spoke with customer Arun Kumar. Confirmed French window opens smoothly and noise issue is completely resolved. Approved for warranty sign-off." class="glass-input" style="width: 100%; resize: vertical;">${(app && app.notes) || ''}</textarea>
+                        <textarea autocomplete="new-password" id="app-notes" required rows="3" placeholder="e.g. Spoke with customer Arun Kumar. Confirmed French window opens smoothly and noise issue is completely resolved. Approved for warranty sign-off." class="glass-input" style="width: 100%; resize: vertical;">${(app && app.notes) || ''}</textarea>
                     </div>
 
                     <!-- Checklist -->

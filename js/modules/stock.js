@@ -99,7 +99,7 @@ window.openAddStockModal = () => {
                 <button onclick="window.closeAddStockModal()" style="background: none; border: none; color: var(--color-text-muted); cursor: pointer;"><i data-lucide="x"></i></button>
             </div>
             
-            <form onsubmit="window.addStockItem(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.addStockItem(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
                         <label class="stock-modal-label" style="font-size: 0.8rem; color: var(--color-text-muted);">Category *</label>
@@ -113,21 +113,21 @@ window.openAddStockModal = () => {
                 </div>
                 <div>
                     <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Item Name / Description *</label>
-                    <input type="text" name="name" required placeholder="e.g. MS Pipe 30x30" class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
+                    <input autocomplete="new-password" type="text" name="name" required placeholder="e.g. MS Pipe 30x30" class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Quantity (Pcs) *</label>
-                        <input type="number" name="quantity" required min="1" class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
+                        <input autocomplete="new-password" type="number" name="quantity" required min="1" class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
                     </div>
                     <div>
                          <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Unit Weight (Kg) *</label>
-                        <input type="number" name="weight" step="0.01" required class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
+                        <input autocomplete="new-password" type="number" name="weight" step="0.01" required class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
                     </div>
                 </div>
                 <div>
                     <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Unit Price (₹) *</label>
-                    <input type="number" name="price" step="0.01" required class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
+                    <input autocomplete="new-password" type="number" name="price" step="0.01" required class="glass-input" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.06); color: #f8fafc;">
                 </div>
                 <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem; padding: 0.85rem; font-weight: 600;">Add to Stock</button>
             </form>
@@ -164,7 +164,7 @@ window.openAddStockCategoryModal = () => {
             
             <div style="margin-bottom: 1.25rem;">
                 <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.4rem; font-weight: 500;">Category Name *</label>
-                <input type="text" id="new-category-name-input" placeholder="e.g. Aluminum Extrusion" class="glass-input" style="width: 100%; padding: 0.65rem 0.8rem; background: rgba(0,0,0,0.3); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;">
+                <input autocomplete="new-password" type="text" id="new-category-name-input" placeholder="e.g. Aluminum Extrusion" class="glass-input" style="width: 100%; padding: 0.65rem 0.8rem; background: rgba(0,0,0,0.3); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;">
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
@@ -248,7 +248,7 @@ window.openAddFinishedGoodsModal = () => {
                 </button>
             </div>
             
-            <form onsubmit="window.saveFinishedGood(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveFinishedGood(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 <!-- Product Photo Attachment -->
                 <div>
                     <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Product Photo</label>
@@ -269,7 +269,7 @@ window.openAddFinishedGoodsModal = () => {
 
                 <div>
                     <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Item Name / Spec *</label>
-                    <input type="text" name="name" required placeholder="e.g. Living Room 3-Track Sliding Window" class="glass-input" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.06); color: #f8fafc;">
+                    <input autocomplete="new-password" type="text" name="name" required placeholder="e.g. Living Room 3-Track Sliding Window" class="glass-input" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.06); color: #f8fafc;">
                 </div>
                  <div>
                     <label class="stock-modal-label" style="display: block; font-size: 0.8rem; margin-bottom: 0.4rem; color: var(--color-text-muted);">Item Type *</label>
@@ -287,7 +287,7 @@ window.openAddFinishedGoodsModal = () => {
                     <select name="customer" required class="glass-input" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.06); color: #f8fafc;">
                         <option value="" disabled selected>Select Customer</option>
                         ${customerOptions}
-                        <option value="Stock (Unassigned)">Stock (Unassigned)</option>
+                        <option value="General Stock">General Stock</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem; padding: 0.85rem; font-weight: 600;">Add to Inventory</button>
@@ -343,6 +343,9 @@ window.filterStockTable = (query) => {
 window.setStockTab = (tabId) => {
     const store = window.Store || Store;
     store.state.stockTab = tabId;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('stock_manager', { tab: tabId });
+    }
     store.notify(); // Re-render existing view
 };
 
@@ -374,17 +377,29 @@ function renderRawMaterials(state) {
                 </div>
 
                 <!-- Toolbar -->
-                <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
-                     <button class="btn btn-secondary" onclick="window.downloadStockExcel()">
-                        <i data-lucide="sheet"></i> Download Excel
-                     </button>
-                     <div style="display: flex; gap: 0.75rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                     <div></div>
+                     <div style="display: flex; gap: 0.75rem; align-items: center; position: relative;">
                          <button class="btn btn-secondary" onclick="window.openAddStockCategoryModal()">
                             <i data-lucide="folder-plus"></i> + Add Category
                          </button>
                          <button class="btn btn-primary" onclick="window.openAddStockModal()">
                             <i data-lucide="plus"></i> Add Raw Material
                          </button>
+                         <!-- 3-Dot Export Menu -->
+                         <div style="position: relative; display: inline-block;">
+                             <button type="button" class="btn btn-secondary" onclick="window.toggleStockExportMenu(event)" style="padding: 0.55rem 0.75rem; font-size: 1.1rem; line-height: 1;" title="Export Options">
+                                 ⋮
+                             </button>
+                             <div id="stock-export-dropdown" style="display: none; position: absolute; right: 0; top: calc(100% + 4px); background: #0f172a; border: 1.5px solid #334155; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 1000; min-width: 170px; text-align: left; padding: 4px 0;">
+                                 <button type="button" onclick="window.print(); window.closeStockExportMenu();" style="width: 100%; text-align: left; padding: 8px 14px; background: transparent; border: none; color: #38bdf8; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600;">
+                                     <i data-lucide="file-text" style="width: 14px; height: 14px;"></i> Download PDF
+                                 </button>
+                                 <button type="button" onclick="window.downloadStockExcel(); window.closeStockExportMenu();" style="width: 100%; text-align: left; padding: 8px 14px; background: transparent; border: none; color: #10b981; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600;">
+                                     <i data-lucide="sheet" style="width: 14px; height: 14px;"></i> Download Excel
+                                 </button>
+                             </div>
+                         </div>
                      </div>
                 </div>
 
@@ -516,7 +531,7 @@ export function renderStockManager(state) {
                 
                 <div class="no-print" style="display: flex; gap: 1rem; align-items: center;">
                     <div style="position: relative;">
-                         <input type="text" placeholder="Search..." onkeyup="window.filterStockTable(this.value)" 
+                         <input autocomplete="new-password" type="text" placeholder="Search..." onkeyup="window.filterStockTable(this.value)" 
                             class="glass-input" style="padding: 0.7rem 1rem 0.7rem 2.5rem; width: 250px;">
                          <i data-lucide="search" style="position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); width: 16px; color: var(--color-text-muted);"></i>
                     </div>
@@ -549,3 +564,15 @@ export function renderStockManager(state) {
 
     return container;
 }
+
+
+window.toggleStockExportMenu = (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const el = document.getElementById('stock-export-dropdown');
+    if (el) el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+};
+window.closeStockExportMenu = () => {
+    const el = document.getElementById('stock-export-dropdown');
+    if (el) el.style.display = 'none';
+};
+document.addEventListener('click', () => { if (window.closeStockExportMenu) window.closeStockExportMenu(); });

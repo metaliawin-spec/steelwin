@@ -70,6 +70,9 @@ window.initCreateInvoice = () => {
     const store = window.Store || Store;
     if (store) {
         store.state.salesView = 'create';
+        if (typeof window.syncUrlRoute === 'function') {
+            window.syncUrlRoute('sales', { view: 'create' });
+        }
         // Fresh invoice state
         invoiceState = {
             customer: { name: '', address: '', contact: '', phone: '', gstin: '', revCharge: 'No', shipTo: '-', placeOfSupply: '' },
@@ -120,6 +123,9 @@ window.backToSales = () => {
     const store = window.Store || Store;
     if (store) {
         store.state.salesView = 'list';
+        if (typeof window.syncUrlRoute === 'function') {
+            window.syncUrlRoute('sales', {});
+        }
         store.notify();
     }
 };
@@ -246,7 +252,11 @@ window.removeInvItem = (index) => {
 
 window.updateInvItem = (index, field, value) => {
     invoiceState.items[index][field] = value;
-    window.calculateInvTotals();
+    if (field === 'qty' && parseFloat(value) > 0 && index === invoiceState.items.length - 1) {
+        window.addInvItem();
+    } else {
+        window.calculateInvTotals();
+    }
 };
 
 window.toggleInvAdvanceCard = (enabled, e) => {
@@ -473,8 +483,19 @@ window.saveInvoice = (andPrint = false) => {
         fullData: JSON.parse(JSON.stringify(invoiceState))
     };
 
-    if (!store.state.sales) store.state.sales = [];
-    store.state.sales.unshift(newInvoice);
+    if (window.editingInvoiceId && store.state.sales) {
+        const editIdx = store.state.sales.findIndex(s => s.id === window.editingInvoiceId);
+        if (editIdx >= 0) {
+            newInvoice.id = window.editingInvoiceId;
+            store.state.sales[editIdx] = newInvoice;
+        } else {
+            store.state.sales.unshift(newInvoice);
+        }
+        window.editingInvoiceId = null;
+    } else {
+        if (!store.state.sales) store.state.sales = [];
+        store.state.sales.unshift(newInvoice);
+    }
     store.state.salesView = 'list';
     if (typeof store.saveState === 'function') store.saveState();
     store.notify();
@@ -571,8 +592,8 @@ export function renderSales(state) {
                                 <button type="button" class="btn btn-secondary" onclick="window.openPrintInvoiceModalById('${s.id}')" style="padding: 0.35rem 0.65rem;" title="Print Invoice">
                                     <i data-lucide="printer" style="width: 15px; height: 15px;"></i>
                                 </button>
-                                <button type="button" class="btn btn-secondary" onclick="window.generateAndOpenWarrantyCard('${s.id}')" style="padding: 0.35rem 0.65rem; color: #10b981; border-color: rgba(16, 185, 129, 0.4); margin-left: 5px;" title="Warranty Card (159 x 102 mm PDF)">
-                                    <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
+                                <button type="button" class="btn btn-secondary sales-more-btn" onclick="window.toggleSalesActionMenu('${s.id}', event)" style="padding: 0.35rem 0.6rem; color: #cbd5e1; border-color: rgba(255,255,255,0.2); margin-left: 5px;" title="More Actions">
+                                    <i data-lucide="more-vertical" style="width: 15px; height: 15px;"></i>
                                 </button>
                             </td>
                         </tr>
@@ -591,6 +612,166 @@ window.openPrintInvoiceModalById = (id) => {
     const inv = (store.state.sales || []).find(s => s.id === id);
     if (!inv) return alert('Invoice not found!');
     window.openPrintInvoiceModal(inv.fullData || inv);
+};
+
+// =========================================================================
+// --- STANDARDIZED ACTION MENU FOR SALES INVOICES ---
+// Replicates the Quotation module's action menu: Print Preview, Edit Details, Clone, Share, Cancel, Delete
+// =========================================================================
+
+window.toggleSalesActionMenu = (invoiceId, event) => {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const existing = document.getElementById('sales-action-dropdown');
+    if (existing && existing.dataset.invoiceId === invoiceId) {
+        existing.remove();
+        return;
+    }
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const inv = (store.state.sales || []).find(s => s.id === invoiceId);
+    if (!inv) return;
+
+    const btn = event.currentTarget;
+    const rect = btn.getBoundingClientRect();
+
+    const menu = document.createElement('div');
+    menu.id = 'sales-action-dropdown';
+    menu.className = 'action-container action-dropdown';
+    menu.dataset.invoiceId = invoiceId;
+    menu.style.cssText = `
+        position: fixed;
+        top: ${rect.bottom + 5}px;
+        left: ${Math.max(10, rect.right - 215)}px;
+        width: 215px;
+        background: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+        z-index: 100050;
+        padding: 6px 0;
+        font-family: 'Inter', sans-serif;
+        display: flex;
+        flex-direction: column;
+    `;
+
+    menu.innerHTML = `
+        <button type="button" class="sales-menu-action" onclick="window.openPrintInvoiceModalById('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="printer" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Print Preview</span>
+        </button>
+        <button type="button" class="sales-menu-action" onclick="window.openEditSalesInvoice('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="edit-3" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Edit Details</span>
+        </button>
+        <button type="button" class="sales-menu-action" onclick="window.cloneSalesInvoice('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(129,140,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="copy" style="width: 15px; height: 15px; color: #818cf8;"></i> <span>Clone</span>
+        </button>
+        <button type="button" class="sales-menu-action" onclick="window.openShareSalesModal('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(34,197,94,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="share-2" style="width: 15px; height: 15px; color: #34d399;"></i> <span>Share</span>
+        </button>
+        <button type="button" class="sales-menu-action" onclick="window.generateAndOpenWarrantyCard('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(16,185,129,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="shield-check" style="width: 15px; height: 15px; color: #10b981;"></i> <span>Warranty Card</span>
+        </button>
+        <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0;"></div>
+        <button type="button" class="sales-menu-action" onclick="window.promptCancelSalesInvoice('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #fbbf24; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(251,191,36,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="ban" style="width: 15px; height: 15px; color: #fbbf24;"></i> <span>Cancel</span>
+        </button>
+        <button type="button" class="sales-menu-action" onclick="window.promptDeleteSalesInvoice('${invoiceId}'); document.getElementById('sales-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f87171; font-size: 0.83rem; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="trash-2" style="width: 15px; height: 15px; color: #ef4444;"></i> <span>Delete</span>
+        </button>
+    `;
+
+    document.body.appendChild(menu);
+    setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
+
+    const onDocClick = (e) => {
+        if (!e.target.closest('#sales-action-dropdown') && !e.target.closest('.sales-more-btn')) {
+            const d = document.getElementById('sales-action-dropdown');
+            if (d) d.remove();
+            document.removeEventListener('click', onDocClick);
+        }
+    };
+    setTimeout(() => {
+        document.addEventListener('click', onDocClick);
+    }, 50);
+};
+
+window.openEditSalesInvoice = (invoiceId) => {
+    const store = window.Store || Store;
+    const inv = (store.state.sales || []).find(s => s.id === invoiceId);
+    if (!inv) return alert('Invoice not found!');
+
+    window.editingInvoiceId = invoiceId;
+    if (inv.fullData) {
+        invoiceState = JSON.parse(JSON.stringify(inv.fullData));
+    } else {
+        invoiceState.customer.name = inv.customer || '';
+        invoiceState.customerId = inv.customerId || '';
+        invoiceState.details.date = inv.date || '';
+        invoiceState.summary.grandTotal = inv.amount || 0;
+        invoiceState.summary.advancePayment = inv.advancePayment || 0;
+        invoiceState.summary.balanceDue = inv.balance || 0;
+    }
+    window.invoiceState = invoiceState;
+    store.state.salesView = 'create';
+    store.notify();
+};
+
+window.cloneSalesInvoice = (invoiceId) => {
+    const store = window.Store || Store;
+    const inv = (store.state.sales || []).find(s => s.id === invoiceId);
+    if (!inv) return alert('Invoice not found!');
+
+    const cloned = JSON.parse(JSON.stringify(inv));
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    cloned.id = `INV-${new Date().getFullYear()}-${randomSuffix}`;
+    cloned.customer = `${cloned.customer} (Clone)`;
+    if (cloned.fullData) {
+        cloned.fullData.details.invNo = String(randomSuffix);
+        cloned.fullData.customer.name = cloned.customer;
+    }
+    store.state.sales.unshift(cloned);
+    if (typeof store.saveState === 'function') store.saveState();
+    store.notify();
+    if (window.showStudioToast) {
+        window.showStudioToast(`Invoice cloned as ${cloned.id}`);
+    } else {
+        alert(`Invoice cloned successfully as ${cloned.id}!`);
+    }
+};
+
+window.openShareSalesModal = (invoiceId) => {
+    if (typeof window.openShareOnWhatsAppModal === 'function') {
+        window.openShareOnWhatsAppModal(invoiceId, 'Sales Invoice');
+    } else {
+        alert(`Share Invoice #${invoiceId}`);
+    }
+};
+
+window.promptCancelSalesInvoice = (invoiceId) => {
+    if (!confirm(`Are you sure you want to cancel Invoice #${invoiceId}?`)) return;
+    const store = window.Store || Store;
+    const inv = (store.state.sales || []).find(s => s.id === invoiceId);
+    if (inv) {
+        inv.status = 'Cancelled';
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Invoice #${invoiceId} cancelled.`);
+    }
+};
+
+window.promptDeleteSalesInvoice = (invoiceId) => {
+    if (!confirm(`Are you sure you want to permanently delete Invoice #${invoiceId}? This action cannot be undone.`)) return;
+    const store = window.Store || Store;
+    const idx = (store.state.sales || []).findIndex(s => s.id === invoiceId);
+    if (idx >= 0) {
+        store.state.sales.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Invoice #${invoiceId} deleted.`);
+    }
 };
 
 // --- FORM RENDERER ---
@@ -666,24 +847,24 @@ window.renderInvoiceForm = () => {
                                 value: s.customer.name,
                                 placeholder: 'Please select a customer name',
                                 infoTooltip: 'Search verified clients, leads, and price calculation contacts'
-                            }) : `<input type="text" value="${s.customer.name}" oninput="window.selectInvCustomer(this.value)" class="glass-input" style="width: 100%;">`}
+                            }) : `<input autocomplete="new-password" type="text" value="${s.customer.name}" oninput="window.selectInvCustomer(this.value)" class="glass-input" style="width: 100%;">`}
                         </div>
                     </div>
                     <div style="display: grid; grid-template-columns: 125px 1fr; align-items: start;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500; margin-top: 0.5rem;">Address</label>
-                        <textarea onchange="window.updateInvCustomer('address', this.value)" class="glass-input" style="width: 100%; height: 60px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; resize: none; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;" placeholder="Client billing address">${s.customer.address}</textarea>
+                        <textarea autocomplete="new-password" onchange="window.updateInvCustomer('address', this.value)" class="glass-input" style="width: 100%; height: 60px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; resize: none; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;" placeholder="Client billing address">${s.customer.address}</textarea>
                     </div>
                     <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Contact Person</label>
-                        <input type="text" value="${s.customer.contact}" onchange="window.updateInvCustomer('contact', this.value)" placeholder="Contact Person" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.customer.contact}" onchange="window.updateInvCustomer('contact', this.value)" placeholder="Contact Person" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
                      <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Phone No</label>
-                        <input type="text" value="${s.customer.phone}" onchange="window.updateInvCustomer('phone', this.value)" placeholder="Phone No" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.customer.phone}" onchange="window.updateInvCustomer('phone', this.value)" placeholder="Phone No" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
                     <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">GSTIN / PAN</label>
-                        <input type="text" value="${s.customer.gstin}" onchange="window.updateInvCustomer('gstin', this.value)" placeholder="GSTIN or PAN" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.customer.gstin}" onchange="window.updateInvCustomer('gstin', this.value)" placeholder="GSTIN or PAN" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
                     <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Rev. Charge</label>
@@ -694,11 +875,11 @@ window.renderInvoiceForm = () => {
                     </div>
                      <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Ship To</label>
-                        <input type="text" value="${s.customer.shipTo}" onchange="window.updateInvCustomer('shipTo', this.value)" placeholder="Shipping Destination" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.customer.shipTo}" onchange="window.updateInvCustomer('shipTo', this.value)" placeholder="Shipping Destination" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
                      <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Place of Supply*</label>
-                        <input type="text" value="${s.customer.placeOfSupply}" onchange="window.updateInvCustomer('placeOfSupply', this.value)" placeholder="e.g. Kerala (32)" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.customer.placeOfSupply}" onchange="window.updateInvCustomer('placeOfSupply', this.value)" placeholder="e.g. Kerala (32)" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
                 </div>
             </div>
@@ -723,59 +904,59 @@ window.renderInvoiceForm = () => {
                     <div style="display: grid; grid-template-columns: 125px 1fr 1fr; gap: 1rem; align-items: center;">
                          <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Invoice No.*</label>
                          <div style="display: flex; gap: 0.5rem; grid-column: span 2;">
-                            <input type="text" value="${s.details.invPrefix}" onchange="window.updateInvDetails('invPrefix', this.value)" placeholder="Prefix" class="glass-input" style="width: 80px; background: rgba(255, 255, 255, 0.04); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; text-align: center;">
-                            <input type="text" value="${s.details.invNo}" onchange="window.updateInvDetails('invNo', this.value)" placeholder="No" class="glass-input" style="flex: 1; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-weight: 600;">
-                            <input type="text" value="${s.details.invPost}" onchange="window.updateInvDetails('invPost', this.value)" placeholder="Postfix" class="glass-input" style="width: 80px; background: rgba(255, 255, 255, 0.04); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; text-align: center;">
+                            <input autocomplete="new-password" type="text" value="${s.details.invPrefix}" onchange="window.updateInvDetails('invPrefix', this.value)" placeholder="Prefix" class="glass-input" style="width: 80px; background: rgba(255, 255, 255, 0.04); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; text-align: center;">
+                            <input autocomplete="new-password" type="text" value="${s.details.invNo}" onchange="window.updateInvDetails('invNo', this.value)" placeholder="No" class="glass-input" style="flex: 1; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-weight: 600;">
+                            <input autocomplete="new-password" type="text" value="${s.details.invPost}" onchange="window.updateInvDetails('invPost', this.value)" placeholder="Postfix" class="glass-input" style="width: 80px; background: rgba(255, 255, 255, 0.04); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; text-align: center;">
                          </div>
                     </div>
                     
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                          <div style="display: grid; grid-template-columns: 110px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Challan No.</label>
-                             <input type="text" value="${s.details.challanNo}" onchange="window.updateInvDetails('challanNo', this.value)" placeholder="Challan No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.challanNo}" onchange="window.updateInvDetails('challanNo', this.value)" placeholder="Challan No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                          <div style="display: grid; grid-template-columns: 70px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Date*</label>
-                             <input type="date" value="${s.details.date}" onchange="window.updateInvDetails('date', this.value)" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="date" value="${s.details.date}" onchange="window.updateInvDetails('date', this.value)" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                          <div style="display: grid; grid-template-columns: 110px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Buyer's Ord</label>
-                             <input type="text" value="${s.details.buyerOrderNo}" onchange="window.updateInvDetails('buyerOrderNo', this.value)" placeholder="Ord No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.buyerOrderNo}" onchange="window.updateInvDetails('buyerOrderNo', this.value)" placeholder="Ord No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                          <div style="display: grid; grid-template-columns: 70px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Chal. Date</label>
-                             <input type="date" value="${s.details.challanDate}" onchange="window.updateInvDetails('challanDate', this.value)" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="date" value="${s.details.challanDate}" onchange="window.updateInvDetails('challanDate', this.value)" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                          <div style="display: grid; grid-template-columns: 110px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">L.R. No.</label>
-                             <input type="text" value="${s.details.lrNo}" onchange="window.updateInvDetails('lrNo', this.value)" placeholder="L.R. No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.lrNo}" onchange="window.updateInvDetails('lrNo', this.value)" placeholder="L.R. No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                          <div style="display: grid; grid-template-columns: 70px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Terms</label>
-                             <input type="text" value="${s.details.termsOfPayment}" onchange="window.updateInvDetails('termsOfPayment', this.value)" placeholder="Terms" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.termsOfPayment}" onchange="window.updateInvDetails('termsOfPayment', this.value)" placeholder="Terms" class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                          <div style="display: grid; grid-template-columns: 110px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Destination</label>
-                             <input type="text" value="${s.details.destination}" onchange="window.updateInvDetails('destination', this.value)" placeholder="Dest." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.destination}" onchange="window.updateInvDetails('destination', this.value)" placeholder="Dest." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                          <div style="display: grid; grid-template-columns: 70px 1fr; align-items: center;">
                              <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">E-Way No.</label>
-                             <input type="text" value="${s.details.eWayNo}" onchange="window.updateInvDetails('eWayNo', this.value)" placeholder="No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                             <input autocomplete="new-password" type="text" value="${s.details.eWayNo}" onchange="window.updateInvDetails('eWayNo', this.value)" placeholder="No." class="glass-input" style="background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                          </div>
                     </div>
 
                      <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Motor Vehicle *</label>
-                        <input type="text" value="${s.details.motorVehicleNo}" onchange="window.updateInvDetails('motorVehicleNo', this.value)" placeholder="KL 07 AA 0000" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
+                        <input autocomplete="new-password" type="text" value="${s.details.motorVehicleNo}" onchange="window.updateInvDetails('motorVehicleNo', this.value)" placeholder="KL 07 AA 0000" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem;">
                     </div>
 
                      <div style="display: grid; grid-template-columns: 125px 1fr; align-items: center; margin-top: 0.25rem;">
@@ -795,11 +976,8 @@ window.renderInvoiceForm = () => {
         <div class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem; background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-lg); color: var(--color-text-main); box-shadow: 0 8px 32px rgba(0,0,0,0.36);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                 <h4 style="margin: 0; color: #f8fafc; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-                    <i data-lucide="package" style="color: var(--color-primary); width: 18px; height: 18px;"></i> Product Items (Rate Inclusive of 18% Tax)
+                    <i data-lucide="package" style="color: var(--color-primary); width: 18px; height: 18px;"></i> Product Items
                 </h4>
-                <span style="font-size: 0.76rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 8px; border-radius: 4px; font-weight: 600;">
-                    Tax Inclusive Rates • Dynamic GST Breakout Below
-                </span>
             </div>
 
             <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
@@ -820,25 +998,25 @@ window.renderInvoiceForm = () => {
                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle;">
                             <td style="padding: 0.65rem; text-align: center; color: #94a3b8;">${idx + 1}</td>
                             <td style="padding: 0.65rem;">
-                                <input type="text" value="${item.name}" onchange="window.updateInvItem(${idx}, 'name', this.value)" placeholder="Item Name" 
+                                <input autocomplete="new-password" type="text" value="${item.name}" onchange="window.updateInvItem(${idx}, 'name', this.value)" placeholder="Item Name" 
                                     style="width: 100%; border: none; outline: none; font-weight: 600; color: #f8fafc; background: transparent; padding: 4px;">
-                                <input type="text" value="${item.description}" onchange="window.updateInvItem(${idx}, 'description', this.value)" placeholder="Item Note..." 
+                                <input autocomplete="new-password" type="text" value="${item.description}" onchange="window.updateInvItem(${idx}, 'description', this.value)" placeholder="Item Note..." 
                                     style="width: 100%; border: 1px solid rgba(255, 255, 255, 0.08); outline: none; font-size: 0.8rem; color: #cbd5e1; background: rgba(255, 255, 255, 0.04); border-radius: 4px; padding: 4px 6px; margin-top: 4px;">
                             </td>
                             <td style="padding: 0.65rem;">
-                                <input type="text" value="${item.hsn}" onchange="window.updateInvItem(${idx}, 'hsn', this.value)" placeholder="HSN" 
+                                <input autocomplete="new-password" type="text" value="${item.hsn}" onchange="window.updateInvItem(${idx}, 'hsn', this.value)" placeholder="HSN" 
                                     style="width: 100%; border: 1px solid rgba(255, 255, 255, 0.1); outline: none; text-align: left; color: #f8fafc; background: rgba(255, 255, 255, 0.04); border-radius: 4px; padding: 4px 6px;">
                             </td>
                              <td style="padding: 0.65rem;">
-                                <input type="number" value="${item.qty}" onchange="window.updateInvItem(${idx}, 'qty', this.value)" 
+                                <input autocomplete="new-password" type="number" value="${item.qty}" onchange="window.updateInvItem(${idx}, 'qty', this.value)" 
                                     style="width: 100%; border: 1px solid rgba(255, 255, 255, 0.1); outline: none; text-align: center; color: #f8fafc; background: rgba(255, 255, 255, 0.04); border-radius: 4px; padding: 4px 6px;">
                             </td>
                              <td style="padding: 0.65rem;">
-                                <input type="text" value="${item.uom}" onchange="window.updateInvItem(${idx}, 'uom', this.value)" 
+                                <input autocomplete="new-password" type="text" value="${item.uom}" onchange="window.updateInvItem(${idx}, 'uom', this.value)" 
                                     style="width: 100%; border: 1px solid rgba(255, 255, 255, 0.1); outline: none; text-align: center; text-transform: uppercase; color: #f8fafc; background: rgba(255, 255, 255, 0.04); border-radius: 4px; padding: 4px 6px;">
                             </td>
                              <td style="padding: 0.65rem;">
-                                <input type="number" value="${item.price}" onchange="window.updateInvItem(${idx}, 'price', this.value)" 
+                                <input autocomplete="new-password" type="number" value="${item.price}" onchange="window.updateInvItem(${idx}, 'price', this.value)" 
                                     style="width: 100%; border: 1px solid rgba(255, 255, 255, 0.1); outline: none; text-align: right; color: #f8fafc; background: rgba(255, 255, 255, 0.04); border-radius: 4px; padding: 4px 6px; font-weight: 600;">
                             </td>
                             <td style="padding: 0.65rem; text-align: right; font-weight: 700; color: #f8fafc;">
@@ -883,7 +1061,7 @@ window.renderInvoiceForm = () => {
                     </div>
                     <div style="display: grid; grid-template-columns: 85px 1fr; align-items: center; gap: 0.5rem;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Due Date</label>
-                        <input type="date" value="${s.footer.dueDate}" onchange="window.updateInvFooter('dueDate', this.value)" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.85rem;">
+                        <input autocomplete="new-password" type="date" value="${s.footer.dueDate}" onchange="window.updateInvFooter('dueDate', this.value)" class="glass-input" style="width: 100%; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.85rem;">
                     </div>
                     <div style="display: grid; grid-template-columns: 85px 1fr; align-items: center; gap: 0.5rem;">
                         <label style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">Bank</label>
@@ -897,14 +1075,14 @@ window.renderInvoiceForm = () => {
                 <div class="glass-panel" style="padding: 1.25rem; background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-lg);">
                     <div style="color: #94a3b8; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem;">Terms & Conditions / Declaration</div>
                     <div style="border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.03); margin-bottom: 0.5rem;">
-                         <input type="text" value="${s.footer.title}" onchange="window.updateInvFooter('title', this.value)" style="width: 100%; border: none; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding: 0.5rem 0.75rem; outline: none; font-weight: 600; background: transparent; color: #f8fafc; font-size: 0.85rem;">
-                         <textarea onchange="window.updateInvFooter('detail', this.value)" style="width: 100%; border: none; padding: 0.5rem 0.75rem; resize: none; height: 60px; color: #94a3b8; background: transparent; font-size: 0.82rem; line-height: 1.4;">${s.footer.detail}</textarea>
+                         <input autocomplete="new-password" type="text" value="${s.footer.title}" onchange="window.updateInvFooter('title', this.value)" style="width: 100%; border: none; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding: 0.5rem 0.75rem; outline: none; font-weight: 600; background: transparent; color: #f8fafc; font-size: 0.85rem;">
+                         <textarea autocomplete="new-password" onchange="window.updateInvFooter('detail', this.value)" style="width: 100%; border: none; padding: 0.5rem 0.75rem; resize: none; height: 60px; color: #94a3b8; background: transparent; font-size: 0.82rem; line-height: 1.4;">${s.footer.detail}</textarea>
                     </div>
                 </div>
 
                 <div class="glass-panel" style="padding: 1.25rem; background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-lg);">
                     <label style="display: block; color: #94a3b8; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.35rem;">Document Note / Remarks</label>
-                    <textarea onchange="window.updateInvFooter('notes', this.value)" class="glass-input" style="width: 100%; height: 65px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; resize: none; font-size: 0.85rem;" placeholder="Add remarks...">${s.footer.notes}</textarea>
+                    <textarea autocomplete="new-password" onchange="window.updateInvFooter('notes', this.value)" class="glass-input" style="width: 100%; height: 65px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; resize: none; font-size: 0.85rem;" placeholder="Add remarks...">${s.footer.notes}</textarea>
                 </div>
             </div>
 
@@ -923,14 +1101,14 @@ window.renderInvoiceForm = () => {
                     <!-- 2. Single Consolidated Footer Discount -->
                     <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.65rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-                            <span style="color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Consolidated Discount</span>
+                            <span style="color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Discount</span>
                             <div style="display: flex; gap: 4px; background: rgba(0,0,0,0.3); padding: 2px; border-radius: 4px;">
                                 <button type="button" onclick="window.updateInvDiscount(null, false, event)" style="padding: 2px 7px; border: none; border-radius: 3px; font-size: 0.75rem; cursor: pointer; font-weight: 700; background: ${!s.summary.discount?.isPercent ? 'var(--color-primary)' : 'transparent'}; color: white;">₹</button>
                                 <button type="button" onclick="window.updateInvDiscount(null, true, event)" style="padding: 2px 7px; border: none; border-radius: 3px; font-size: 0.75rem; cursor: pointer; font-weight: 700; background: ${s.summary.discount?.isPercent ? 'var(--color-primary)' : 'transparent'}; color: white;">%</button>
                             </div>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <input type="number" min="0" step="0.01" value="${s.summary.discount?.value || ''}" 
+                            <input autocomplete="new-password" type="number" min="0" step="0.01" value="${s.summary.discount?.value || ''}" 
                                    oninput="window.updateInvDiscount(this.value, null, event)" 
                                    placeholder="0"
                                    style="width: 110px; background: rgba(255, 255, 255, 0.08); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; padding: 5px 8px; font-size: 0.88rem; font-weight: 600;">
@@ -1046,7 +1224,7 @@ window.renderInvoiceForm = () => {
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 4px;">
                                     <span style="color: #34d399; font-weight: 700;">₹</span>
-                                    <input type="number" id="applied-advance-input" min="0" max="${Math.max(availableAdvance, s.summary.grandTotal)}" 
+                                    <input autocomplete="new-password" type="number" id="applied-advance-input" min="0" max="${Math.max(availableAdvance, s.summary.grandTotal)}" 
                                            value="${s.summary.advancePayment || ''}" 
                                            oninput="window.updateInvAdvancePayment(this.value, event)" 
                                            placeholder="0.00"
@@ -1109,20 +1287,27 @@ window.renderInvoiceForm = () => {
                         <span style="font-size: 0.72rem; color: #94a3b8; background: rgba(255,255,255,0.06); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);">Tax Invoice Output</span>
                     </div>
                     <p style="font-size: 0.8rem; color: #94a3b8; margin: 0 0 1rem 0;">Control whether company logo/header and bank details appear on the printed tax invoice.</p>
-                    <div style="display: flex; gap: 1.25rem; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                         <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; font-size: 0.88rem; color: #f8fafc; font-weight: 500; background: rgba(255,255,255,0.04); padding: 0.55rem 0.9rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
                             <input type="checkbox" id="inv-show-logo" 
-                                   ${s.printOptions.showLogoHeader ? 'checked' : ''} 
+                                   ${s.printOptions.showLogoHeader !== false ? 'checked' : ''} 
                                    onchange="window.updateInvPrintOption('showLogoHeader', this.checked)"
                                    style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--color-primary);">
-                            <span>Show Company Logo/Header</span>
+                            <span>Show Company Logo</span>
                         </label>
                         <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; font-size: 0.88rem; color: #f8fafc; font-weight: 500; background: rgba(255,255,255,0.04); padding: 0.55rem 0.9rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
                             <input type="checkbox" id="inv-show-bank" 
-                                   ${s.printOptions.showBankDetails ? 'checked' : ''} 
+                                   ${s.printOptions.showBankDetails !== false ? 'checked' : ''} 
                                    onchange="window.updateInvPrintOption('showBankDetails', this.checked)"
                                    style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--color-primary);">
                             <span>Show Bank Details</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; font-size: 0.88rem; color: #f8fafc; font-weight: 500; background: rgba(255,255,255,0.04); padding: 0.55rem 0.9rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+                            <input type="checkbox" id="inv-show-gst" 
+                                   ${s.printOptions.showGstDetails !== false ? 'checked' : ''} 
+                                   onchange="window.updateInvPrintOption('showGstDetails', this.checked)"
+                                   style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--color-primary);">
+                            <span>Show GST Details</span>
                         </label>
                     </div>
                 </div>
@@ -1171,6 +1356,196 @@ window.renderInvoiceForm = () => {
 };
 
 // --- PRINT TEMPLATE MODAL FOR SALES INVOICE (Feature 1 conditional render) ---
+
+window.renderPrintableSalesInvoiceHTML = (invData) => {
+    const store = window.Store || Store;
+    const settings = store.state.settings || {};
+    const company = settings.company || {
+        name: 'Stylo Steel',
+        address: 'Industrial Estate, Kakkanad\nKochi, Kerala - 682030',
+        phone: '+91 9846 123 456',
+        email: 'sales@stylosteel.com',
+        taxId: 'GSTIN-123456789'
+    };
+    const bank = settings.bank || {
+        bankName: 'HDFC Bank',
+        accountName: company.name || 'Stylo Steel',
+        accountNumber: '50200098765432',
+        ifsc: 'HDFC0001234',
+        branch: 'Kakkanad, Kochi'
+    };
+
+    const s = invData || invoiceState || {};
+    const printOptions = s.printOptions || { showLogoHeader: true, showBankDetails: true, showGstDetails: true };
+    const grandTotal = Number(s.summary?.grandTotal || s.amount || 0);
+    const advancePaid = Number(s.summary?.advancePayment || s.advancePayment || 0);
+    const balanceDue = Number(s.summary?.balanceDue !== undefined ? s.summary.balanceDue : (s.balance !== undefined ? s.balance : Math.max(0, grandTotal - advancePaid)));
+
+    const invNo = s.details ? `${s.details.invPrefix || ''}${s.details.invNo || ''}${s.details.invPost || ''}` : (s.id || 'INV-001');
+    const invDate = s.details?.date || s.date || new Date().toISOString().split('T')[0];
+    const custName = (typeof s.customer === 'object' && s.customer !== null) ? (s.customer.name || 'Customer') : (s.customer || 'Customer');
+    const custAddr = (typeof s.customer === 'object' && s.customer !== null) ? (s.customer.address || '') : (s.customerAddress || '');
+    const custPhone = (typeof s.customer === 'object' && s.customer !== null) ? (s.customer.phone || '') : (s.customerPhone || '');
+    const custGstin = (typeof s.customer === 'object' && s.customer !== null) ? (s.customer.gstin || '') : (s.customerGstin || '');
+
+    const invoiceItems = Array.isArray(s.items)
+        ? s.items
+        : (typeof s.items === 'string' && s.items.trim()
+            ? [{ name: s.items, description: '', hsn: '7610', qty: 1, uom: 'nos', price: grandTotal, discount: 0, igst: 18, total: grandTotal }]
+            : []);
+
+    return `
+        <div id="printable-invoice" style="width: 100%; max-width: 850px; background: white; color: black; padding: 2.5rem; border-radius: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); font-family: 'Inter', sans-serif; box-sizing: border-box;">
+            ${printOptions.showLogoHeader !== false ? `
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 1.5rem; border-bottom: 2px solid #0f172a; margin-bottom: 1.5rem;">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        ${company.logo ? `<img src="${company.logo}" alt="${company.name}" style="width: 52px; height: 52px; object-fit: contain; border-radius: 8px;">` : `
+                        <div style="width: 50px; height: 50px; background: #0f172a; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.4rem; font-weight: 800;">
+                            ${(company.name || 'SS').slice(0, 2).toUpperCase()}
+                        </div>`}
+                        <div>
+                            <h1 style="margin: 0; font-size: 1.6rem; color: #0f172a; font-weight: 800;">${company.name || 'Stylo Steel'}</h1>
+                            <p style="margin: 2px 0 0 0; font-size: 0.85rem; color: #475569; white-space: pre-line;">${company.address || ''}</p>
+                        </div>
+                    </div>
+                    <div style="text-align: right; font-size: 0.85rem; color: #334155;">
+                        ${company.taxId ? `<div><strong>GSTIN / UIN:</strong> ${company.taxId}</div>` : ''}
+                        ${company.phone ? `<div><strong>Contact:</strong> ${company.phone}</div>` : ''}
+                        ${company.email ? `<div><strong>Email:</strong> ${company.email}</div>` : ''}
+                    </div>
+                </div>
+            ` : `
+                <div style="height: 50px; border-bottom: 1px dashed #cbd5e1; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: flex-end; font-size: 0.75rem; color: #94a3b8;" class="no-print">
+                    [Company Letterhead Space — Logo/Header Hidden]
+                </div>
+            `}
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 1.25rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem;">
+                    <div style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 4px;">Buyer / Billed To:</div>
+                    <div style="font-size: 1.15rem; font-weight: 700; color: #0f172a;">${custName}</div>
+                    ${custAddr ? `<div style="font-size: 0.85rem; color: #475569; margin-top: 3px;">${custAddr}</div>` : ''}
+                    ${custPhone ? `<div style="font-size: 0.85rem; color: #475569;">Phone: ${custPhone}</div>` : ''}
+                    ${custGstin ? `<div style="font-size: 0.85rem; color: #475569;">GSTIN: ${custGstin}</div>` : ''}
+                </div>
+
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; font-size: 0.88rem;">
+                    <div style="font-size: 1.1rem; font-weight: 800; color: #0f172a; text-transform: uppercase; margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+                        ${s.details?.type || 'TAX INVOICE'}
+                    </div>
+                    <div style="display: grid; grid-template-columns: 110px 1fr; gap: 4px; color: #334155;">
+                        <span>Invoice No:</span><strong>${invNo}</strong>
+                        <span>Invoice Date:</span><strong>${invDate}</strong>
+                        <span>Due Date:</span><strong>${s.footer?.dueDate || s.dueDate || '-'}</strong>
+                        <span>Payment Mode:</span><strong>${s.footer?.paymentType || s.paymentType || 'Credit'}</strong>
+                        ${s.details?.motorVehicleNo ? `<span>Vehicle No:</span><strong>${s.details.motorVehicleNo}</strong>` : ''}
+                    </div>
+                </div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.85rem;">
+                <thead>
+                    <tr style="background: #f1f5f9; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #0f172a; color: #0f172a; text-transform: uppercase; font-size: 0.75rem;">
+                        <th style="padding: 8px; text-align: center; width: 35px;">#</th>
+                        <th style="padding: 8px; text-align: left;">Description of Goods</th>
+                        <th style="padding: 8px; text-align: center; width: 70px;">HSN</th>
+                        <th style="padding: 8px; text-align: center; width: 60px;">Qty</th>
+                        <th style="padding: 8px; text-align: right; width: 85px;">Rate (₹)</th>
+                        <th style="padding: 8px; text-align: right; width: 65px;">Disc</th>
+                        <th style="padding: 8px; text-align: right; width: 65px;">Tax%</th>
+                        <th style="padding: 8px; text-align: right; width: 100px;">Total (₹)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${invoiceItems.map((it, idx) => `
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 8px; text-align: center; color: #64748b;">${idx + 1}</td>
+                            <td style="padding: 8px;">
+                                <div style="font-weight: 600; color: #0f172a;">${it.name || 'Window System'}</div>
+                                ${it.description ? `<div style="font-size: 0.8rem; color: #64748b;">${it.description}</div>` : ''}
+                            </td>
+                            <td style="padding: 8px; text-align: center; color: #64748b;">${it.hsn || '-'}</td>
+                            <td style="padding: 8px; text-align: center;">${it.qty || 1} ${it.uom || ''}</td>
+                            <td style="padding: 8px; text-align: right;">₹${Number(it.price || 0).toLocaleString()}</td>
+                            <td style="padding: 8px; text-align: right; color: #64748b;">${it.discount ? it.discount : '-'}</td>
+                            <td style="padding: 8px; text-align: right; color: #64748b;">${it.igst ? it.igst + '%' : '-'}</td>
+                            <td style="padding: 8px; text-align: right; font-weight: 600;">₹${Number(it.total || 0).toLocaleString()}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 1.5rem; align-items: flex-start;">
+                <div style="flex: 1; padding-right: 2rem;">
+                    <div style="font-size: 0.85rem; color: #475569; margin-bottom: 0.5rem;">
+                        <strong>Amount in Words:</strong><br>
+                        <span style="font-style: italic; color: #0f172a;">${numberToWords(grandTotal)} RUPEES ONLY</span>
+                    </div>
+
+                    ${printOptions.showBankDetails !== false ? `
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.85rem; margin-top: 1rem; font-size: 0.82rem;">
+                            <div style="font-weight: 700; color: #1e293b; margin-bottom: 4px;">Bank Details for Payment</div>
+                            <div style="display: grid; grid-template-columns: 100px 1fr; gap: 2px; color: #334155;">
+                                <span>Bank Name:</span><strong>${bank.bankName}</strong>
+                                <span>A/C Name:</span><strong>${bank.accountName}</strong>
+                                <span>A/C Number:</span><strong>${bank.accountNumber}</strong>
+                                <span>IFSC Code:</span><strong>${bank.ifsc}</strong>
+                                <span>Branch:</span><strong>${bank.branch}</strong>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+
+                <div style="width: 280px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; font-size: 0.9rem;">
+                    ${printOptions.showGstDetails !== false ? `
+                    <div style="display: flex; justify-content: space-between; padding: 3px 0; color: #475569;">
+                        <span>Taxable Base:</span>
+                        <span>₹${Number(s.summary?.taxableBase || (grandTotal / 1.18)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 3px 0; color: #475569;">
+                        <span>CGST (9%):</span>
+                        <span>₹${Number(s.summary?.cgst || ((grandTotal - (grandTotal / 1.18)) / 2)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 3px 0; color: #475569;">
+                        <span>SGST (9%):</span>
+                        <span>₹${Number(s.summary?.sgst || ((grandTotal - (grandTotal / 1.18)) / 2)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 3px 0; color: #475569; font-weight: 600;">
+                        <span>Total Tax (18%):</span>
+                        <span>₹${Number(s.summary?.totalTax || (grandTotal - (grandTotal / 1.18))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>
+                    ` : ''}
+                    <div style="display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #e2e8f0; margin-top: 4px; font-weight: 700; font-size: 1.1rem; color: #0f172a;">
+                        <span>Grand Total:</span>
+                        <span>₹${grandTotal.toLocaleString()}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0; color: #10b981; border-top: 1px solid #e2e8f0; margin-top: 4px;">
+                        <span>Advance Paid:</span>
+                        <strong>₹${advancePaid.toLocaleString()}</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 6px 0; color: #d97706; font-size: 1.05rem; border-top: 1px solid #cbd5e1; margin-top: 4px;">
+                        <span style="font-weight: 700;">Balance Due:</span>
+                        <strong style="font-weight: 800;">₹${balanceDue.toLocaleString()}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.8rem; color: #64748b;">
+                <div style="max-width: 500px;">
+                    <strong>Declaration:</strong>
+                    <p style="margin: 2px 0 0 0; font-size: 0.75rem; color: #64748b;">
+                        ${s.footer?.detail || 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.'}
+                    </p>
+                </div>
+                <div style="text-align: center; width: 180px;">
+                    <div style="height: 40px;"></div>
+                    <div style="border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 600; color: #0f172a;">For ${company.name || 'Stylo Steel'}</div>
+                    <div style="font-size: 0.75rem; color: #64748b;">Authorized Signatory</div>
+                </div>
+            </div>
+        </div>
+    `;
+};
 
 window.openPrintInvoiceModal = (invData) => {
     const store = window.Store || Store;
@@ -1364,6 +1739,7 @@ window.openPrintInvoiceModal = (invData) => {
                 </div>
 
                 <div style="width: 280px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; font-size: 0.9rem;">
+                    ${printOptions.showGstDetails !== false ? `
                     <div style="display: flex; justify-content: space-between; padding: 3px 0; color: #475569;">
                         <span>Taxable Base:</span>
                         <span>₹${Number(s.summary?.taxableBase || (grandTotal / 1.18)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
@@ -1380,6 +1756,7 @@ window.openPrintInvoiceModal = (invData) => {
                         <span>Total Tax (18%):</span>
                         <span>₹${Number(s.summary?.totalTax || (grandTotal - (grandTotal / 1.18))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
                     </div>
+` : ''}
                     <div style="display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #e2e8f0; margin-top: 4px; font-weight: 700; font-size: 1.1rem; color: #0f172a;">
                         <span>Grand Total:</span>
                         <span>₹${grandTotal.toLocaleString()}</span>

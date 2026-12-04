@@ -58,14 +58,29 @@ export function renderAccountsDashboard(state, activeUser) {
             </div>
         </div>
 
-        <!-- 5 Top Financial Metric Cards -->
-        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
-            ${createFinancialKpiCard('Payments Received', '₹ 1,70,000', '↑ 15%', '#10b981', 'credit-card', 'M 0,25 Q 30,12 60,18 T 100,5', 'Current month collected', 'payments')}
-            ${createFinancialKpiCard('Outstanding Receivables', '₹ 1,17,000', '3 Invoices', '#f59e0b', 'alert-circle', 'M 0,15 Q 35,25 70,12 T 100,20', 'Due from 3 clients', 'sales')}
-            ${createFinancialKpiCard('Vendor Payables', '₹ 88,500', '2 Bills Pending', '#ef4444', 'shopping-bag', 'M 0,18 Q 40,10 70,22 T 100,16', 'Material procurement POs', 'purchase')}
-            ${createFinancialKpiCard('Net Cash Flow', '+ ₹ 81,500', 'Healthy (48%)', '#38bdf8', 'trending-up', 'M 0,22 Q 25,18 55,20 T 100,6', 'Inflow minus outflow', 'payments')}
-            ${createFinancialKpiCard('GST Output Liability', '₹ 42,650', '18% Slab', '#a855f7', 'file-text', 'M 0,20 Q 30,24 60,14 T 100,8', 'Current tax cycle', 'reports')}
-        </div>
+        <!-- 5 Top Financial Metric Cards (100% Live Database Calculations) -->
+        ${(() => {
+            const payments = (state && state.payments) || [];
+            const sales = (state && state.sales) || [];
+            const purchases = (state && state.purchases) || [];
+            const totalRecv = payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+            const totalSales = sales.reduce((sum, s) => sum + (parseFloat(s.amount || s.total) || 0), 0);
+            const totalPurch = purchases.reduce((sum, p) => sum + (parseFloat(p.amount || p.total) || 0), 0);
+            const outReceiv = Math.max(0, totalSales - totalRecv);
+            const venPayable = Math.max(0, totalPurch - (purchases.reduce((sum, p) => sum + (parseFloat(p.paid) || 0), 0)));
+            const netCash = totalRecv - (purchases.reduce((sum, p) => sum + (parseFloat(p.paid) || 0), 0));
+            const gstLiability = totalSales * 0.18;
+
+            return `
+                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
+                    ${createFinancialKpiCard('Payments Received', '₹ ' + totalRecv.toLocaleString('en-IN'), totalRecv > 0 ? 'Recorded' : '0%', '#10b981', 'credit-card', totalRecv > 0 ? 'M 0,25 Q 30,12 60,18 T 100,5' : 'M 0,25 L 100,25', 'Collected payments', 'payments')}
+                    ${createFinancialKpiCard('Outstanding Receivables', '₹ ' + outReceiv.toLocaleString('en-IN'), sales.length + ' Invoices', '#f59e0b', 'alert-circle', outReceiv > 0 ? 'M 0,15 Q 35,25 70,12 T 100,20' : 'M 0,25 L 100,25', 'Due from clients', 'sales')}
+                    ${createFinancialKpiCard('Vendor Payables', '₹ ' + venPayable.toLocaleString('en-IN'), purchases.length + ' Bills', '#ef4444', 'shopping-bag', venPayable > 0 ? 'M 0,18 Q 40,10 70,22 T 100,16' : 'M 0,25 L 100,25', 'Material procurement POs', 'purchase')}
+                    ${createFinancialKpiCard('Net Cash Flow', (netCash >= 0 ? '+ ₹ ' : '- ₹ ') + Math.abs(netCash).toLocaleString('en-IN'), 'Live Flow', '#38bdf8', 'trending-up', netCash !== 0 ? 'M 0,22 Q 25,18 55,20 T 100,6' : 'M 0,25 L 100,25', 'Inflow minus outflow', 'payments')}
+                    ${createFinancialKpiCard('GST Output Liability', '₹ ' + Math.round(gstLiability).toLocaleString('en-IN'), '18% Slab', '#a855f7', 'file-text', gstLiability > 0 ? 'M 0,20 Q 30,24 60,14 T 100,8' : 'M 0,25 L 100,25', 'Current tax cycle', 'reports')}
+                </div>
+            `;
+        })()}
 
         <!-- Main Financial Section (2 Columns) -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
@@ -347,14 +362,26 @@ export function renderSalesDashboard(state, activeUser) {
             </div>
         </div>
 
-        <!-- 5 Top Sales Pipeline Sparkline Cards -->
-        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
-            ${createFinancialKpiCard('Active Leads', '24 Leads', '↑ 8 this week', '#fbbf24', 'users', 'M 0,20 Q 30,12 60,18 T 100,5', 'Inquiries in pipeline', 'leads')}
-            ${createFinancialKpiCard('Assigned Site Visits', '4 Scheduled', 'Aperture checks', '#38bdf8', 'map-pin', 'M 0,25 Q 35,14 65,22 T 100,8', 'Measurements assigned', 'site_visit')}
-            ${createFinancialKpiCard('Quotations Pipeline', '₹ 5,48,000', '6 Quotes', '#a855f7', 'file-text', 'M 0,18 Q 30,26 60,15 T 100,4', 'Active customer quotes', 'quotations')}
-            ${createFinancialKpiCard('Conversion Rate', '68.4%', '↑ 8.2% vs target', '#10b981', 'check-circle-2', 'M 0,26 Q 25,18 55,20 T 100,3', 'Lead to confirmed order', 'sales')}
-            ${createFinancialKpiCard('Monthly Target', '72.8%', '₹ 3.64L / 5.0L', '#f97316', 'award', 'M 0,22 Q 30,20 60,12 T 100,6', 'Sales quota progress', 'sales')}
-        </div>
+        <!-- 5 Top Sales Pipeline Sparkline Cards (100% Live Database Calculations) -->
+        ${(() => {
+            const leads = (state && state.leads) || [];
+            const visits = (state && state.siteVisits) || [];
+            const quotes = (state && state.quotations) || [];
+            const sales = (state && state.sales) || [];
+            const quotePipelineVal = quotes.reduce((sum, q) => sum + (parseFloat(q.amount || q.total) || 0), 0);
+            const conversionRate = leads.length > 0 ? ((sales.length / leads.length) * 100).toFixed(1) + '%' : '0%';
+            const totalSalesVal = sales.reduce((sum, s) => sum + (parseFloat(s.amount || s.total) || 0), 0);
+
+            return `
+                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;">
+                    ${createFinancialKpiCard('Active Leads', leads.length + ' Leads', leads.length > 0 ? 'Live Leads' : '0', '#fbbf24', 'users', leads.length > 0 ? 'M 0,20 Q 30,12 60,18 T 100,5' : 'M 0,25 L 100,25', 'Inquiries in pipeline', 'leads')}
+                    ${createFinancialKpiCard('Assigned Site Visits', visits.length + ' Scheduled', visits.length > 0 ? 'Aperture checks' : '0', '#38bdf8', 'map-pin', visits.length > 0 ? 'M 0,25 Q 35,14 65,22 T 100,8' : 'M 0,25 L 100,25', 'Measurements assigned', 'site_visit')}
+                    ${createFinancialKpiCard('Quotations Pipeline', '₹ ' + quotePipelineVal.toLocaleString('en-IN'), quotes.length + ' Quotes', '#a855f7', 'file-text', quotePipelineVal > 0 ? 'M 0,18 Q 30,26 60,15 T 100,4' : 'M 0,25 L 100,25', 'Active customer quotes', 'quotations')}
+                    ${createFinancialKpiCard('Conversion Rate', conversionRate, 'Confirmed orders', '#10b981', 'check-circle-2', 'M 0,26 Q 25,18 55,20 T 100,3', 'Lead to confirmed order', 'sales')}
+                    ${createFinancialKpiCard('Total Sales', '₹ ' + totalSalesVal.toLocaleString('en-IN'), sales.length + ' Invoices', '#f97316', 'award', totalSalesVal > 0 ? 'M 0,22 Q 30,20 60,12 T 100,6' : 'M 0,25 L 100,25', 'Recorded sales total', 'sales')}
+                </div>
+            `;
+        })()}
 
         <!-- Main Sales Section (2 Columns) -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
@@ -392,7 +419,7 @@ export function renderSalesDashboard(state, activeUser) {
                                 <div style="height: 100%; width: ${st.pct}%; background: ${st.color}; border-radius: 3px;"></div>
                             </div>
                         </div>
-                    `).join('')}
+                    `).join('')})()}
                 </div>
 
                 <!-- Assigned Site Measurements -->
@@ -633,11 +660,12 @@ export function renderProductionDashboard(state, activeUser) {
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-                    ${[
-                        { id: 'ORD-4385', client: 'Malabar Residency', items: 'Soundproof Sliding Windows (x8)', stage: 'Assembling', step: 3, tech: 'Rajeesh Kumar' },
-                        { id: 'ORD-4372', client: 'Skyline Heights', items: 'Balcony French Doors & Enclosure (x4)', stage: 'Powder Coating', step: 4, tech: 'Mani Kangan' },
-                        { id: 'ORD-4390', client: 'Arun Kumar', items: 'Tata MS Box Window 4x4cm (x5)', stage: 'CNC Cutting', step: 2, tech: 'Suresh Babu' }
-                    ].map(j => `
+                    ${(() => {
+                        const prodOrders = (state && state.productionOrders) || [];
+                        if (prodOrders.length === 0) {
+                            return '<div style="padding: 2rem; text-align: center; color: var(--color-text-muted); font-size: 0.85rem;"><i data-lucide="package-check" style="width: 28px; height: 28px; opacity: 0.4; margin: 0 auto 0.5rem; display: block;"></i>No active production orders in workshop queue</div>';
+                        }
+                        return prodOrders.map(j => `
                         <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 10px; padding: 1rem;">
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
                                 <div>
@@ -666,7 +694,8 @@ export function renderProductionDashboard(state, activeUser) {
                                 </div>
                             </div>
                         </div>
-                    `).join('')}
+                    `).join('');
+                    })()}
                 </div>
             </div>
 

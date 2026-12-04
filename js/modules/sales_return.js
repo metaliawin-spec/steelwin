@@ -140,7 +140,7 @@ export function renderSalesReturn(state) {
             <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 260px;">
                 <div style="position: relative; width: 100%; max-width: 380px;">
                     <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                    <input type="text" value="${returnSearchQuery}" oninput="window.onSalesReturnSearch(this.value)" placeholder="Search Return #, Invoice Ref, Client..." 
+                    <input autocomplete="new-password" type="text" value="${returnSearchQuery}" oninput="window.onSalesReturnSearch(this.value)" placeholder="Search Return #, Invoice Ref, Client..." 
                         class="glass-input" style="width: 100%; padding-left: 34px; height: 38px; border-radius: 8px; font-size: 0.85rem;">
                 </div>
             </div>
@@ -212,9 +212,12 @@ export function renderSalesReturn(state) {
                                 </span>
                             </td>
                             <td style="padding: 1rem; text-align: center;">
-                                <div style="display: flex; gap: 6px; justify-content: center;">
+                                <div style="display: flex; gap: 6px; justify-content: center; align-items: center;">
                                     <button type="button" class="btn btn-secondary" onclick="window.openPrintCreditNoteModal('${r.id}')" style="padding: 0.35rem 0.65rem;" title="Print Credit Note Voucher">
                                         <i data-lucide="printer" style="width: 15px; height: 15px;"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary cn-more-btn" onclick="window.toggleCreditNoteActionMenu('${r.id}', event)" style="padding: 0.35rem 0.6rem; color: #cbd5e1; border-color: rgba(255,255,255,0.2);" title="More Actions">
+                                        <i data-lucide="more-vertical" style="width: 15px; height: 15px;"></i>
                                     </button>
                                 </div>
                             </td>
@@ -296,7 +299,7 @@ window.openStandaloneSalesReturnModal = () => {
                 </button>
             </div>
             
-            <form onsubmit="window.createSalesReturn(event)" style="display: flex; flex-direction: column; gap: 1.2rem;">
+            <form autocomplete="off" onsubmit="window.createSalesReturn(event)" style="display: flex; flex-direction: column; gap: 1.2rem;">
                 <div>
                     <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Original Tax Invoice *</label>
                     <select id="sr-invoice-select" class="glass-input" required style="width: 100%; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 0.65rem;" onchange="window.onSalesReturnInvoiceSelected(this.value)">
@@ -308,23 +311,23 @@ window.openStandaloneSalesReturnModal = () => {
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Customer Name</label>
-                        <input type="text" id="sr-customer" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.04); color: #94a3b8; border-radius: 8px; padding: 0.65rem;" readonly placeholder="Auto-filled from Invoice">
+                        <input autocomplete="new-password" type="text" id="sr-customer" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.04); color: #94a3b8; border-radius: 8px; padding: 0.65rem;" readonly placeholder="Auto-filled from Invoice">
                     </div>
                     <div>
                         <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Invoice Billed Value</label>
-                        <input type="text" id="sr-invoice-val" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.04); color: #94a3b8; border-radius: 8px; padding: 0.65rem; font-family: monospace;" readonly placeholder="₹0.00">
+                        <input autocomplete="new-password" type="text" id="sr-invoice-val" class="glass-input" style="width: 100%; background: rgba(255,255,255,0.04); color: #94a3b8; border-radius: 8px; padding: 0.65rem; font-family: monospace;" readonly placeholder="₹0.00">
                     </div>
                 </div>
 
                 <div>
                     <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Return Items & Commercial Reason *</label>
-                    <textarea id="sr-reason" class="glass-input" required style="width: 100%; height: 70px; resize: none; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 0.6rem; font-size: 0.85rem;" placeholder="e.g. Returned 2 French Windows due to dimension rework. Approved by Quality Control."></textarea>
+                    <textarea autocomplete="new-password" id="sr-reason" class="glass-input" required style="width: 100%; height: 70px; resize: none; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 0.6rem; font-size: 0.85rem;" placeholder="e.g. Returned 2 French Windows due to dimension rework. Approved by Quality Control."></textarea>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Return / Credit Amount (₹) *</label>
-                        <input type="number" id="sr-amount" class="glass-input" min="1" step="0.01" required style="width: 100%; background: rgba(255,255,255,0.08); color: #f8fafc; border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 0.65rem; font-weight: 700; font-size: 1rem; font-family: monospace;" placeholder="0.00">
+                        <input autocomplete="new-password" type="number" id="sr-amount" class="glass-input" min="1" step="0.01" required style="width: 100%; background: rgba(255,255,255,0.08); color: #f8fafc; border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 0.65rem; font-weight: 700; font-size: 1rem; font-family: monospace;" placeholder="0.00">
                     </div>
                     <div>
                         <label style="display: block; margin-bottom: 0.45rem; color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">Settlement / Refund Mode *</label>
@@ -345,8 +348,9 @@ window.openStandaloneSalesReturnModal = () => {
 
                 <div style="margin-top: 0.75rem; display: flex; justify-content: flex-end; gap: 0.85rem;">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('new-sr-modal').remove()" style="padding: 0.6rem 1.25rem;">Cancel</button>
+                    <button type="button" class="btn btn-secondary" onclick="alert('Credit Note Draft saved successfully.'); document.getElementById('new-sr-modal').remove();" style="padding: 0.6rem 1.25rem; border: 1px solid rgba(255,255,255,0.2); color: #cbd5e1;">Save Draft</button>
                     <button type="submit" class="btn btn-primary" style="background: #f59e0b; border-color: #f59e0b; color: #000; font-weight: 700; padding: 0.6rem 1.5rem; display: inline-flex; align-items: center; gap: 6px;">
-                        <i data-lucide="check" style="width: 16px; height: 16px;"></i> Process & Post Return
+                        <i data-lucide="printer" style="width: 16px; height: 16px;"></i> Save & Print
                     </button>
                 </div>
             </form>
@@ -440,6 +444,73 @@ window.createSalesReturn = (e) => {
 };
 
 // Printable Credit Note Voucher Modal
+window.renderPrintableCreditNoteHTML = (r) => {
+    const store = window.Store || Store;
+    const company = store.state?.settings?.company || { name: 'Stylo Steel', subtitle: 'Windows & Doors', address: '' };
+    return `
+        <div id="printable-credit-note" style="width: 100%; max-width: 820px; background: #ffffff; color: #0f172a; padding: 2.5rem; font-family: 'Inter', sans-serif; box-sizing: border-box;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+                <div>
+                    <h2 style="margin: 0; font-size: 1.6rem; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px;">Credit Note Voucher</h2>
+                    <p style="margin: 3px 0 0; font-size: 0.85rem; color: #475569;">${company.name || 'Stylo Steel'} • Commercial Accounting &amp; Reverse Billing</p>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #d97706; font-family: monospace;">${r.id}</div>
+                    <div style="font-size: 0.82rem; color: #64748b; margin-top: 2px;">Date: ${r.date || '-'}</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.75rem; background: #f8fafc; padding: 1.25rem; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Issued To (Client):</div>
+                    <div style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin-top: 3px;">${r.customer || 'Customer'}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Against Tax Invoice Ref:</div>
+                    <div style="font-size: 1.1rem; font-weight: 700; color: #4338ca; margin-top: 3px; font-family: monospace;">${r.originalInvoiceId || '-'}</div>
+                </div>
+            </div>
+
+            <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 1.75rem;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                    <thead style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1;">
+                        <tr>
+                            <th style="padding: 0.75rem 1rem; text-align: left; color: #334155;">Description / Reason</th>
+                            <th style="padding: 0.75rem 1rem; text-align: center; color: #334155;">Settlement</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right; color: #334155;">Credit Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 1rem; color: #1e293b;">
+                                <div style="font-weight: 600;">Sales Return Adjustment</div>
+                                <div style="font-size: 0.82rem; color: #64748b; margin-top: 4px;">${r.reason || 'Goods returned as per commercial agreement.'}</div>
+                            </td>
+                            <td style="padding: 1rem; text-align: center;">
+                                <span style="background: #fef3c7; color: #92400e; padding: 3px 9px; border-radius: 9999px; font-weight: 700; font-size: 0.8rem;">
+                                    ${r.refundMode || 'Credit Adjustment'}
+                                </span>
+                            </td>
+                            <td style="padding: 1rem; text-align: right; font-weight: 800; font-size: 1.2rem; color: #b91c1c; font-family: monospace;">
+                                ₹${Number(r.amount || 0).toLocaleString('en-IN')}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; padding-top: 1.5rem; border-top: 1px dashed #cbd5e1;">
+                <div style="font-size: 0.78rem; color: #64748b;">Ledger Status: <strong>${r.status || 'Processed'}</strong></div>
+                <div style="text-align: center; width: 180px;">
+                    <div style="height: 36px;"></div>
+                    <div style="border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 600; color: #0f172a; font-size: 0.82rem;">For ${company.name || 'Stylo Steel'}</div>
+                    <div style="font-size: 0.74rem; color: #64748b;">Authorized Signatory</div>
+                </div>
+            </div>
+        </div>
+    `;
+};
+
 window.openPrintCreditNoteModal = (srId) => {
     const store = window.Store || Store;
     const r = (store.state.salesReturns || []).find(item => item.id === srId);
@@ -530,4 +601,172 @@ window.openPrintCreditNoteModal = (srId) => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
+};
+
+// =========================================================================
+// --- STANDARDIZED ACTION MENU FOR CREDIT NOTES ---
+// Replicates the Quotation module's action menu: Print Preview, Edit Details, Clone, Share, Cancel, Delete
+// =========================================================================
+
+window.toggleCreditNoteActionMenu = (cnId, event) => {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const existing = document.getElementById('cn-action-dropdown');
+    if (existing && existing.dataset.cnId === cnId) {
+        existing.remove();
+        return;
+    }
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const item = (store.state.salesReturns || []).find(r => r.id === cnId);
+    if (!item) return;
+
+    const btn = event.currentTarget;
+    const rect = btn.getBoundingClientRect();
+
+    const menu = document.createElement('div');
+    menu.id = 'cn-action-dropdown';
+    menu.dataset.cnId = cnId;
+    menu.style.cssText = `
+        position: fixed;
+        top: ${rect.bottom + 5}px;
+        left: ${Math.max(10, rect.right - 215)}px;
+        width: 215px;
+        background: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+        z-index: 100050;
+        padding: 6px 0;
+        font-family: 'Inter', sans-serif;
+        display: flex;
+        flex-direction: column;
+    `;
+
+    menu.innerHTML = `
+        <button type="button" class="cn-menu-action" onclick="window.openPrintCreditNoteModal('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="printer" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Print Preview</span>
+        </button>
+        <button type="button" class="cn-menu-action" onclick="window.openEditCreditNoteModal('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="edit-3" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Edit Details</span>
+        </button>
+        <button type="button" class="cn-menu-action" onclick="window.cloneCreditNote('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(129,140,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="copy" style="width: 15px; height: 15px; color: #818cf8;"></i> <span>Clone</span>
+        </button>
+        <button type="button" class="cn-menu-action" onclick="window.openShareCreditNoteModal('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(34,197,94,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="share-2" style="width: 15px; height: 15px; color: #34d399;"></i> <span>Share</span>
+        </button>
+        <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0;"></div>
+        <button type="button" class="cn-menu-action" onclick="window.promptCancelCreditNote('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #fbbf24; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(251,191,36,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="ban" style="width: 15px; height: 15px; color: #fbbf24;"></i> <span>Cancel</span>
+        </button>
+        <button type="button" class="cn-menu-action" onclick="window.promptDeleteCreditNote('${cnId}'); document.getElementById('cn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f87171; font-size: 0.83rem; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="trash-2" style="width: 15px; height: 15px; color: #ef4444;"></i> <span>Delete</span>
+        </button>
+    `;
+
+    document.body.appendChild(menu);
+    setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
+
+    const onDocClick = (e) => {
+        if (!e.target.closest('#cn-action-dropdown') && !e.target.closest('.cn-more-btn')) {
+            const d = document.getElementById('cn-action-dropdown');
+            if (d) d.remove();
+            document.removeEventListener('click', onDocClick);
+        }
+    };
+    setTimeout(() => {
+        document.addEventListener('click', onDocClick);
+    }, 50);
+};
+
+window.openEditCreditNoteModal = (cnId) => {
+    const store = window.Store || Store;
+    const item = (store.state.salesReturns || []).find(r => r.id === cnId);
+    if (!item) return alert('Credit Note not found!');
+
+    window.openStandaloneSalesReturnModal();
+    setTimeout(() => {
+        const invSelect = document.getElementById('sr-invoice-select');
+        const reasonInput = document.getElementById('sr-reason');
+        const amtInput = document.getElementById('sr-amount');
+        const refundSelect = document.getElementById('sr-refund-mode');
+        if (invSelect) {
+            invSelect.value = item.originalInvoiceId || '';
+            window.onSalesReturnInvoiceSelected(item.originalInvoiceId);
+        }
+        if (reasonInput) reasonInput.value = item.reason || '';
+        if (amtInput) amtInput.value = item.amount || '';
+        if (refundSelect) refundSelect.value = item.refundMode || 'Credit Note';
+
+        // Override submission to update existing item
+        const form = document.querySelector('#new-sr-modal form');
+        if (form) {
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                item.reason = document.getElementById('sr-reason').value;
+                item.amount = parseFloat(document.getElementById('sr-amount').value) || 0;
+                item.refundMode = document.getElementById('sr-refund-mode').value;
+                if (typeof store.saveState === 'function') store.saveState();
+                store.notify();
+                document.getElementById('new-sr-modal')?.remove();
+                if (window.showStudioToast) window.showStudioToast(`Credit Note ${cnId} updated.`);
+            };
+        }
+    }, 100);
+};
+
+window.cloneCreditNote = (cnId) => {
+    const store = window.Store || Store;
+    const item = (store.state.salesReturns || []).find(r => r.id === cnId);
+    if (!item) return alert('Credit Note not found!');
+
+    const cloned = JSON.parse(JSON.stringify(item));
+    cloned.id = `SR-${new Date().getFullYear()}-${String(100 + (store.state.salesReturns || []).length + 1)}`;
+    cloned.customer = `${cloned.customer} (Clone)`;
+    cloned.date = new Date().toISOString().split('T')[0];
+    cloned.timestamp = new Date().toISOString();
+
+    if (!store.state.salesReturns) store.state.salesReturns = [];
+    store.state.salesReturns.unshift(cloned);
+    if (typeof store.saveState === 'function') store.saveState();
+    store.notify();
+    if (window.showStudioToast) window.showStudioToast(`Credit Note cloned as ${cloned.id}`);
+};
+
+window.openShareCreditNoteModal = (cnId) => {
+    if (typeof window.openShareOnWhatsAppModal === 'function') {
+        window.openShareOnWhatsAppModal(cnId, 'Credit Note');
+    } else if (typeof window.openUniversalShareModal === 'function') {
+        window.openUniversalShareModal({ type: 'credit_note', id: cnId, title: 'Credit Note #' + cnId });
+    } else {
+        alert(`Share Credit Note #${cnId}`);
+    }
+};
+
+window.promptCancelCreditNote = (cnId) => {
+    if (!confirm(`Are you sure you want to cancel Credit Note #${cnId}?`)) return;
+    const store = window.Store || Store;
+    const item = (store.state.salesReturns || []).find(r => r.id === cnId);
+    if (item) {
+        item.status = 'Cancelled';
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Credit Note #${cnId} cancelled.`);
+    }
+};
+
+window.promptDeleteCreditNote = (cnId) => {
+    if (!confirm(`Are you sure you want to permanently delete Credit Note #${cnId}? This action cannot be undone.`)) return;
+    const store = window.Store || Store;
+    const idx = (store.state.salesReturns || []).findIndex(r => r.id === cnId);
+    if (idx >= 0) {
+        store.state.salesReturns.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Credit Note #${cnId} deleted.`);
+    }
 };

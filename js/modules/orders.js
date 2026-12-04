@@ -21,6 +21,9 @@ window.currentCustomerPortalOrderId = window.currentCustomerPortalOrderId || nul
 window.customerPortalPanZoom = { scale: 1, translateX: 0, translateY: 0, isDragging: false, startX: 0, startY: 0 };
 
 export function renderOrders(state) {
+    // Clean up any previously portaled order row dropdown menus on document.body
+    document.querySelectorAll('body > [id^="order-row-menu-"]').forEach(m => m.remove());
+
     const store = window.Store || Store;
     if (!store.state.orders) store.state.orders = [];
 
@@ -55,27 +58,20 @@ export function renderOrders(state) {
     container.style.cssText = 'padding: 1.75rem 2rem; color: #f8fafc; font-family: "Inter", sans-serif;';
 
     container.innerHTML = `
+        <div style="display: flex; align-items: center; margin-bottom: 0.85rem; width: 100%;">
+            <button type="button" class="compact-back-btn" onclick="window.navigate('dashboard')" title="Back to Dashboard">
+                <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+            </button>
+        </div>
         <!-- Header -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
             <div>
-                <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">
-                    <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(56, 189, 248, 0.3);">
-                        Order Management &amp; Tracking
-                    </span>
-                    <span style="font-size: 0.72rem; color: #34d399; background: rgba(52, 211, 153, 0.1); padding: 2px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399;"></span> Customer Portal Live Sync
-                    </span>
-                </div>
-                <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.5px;">Orders (Dedicated Order List)</h1>
-                <p style="margin: 0.25rem 0 0; color: #94a3b8; font-size: 0.88rem;">
-                    Manage order fulfillment lifecycle, auto-dispatch WhatsApp portal credentials, and live production milestone tracking.
-                </p>
+                <h1 style="margin: 0; font-size: 1.85rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.5px; display: flex; align-items: center; gap: 0.65rem;">
+                    <i data-lucide="clipboard-list" class="module-title-icon" style="width: 26px; height: 26px; color: var(--color-primary); flex-shrink: 0;"></i> Orders List
+                </h1>
             </div>
 
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <button type="button" class="btn btn-secondary" onclick="window.navigate('quotations')" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 0.6rem 1.15rem; border-color: rgba(99, 102, 241, 0.35); color: #818cf8;">
-                    <i data-lucide="file-text" style="width: 15px; height: 15px;"></i> Convert from Quotations
-                </button>
                 <button type="button" class="btn btn-primary" onclick="window.openNewOrderModal()" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; padding: 0.6rem 1.35rem; font-weight: 600; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.35);">
                     <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i> Create Manual Order
                 </button>
@@ -122,7 +118,7 @@ export function renderOrders(state) {
             <!-- Search -->
             <div style="position: relative; flex: 1; max-width: 360px; min-width: 220px;">
                 <i data-lucide="search" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #94a3b8;"></i>
-                <input type="text" value="${window.orderSearchQuery}" placeholder="Search Order ID, Client, Mobile, Quote..." 
+                <input autocomplete="new-password" type="text" value="${window.orderSearchQuery}" placeholder="Search Order ID, Client, Mobile, Quote..." 
                        oninput="window.orderSearchQuery = this.value; Store.notify();"
                        style="width: 100%; padding: 0.5rem 0.85rem 0.5rem 2.35rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.86rem;" />
             </div>
@@ -147,26 +143,25 @@ export function renderOrders(state) {
         </div>
 
         <!-- Orders Table -->
-        <div class="glass-panel" style="border-radius: 12px; border: 1px solid var(--glass-border); overflow: hidden;">
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.86rem;">
-                    <thead style="background: rgba(0,0,0,0.3); border-bottom: 1px solid var(--glass-border); color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;">
+        <div class="glass-panel" style="border-radius: 12px; border: 1px solid var(--glass-border); overflow: visible; width: 100%; box-sizing: border-box;">
+            <div style="overflow-x: auto; width: 100%;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+                    <thead style="background: rgba(0,0,0,0.3); border-bottom: 1px solid var(--glass-border); color: #94a3b8; font-size: 0.76rem; text-transform: uppercase;">
                         <tr>
-                            <th style="padding: 0.85rem 1rem; width: 140px;">Order ID</th>
-                            <th style="padding: 0.85rem 1rem; min-width: 180px;">Customer &amp; Contact</th>
-                            <th style="padding: 0.85rem 1rem; min-width: 220px;">Products &amp; Items</th>
-                            <th style="padding: 0.85rem 1rem; text-align: right; width: 130px;">Amount &amp; Balance</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; width: 160px;">Production Stage</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; width: 140px;">Customer Portal</th>
-                            <th style="padding: 0.85rem 1rem; text-align: right; width: 220px;">Actions</th>
+                            <th style="padding: 0.8rem 0.75rem; width: 115px;">Order ID</th>
+                            <th style="padding: 0.8rem 0.75rem; min-width: 145px;">Customer &amp; Contact</th>
+                            <th style="padding: 0.8rem 0.75rem; min-width: 150px;">Products &amp; Items</th>
+                            <th style="padding: 0.8rem 0.75rem; text-align: right; width: 115px;">Amount &amp; Balance</th>
+                            <th style="padding: 0.8rem 0.75rem; text-align: center; width: 135px;">Production Stage</th>
+                            <th style="padding: 0.8rem 0.75rem; text-align: center; width: 72px;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${filteredOrders.length === 0 ? `
                             <tr>
-                                <td colspan="7" style="padding: 3rem 1rem; text-align: center; color: #94a3b8;">
+                                <td colspan="6" style="padding: 3rem 1rem; text-align: center; color: #94a3b8;">
                                     <i data-lucide="package" style="width: 40px; height: 40px; margin-bottom: 0.5rem; opacity: 0.4;"></i>
-                                    <div>No manufacturing orders found. Convert a quotation or create a new order.</div>
+                                    <div>No orders found.</div>
                                 </td>
                             </tr>
                         ` : filteredOrders.map(order => {
@@ -198,8 +193,8 @@ export function renderOrders(state) {
                                     </td>
 
                                     <!-- Products & Items -->
-                                    <td style="padding: 0.9rem 1rem;">
-                                        <div style="font-size: 0.85rem; color: #cbd5e1; line-height: 1.4;">${order.items || 'Standard Custom Windows'}</div>
+                                    <td style="padding: 0.85rem 0.75rem; word-break: break-word;">
+                                        <div style="font-size: 0.84rem; color: #cbd5e1; line-height: 1.4;">${order.items || 'Standard Custom Windows'}</div>
                                         ${order.drawingUrl ? `
                                             <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; color: #38bdf8; margin-top: 4px; cursor: pointer;" onclick="window.openUniversalDrawingPreview('${order.id}')">
                                                 <i data-lucide="image" style="width: 12px; height: 12px;"></i> Universal Drawing Attached
@@ -208,15 +203,15 @@ export function renderOrders(state) {
                                     </td>
 
                                     <!-- Amount & Balance -->
-                                    <td style="padding: 0.9rem 1rem; text-align: right;">
-                                        <div style="font-weight: 700; color: #f8fafc; font-size: 0.95rem;">₹${(Number(order.amount) || 0).toLocaleString('en-IN')}</div>
-                                        <div style="font-size: 0.75rem; color: ${(Number(order.balanceDue) || 0) > 0 ? '#fbbf24' : '#34d399'}; margin-top: 2px;">
+                                    <td style="padding: 0.85rem 0.75rem; text-align: right; white-space: nowrap;">
+                                        <div style="font-weight: 700; color: #f8fafc; font-size: 0.92rem;">₹${(Number(order.amount) || 0).toLocaleString('en-IN')}</div>
+                                        <div style="font-size: 0.74rem; color: ${(Number(order.balanceDue) || 0) > 0 ? '#fbbf24' : '#34d399'}; margin-top: 2px;">
                                             Due: ₹${(Number(order.balanceDue) || 0).toLocaleString('en-IN')}
                                         </div>
                                     </td>
 
                                     <!-- Production Stage -->
-                                    <td style="padding: 0.9rem 1rem; text-align: center;">
+                                    <td style="padding: 0.85rem 0.75rem; text-align: center; white-space: nowrap;">
                                         <span style="
                                             display: inline-flex; align-items: center; gap: 5px;
                                             padding: 4px 10px; border-radius: 9999px; font-size: 0.74rem; font-weight: 700;
@@ -227,46 +222,33 @@ export function renderOrders(state) {
                                         </span>
                                     </td>
 
-                                    <!-- Customer Portal Status -->
-                                    <td style="padding: 0.9rem 1rem; text-align: center;">
-                                        ${isPortalActive ? `
-                                            <div style="display: inline-flex; flex-direction: column; align-items: center; gap: 3px;">
-                                                <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
-                                                    <i data-lucide="shield-check" style="width: 12px; height: 12px;"></i> Active
-                                                </span>
-                                                <button type="button" onclick="window.dispatchOrderWhatsApp('${order.id}')" style="background: transparent; border: none; color: #38bdf8; font-size: 0.7rem; cursor: pointer; text-decoration: underline;" title="Dispatch credentials via WhatsApp">
-                                                    Resend Credentials
+                                    <!-- Actions (Compact Scrollable 3-Dot Vertical Menu) -->
+                                    <td style="padding: 0.85rem 0.5rem; text-align: center; width: 72px; white-space: nowrap; position: relative;" onclick="event.stopPropagation();">
+                                        <div style="position: relative; display: inline-flex; align-items: center; justify-content: center;">
+                                            <button type="button" class="btn btn-secondary order-more-dots-btn" onclick="event.stopPropagation(); window.toggleOrderRowMenu('${order.id}', event)" style="padding: 0.3rem 0.55rem; min-width: 32px; height: 32px; font-size: 1.05rem; font-weight: 700; line-height: 1; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;" title="Order Actions">
+                                                ⋮
+                                            </button>
+                                            <div id="order-row-menu-${order.id}" onclick="event.stopPropagation();" class="order-action-dropdown action-container action-dropdown" style="display: none; position: fixed; background: #0f172a; border: 1.5px solid #334155; border-radius: 8px; box-shadow: 0 14px 36px rgba(0,0,0,0.65); z-index: 100060; min-width: 215px; max-height: min(300px, calc(100vh - 24px)); overflow-y: auto; text-align: left; padding: 6px 4px; font-size: 0.82rem;">
+                                                <button type="button" onclick="window.openAdvanceStageModal('${order.id}'); window.closeAllOrderRowMenus();" style="width: 100%; text-align: left; padding: 8px 12px; background: transparent; border: none; color: #38bdf8; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
+                                                    <i data-lucide="step-forward" style="width: 14px; height: 14px;"></i> Advance Stage
+                                                </button>
+                                                <button type="button" onclick="window.openCustomerPortal('${order.id}'); window.closeAllOrderRowMenus();" style="width: 100%; text-align: left; padding: 8px 12px; background: transparent; border: none; color: ${isPortalActive ? '#4ade80' : '#94a3b8'}; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 600;">
+                                                    <span style="display: flex; align-items: center; gap: 8px;">
+                                                        <i data-lucide="external-link" style="width: 14px; height: 14px;"></i> Customer Portal
+                                                    </span>
+                                                    <span style="font-size: 0.65rem; padding: 1px 6px; border-radius: 4px; background: ${isPortalActive ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}; color: ${isPortalActive ? '#4ade80' : '#f87171'};">${isPortalActive ? 'Active' : 'Disabled'}</span>
+                                                </button>
+                                                <button type="button" onclick="window.openItemStickerModal('${order.id}'); window.closeAllOrderRowMenus();" style="width: 100%; text-align: left; padding: 8px 12px; background: transparent; border: none; color: #f59e0b; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
+                                                    <i data-lucide="tag" style="width: 14px; height: 14px;"></i> Print Sticker
+                                                </button>
+                                                <button type="button" onclick="window.openUniversalShareModal({ type: 'order', id: '${order.id}', title: 'Order ${order.orderNumber || order.id}' }); window.closeAllOrderRowMenus();" style="width: 100%; text-align: left; padding: 8px 12px; background: transparent; border: none; color: #a855f7; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
+                                                    <i data-lucide="share-2" style="width: 14px; height: 14px;"></i> Share
+                                                </button>
+                                                <div style="border-top: 1px solid #1e293b; margin: 4px 0;"></div>
+                                                <button type="button" onclick="window.deleteOrder('${order.id}'); window.closeAllOrderRowMenus();" style="width: 100%; text-align: left; padding: 8px 12px; background: transparent; border: none; color: #ef4444; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
+                                                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> Delete Order
                                                 </button>
                                             </div>
-                                        ` : `
-                                            <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="Credentials automatically disabled upon delivery">
-                                                <i data-lucide="shield-x" style="width: 12px; height: 12px;"></i> Revoked
-                                            </span>
-                                        `}
-                                    </td>
-
-                                    <!-- Actions -->
-                                    <td style="padding: 0.9rem 1rem; text-align: right;">
-                                        <div style="display: inline-flex; gap: 0.4rem; align-items: center;">
-                                            <!-- Item Sticker Print Button (100x50 mm) -->
-                                            <button type="button" class="btn btn-secondary" onclick="window.openItemStickerModal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);" title="Generate & Print Item Sticker (100mm x 50mm)">
-                                                <i data-lucide="tag" style="width: 13px; height: 13px;"></i> Sticker
-                                            </button>
-
-                                            <!-- Customer Portal Button -->
-                                            <button type="button" class="btn btn-secondary" onclick="window.openCustomerPortal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" title="Launch Customer Tracking Portal View">
-                                                <i data-lucide="external-link" style="width: 13px; height: 13px;"></i> Portal
-                                            </button>
-
-                                            <!-- WhatsApp Button -->
-                                            <button type="button" class="btn btn-secondary" onclick="window.dispatchOrderWhatsApp('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; color: #22c55e; border-color: rgba(34, 197, 94, 0.4);" title="Auto-dispatch WhatsApp Notification with credentials">
-                                                <i data-lucide="message-circle" style="width: 13px; height: 13px;"></i> WhatsApp
-                                            </button>
-
-                                            <!-- Advance Stage Button -->
-                                            <button type="button" class="btn btn-primary" onclick="window.openAdvanceStageModal('${order.id}')" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px;" title="Advance Order Production Stage">
-                                                <i data-lucide="step-forward" style="width: 13px; height: 13px;"></i> Stage
-                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -665,7 +647,7 @@ Thank you for choosing StyloBuild — Stronger Homes, Together Tomorrow.`;
             <!-- Message Preview -->
             <div style="margin-bottom: 1.25rem;">
                 <label style="display: block; font-size: 0.78rem; font-weight: 600; color: #94a3b8; margin-bottom: 0.35rem;">Dispatch Message Preview:</label>
-                <textarea readonly style="width: 100%; height: 140px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 8px; color: #cbd5e1; padding: 0.75rem; font-size: 0.78rem; line-height: 1.45; resize: none; font-family: monospace;">${message}</textarea>
+                <textarea autocomplete="new-password" readonly style="width: 100%; height: 140px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 8px; color: #cbd5e1; padding: 0.75rem; font-size: 0.78rem; line-height: 1.45; resize: none; font-family: monospace;">${message}</textarea>
             </div>
 
             <!-- Action Buttons -->
@@ -873,13 +855,13 @@ window.openNewOrderModal = () => {
     `;
 
     modal.innerHTML = `
-        <div class="glass-panel" style="width: 520px; max-width: 95vw; background: #090e17; border: 1.5px solid var(--glass-border); border-radius: 14px; padding: 1.75rem; color: #f8fafc;">
+        <div class="glass-panel" style="width: 960px; max-width: 96vw; max-height: 92vh; overflow-y: auto; background: #090e17; border: 1.5px solid rgba(56, 189, 248, 0.4); border-radius: 16px; padding: 2.2rem; color: #f8fafc; box-shadow: 0 25px 80px rgba(0,0,0,0.95);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
                 <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700;">Create Manual Manufacturing Order</h3>
                 <button type="button" onclick="document.getElementById('manual-new-order-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 1.2rem;">✕</button>
             </div>
 
-            <form onsubmit="window.saveManualOrder(event, '${newId}')" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveManualOrder(event, '${newId}')" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 4px;">Customer Name *</label>
                     <select id="mo-customer" required style="width: 100%; padding: 0.6rem 0.85rem; background: #0f172a; border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;">
@@ -890,17 +872,17 @@ window.openNewOrderModal = () => {
 
                 <div>
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 4px;">Item Description *</label>
-                    <input type="text" id="mo-items" required placeholder="e.g. 3-Kalli Sliding Window with SS Mesh" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
+                    <input autocomplete="new-password" type="text" id="mo-items" required placeholder="e.g. 3-Kalli Sliding Window with SS Mesh" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 4px;">Total Amount (₹) *</label>
-                        <input type="number" id="mo-amount" required min="1000" placeholder="50000" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
+                        <input autocomplete="new-password" type="number" id="mo-amount" required min="1000" placeholder="50000" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 4px;">Advance Payment (₹)</label>
-                        <input type="number" id="mo-advance" min="0" placeholder="15000" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
+                        <input autocomplete="new-password" type="number" id="mo-advance" min="0" placeholder="15000" style="width: 100%; padding: 0.6rem 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 6px; color: white; font-size: 0.88rem;" />
                     </div>
                 </div>
 
@@ -977,4 +959,115 @@ window.saveManualOrder = (e, orderId) => {
 
     // Auto-dispatch WhatsApp prompt
     window.dispatchOrderWhatsApp(orderId);
+};
+
+// Order Row Action Handlers (Body-Portaled Fixed Viewport Position + Scrollable)
+window.toggleOrderRowMenu = (orderId, event) => {
+    if (event && event.stopPropagation) event.stopPropagation();
+    const el = document.getElementById('order-row-menu-' + orderId);
+    const isOpen = el && el.style.display === 'block';
+    window.closeAllOrderRowMenus();
+    if (el && !isOpen) {
+        // Portal directly onto document.body so ancestor backdrop-filter/transform never offsets position:fixed
+        if (el.parentElement !== document.body) {
+            document.body.appendChild(el);
+        }
+        el.style.display = 'block';
+        el.style.position = 'fixed';
+        el.style.zIndex = '100060';
+        el.style.overflowY = 'auto';
+
+        const triggerBtn = (event && event.currentTarget)
+            || document.querySelector(`button[onclick*="toggleOrderRowMenu('${orderId}'"]`);
+        if (triggerBtn) {
+            const btnRect = triggerBtn.getBoundingClientRect();
+            const menuWidth = Math.max(el.offsetWidth || 215, 215);
+            const leftPos = Math.max(12, Math.min(window.innerWidth - menuWidth - 12, btnRect.right - menuWidth));
+            el.style.left = `${leftPos}px`;
+            el.style.right = 'auto';
+
+            const spaceBelow = window.innerHeight - btnRect.bottom - 14;
+            const spaceAbove = btnRect.top - 14;
+            const menuHeight = el.scrollHeight || 220;
+
+            if (spaceBelow >= Math.min(menuHeight, 180) || spaceBelow >= spaceAbove) {
+                el.style.top = `${Math.max(12, btnRect.bottom + 6)}px`;
+                el.style.bottom = 'auto';
+                el.style.maxHeight = `${Math.max(120, Math.min(320, spaceBelow))}px`;
+            } else {
+                el.style.top = 'auto';
+                el.style.bottom = `${Math.max(12, window.innerHeight - btnRect.top + 6)}px`;
+                el.style.maxHeight = `${Math.max(120, Math.min(320, spaceAbove))}px`;
+            }
+        }
+        if (window.lucide) window.lucide.createIcons();
+    }
+};
+
+window.closeAllOrderRowMenus = () => {
+    document.querySelectorAll('[id^="order-row-menu-"]').forEach(m => m.style.display = 'none');
+};
+document.addEventListener('click', (ev) => {
+    if (!ev.target.closest('[id^="order-row-menu-"]') && !ev.target.closest('.order-more-dots-btn')) {
+        if (window.closeAllOrderRowMenus) window.closeAllOrderRowMenus();
+    }
+});
+
+// 8 Stickers per A4 Sheet Paginated Preview & Navigation
+window.currentStickerPage = 0;
+window.renderPaginatedStickerSheet = (orderId, pageIndex = 0) => {
+    const store = window.Store || Store;
+    const order = (store.state.orders || []).find(o => o.id === orderId) || { id: orderId, customer: 'Customer', items: 'Window' };
+    const itemsList = order.itemsList || Array(12).fill(null).map((_, i) => ({
+        name: `Window W${i+1} (${order.items || 'Standard 3-Kalli'})`,
+        dims: '1500 x 1400 mm',
+        unitNo: i + 1
+    }));
+
+    const totalStickers = itemsList.length;
+    const perPage = 8;
+    const totalPages = Math.ceil(totalStickers / perPage);
+    const page = Math.max(0, Math.min(totalPages - 1, pageIndex));
+    window.currentStickerPage = page;
+
+    const pageItems = itemsList.slice(page * perPage, (page + 1) * perPage);
+
+    const sheetContainer = document.getElementById('sticker-sheet-container');
+    if (!sheetContainer) return;
+
+    sheetContainer.innerHTML = `
+        <!-- A4 Page Container: 2 Columns x 4 Rows (8 Stickers) -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 680px; margin: 0 auto; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); border: 1px solid #cbd5e1;">
+            ${pageItems.map((it, idx) => `
+                <div style="border: 1.5px dashed #0284c7; border-radius: 6px; padding: 8px 10px; background: #f8fafc; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between; height: 110px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                        <div>
+                            <div style="font-size: 0.72rem; font-weight: 800; color: #0284c7; text-transform: uppercase;">${order.id} • Unit #${it.unitNo || (page * perPage + idx + 1)}</div>
+                            <div style="font-size: 0.85rem; font-weight: 700; color: #0f172a; margin-top: 2px;">${it.name}</div>
+                        </div>
+                        <span style="font-size: 0.65rem; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-weight: 700;">100x50mm</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.75rem; border-top: 1px solid #e2e8f0; padding-top: 4px;">
+                        <div>
+                            <span style="color: #64748b;">Client:</span> <strong>${order.customer}</strong>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="font-family: monospace; font-weight: 700; color: #16a34a;">||||||||||||||||</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+        ${totalPages > 1 ? `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding: 0 10px;">
+                <button type="button" class="btn btn-secondary" onclick="window.renderPaginatedStickerSheet('${orderId}', ${page - 1})" ${page === 0 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+                    ← Previous Page
+                </button>
+                <span style="font-size: 0.82rem; font-weight: 700; color: #f8fafc;">Sheet ${page + 1} of ${totalPages} (${totalStickers} stickers total)</span>
+                <button type="button" class="btn btn-secondary" onclick="window.renderPaginatedStickerSheet('${orderId}', ${page + 1})" ${page >= totalPages - 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+                    Next Page →
+                </button>
+            </div>
+        ` : ''}
+    `;
 };

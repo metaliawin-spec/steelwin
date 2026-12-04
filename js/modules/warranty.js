@@ -855,7 +855,7 @@ export function renderWarrantySettingsHTML(state) {
             <div style="display: grid; grid-template-columns: minmax(420px, 1.1fr) minmax(380px, 0.9fr); gap: 1.25rem; align-items: start;">
                 
                 <!-- LEFT COLUMN: EDITABLE FIELDS FORM -->
-                <form id="warrantyTemplateForm" onsubmit="window.saveWarrantyTemplateForm(event, '${curTemplate.id}')" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border, rgba(255,255,255,0.1)); border-radius: var(--radius-lg, 16px); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.1rem;">
+                <form autocomplete="off" id="warrantyTemplateForm" onsubmit="window.saveWarrantyTemplateForm(event, '${curTemplate.id}')" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border, rgba(255,255,255,0.1)); border-radius: var(--radius-lg, 16px); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.1rem;">
                     
                     <div style="font-size: 0.88rem; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
                         <span>Template Specifications (${curTemplate.name})</span>
@@ -867,7 +867,7 @@ export function renderWarrantySettingsHTML(state) {
                         <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                             Template Name
                         </label>
-                        <input type="text" id="tplNameInput" required value="${curTemplate.name || ''}" 
+                        <input autocomplete="new-password" type="text" id="tplNameInput" required value="${curTemplate.name || ''}" 
                                class="glass-input" style="width: 100%; font-size: 0.84rem;">
                     </div>
 
@@ -879,7 +879,7 @@ export function renderWarrantySettingsHTML(state) {
                             </label>
                             <span style="font-size: 0.68rem; color: #38bdf8;">(Dynamically replaces "style Steel Doors &amp; Windows")</span>
                         </div>
-                        <input type="text" id="tplBrandInput" required value="${curTemplate.brandName || ''}" 
+                        <input autocomplete="new-password" type="text" id="tplBrandInput" required value="${curTemplate.brandName || ''}" 
                                oninput="window.liveUpdateWarrantyPreview()" 
                                class="glass-input" style="width: 100%; font-size: 0.84rem;">
                     </div>
@@ -890,7 +890,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Warranty Heading
                             </label>
-                            <input type="text" id="tplHeadingInput" required value="${curTemplate.warrantyHeading || '10 YEARS WARRANTY'}" 
+                            <input autocomplete="new-password" type="text" id="tplHeadingInput" required value="${curTemplate.warrantyHeading || '10 YEARS WARRANTY'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -898,7 +898,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Warranty Subtitle
                             </label>
-                            <input type="text" id="tplSubtitleInput" required value="${curTemplate.warrantySubtitle || 'Life Time SERVICE'}" 
+                            <input autocomplete="new-password" type="text" id="tplSubtitleInput" required value="${curTemplate.warrantySubtitle || 'Life Time SERVICE'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -910,7 +910,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Regional Malayalam Tagline
                             </label>
-                            <input type="text" id="tplRegionalTaglineInput" value="${curTemplate.regionalTagline || '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”'}" 
+                            <input autocomplete="new-password" type="text" id="tplRegionalTaglineInput" value="${curTemplate.regionalTagline || '“വിശ്വസിക്കാം സ്റ്റൈലോ നൽകുന്ന ഉറപ്പ് ”'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -918,7 +918,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Card Badge Label
                             </label>
-                            <input type="text" id="tplCardTitleInput" value="${curTemplate.cardTitle || 'WARRANTY CARD'}" 
+                            <input autocomplete="new-password" type="text" id="tplCardTitleInput" value="${curTemplate.cardTitle || 'WARRANTY CARD'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -935,7 +935,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.3rem;">
                                 Hero Banner Image URL (Fabricator &amp; House Photo)
                             </label>
-                            <input type="text" id="tplHeroImgInput" value="${curTemplate.heroImageUrl || ''}" 
+                            <input autocomplete="new-password" type="text" id="tplHeroImgInput" value="${curTemplate.heroImageUrl || ''}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.82rem;" placeholder="https://...">
                         </div>
@@ -949,7 +949,7 @@ export function renderWarrantySettingsHTML(state) {
                                 <span style="font-size: 0.68rem; color: #22c55e;">PNG / SVG format</span>
                             </div>
                             <div style="display: flex; gap: 0.5rem; align-items: center;">
-                                <input type="text" id="tplSignSealInput" value="${curTemplate.signSealPngUrl || ''}" 
+                                <input autocomplete="new-password" type="text" id="tplSignSealInput" value="${curTemplate.signSealPngUrl || ''}" 
                                        oninput="window.liveUpdateWarrantyPreview()" 
                                        class="glass-input" style="flex: 1; font-size: 0.82rem;" placeholder="PNG data URI or image URL">
                                 <label style="background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #38bdf8; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
@@ -969,7 +969,7 @@ export function renderWarrantySettingsHTML(state) {
                             </label>
                             <span style="font-size: 0.68rem; color: #94a3b8;">Bilingual English + Malayalam</span>
                         </div>
-                        <textarea id="tplTermsInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.termsAndConditions || []).join('\n')}</textarea>
+                        <textarea autocomplete="new-password" id="tplTermsInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.termsAndConditions || []).join('\n')}</textarea>
                     </div>
 
                     <!-- Warranty Does Not Cover Clauses -->
@@ -980,7 +980,7 @@ export function renderWarrantySettingsHTML(state) {
                             </label>
                             <span style="font-size: 0.68rem; color: #94a3b8;">Bilingual English + Malayalam</span>
                         </div>
-                        <textarea id="tplNotCoveredInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.warrantyNotCovered || []).join('\n')}</textarea>
+                        <textarea autocomplete="new-password" id="tplNotCoveredInput" oninput="window.liveUpdateWarrantyPreview()" rows="5" class="glass-input" style="width: 100%; font-size: 0.78rem; line-height: 1.4; resize: vertical;">${(curTemplate.warrantyNotCovered || []).join('\n')}</textarea>
                     </div>
 
                     <!-- Footer Contact Details -->
@@ -989,7 +989,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Footer Contact Numbers
                             </label>
-                            <input type="text" id="tplFooterPhonesInput" value="${curTemplate.footerPhones || '+91 8086888600 / +91 8086888500'}" 
+                            <input autocomplete="new-password" type="text" id="tplFooterPhonesInput" value="${curTemplate.footerPhones || '+91 8086888600 / +91 8086888500'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -997,7 +997,7 @@ export function renderWarrantySettingsHTML(state) {
                             <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                                 Footer Tagline
                             </label>
-                            <input type="text" id="tplFooterTaglineInput" value="${curTemplate.footerTagline || 'Steel Windows & Door Manufacturers'}" 
+                            <input autocomplete="new-password" type="text" id="tplFooterTaglineInput" value="${curTemplate.footerTagline || 'Steel Windows & Door Manufacturers'}" 
                                    oninput="window.liveUpdateWarrantyPreview()" 
                                    class="glass-input" style="width: 100%; font-size: 0.84rem;">
                         </div>
@@ -1007,7 +1007,7 @@ export function renderWarrantySettingsHTML(state) {
                         <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.35rem;">
                             Footer Factory Location / Address
                         </label>
-                        <input type="text" id="tplFooterAddressInput" value="${curTemplate.footerAddress || 'Kondotty Road, Mundakkulam'}" 
+                        <input autocomplete="new-password" type="text" id="tplFooterAddressInput" value="${curTemplate.footerAddress || 'Kondotty Road, Mundakkulam'}" 
                                oninput="window.liveUpdateWarrantyPreview()" 
                                class="glass-input" style="width: 100%; font-size: 0.84rem;">
                     </div>

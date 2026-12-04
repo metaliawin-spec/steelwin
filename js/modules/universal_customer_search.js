@@ -208,74 +208,125 @@ export const UniversalCustomerSearch = {
             <div class="ucs-root" id="${id}" style="position: relative; width: 100%; font-family: inherit;">
                 ${labelHtml}
                 
-                <!-- Trigger Input (matching Image 1) -->
-                <div class="ucs-trigger" onclick="window.UniversalCustomerSearch.toggle('${id}', event)" tabindex="0" style="
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    width: 100%;
-                    padding: 0.65rem 0.85rem;
-                    border-radius: 8px;
-                    cursor: pointer;
-                    user-select: none;
-                    box-sizing: border-box;
-                ">
-                    <span class="ucs-selected-text" style="
-                        font-size: 0.88rem;
-                        white-space: nowrap;
-                        overflow: hidden;
-                        text-overflow: ellipsis;
-                    ">${initialValue || placeholder}</span>
-
-                    <div style="display: flex; align-items: center; gap: 0.4rem; color: #94a3b8; flex-shrink: 0;">
-                        <span class="ucs-clear-btn" onclick="window.UniversalCustomerSearch.clear('${id}', event)" style="
-                            display: ${initialValue ? 'inline-flex' : 'none'};
-                            align-items: center;
-                            justify-content: center;
-                            font-size: 1.15rem;
-                            line-height: 1;
-                            padding: 0 4px;
-                            cursor: pointer;
-                            border-radius: 4px;
-                        " title="Clear selection">&times;</span>
-                        <svg class="ucs-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.2s ease;">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </div>
+                <!-- Primary Direct Inline Typing Input (Section 0 & 2 Standard) -->
+                <div style="position: relative; width: 100%;">
+                    <input type="text" id="${inputId}" class="glass-input ucs-primary-input" 
+                        value="${initialValue ? String(initialValue).replace(/"/g, '&quot;') : ''}" 
+                        placeholder="${placeholder.replace(/"/g, '&quot;')}" 
+                        autocomplete="new-password"
+                        ${required ? 'required' : ''}
+                        onfocus="window.UniversalCustomerSearch.openDropdown('${id}')"
+                        oninput="window.UniversalCustomerSearch.onDirectInput('${id}', this.value)"
+                        onkeydown="window.UniversalCustomerSearch.handleDirectKeyDown('${id}', event)"
+                        style="
+                            width: 100%;
+                            padding: 0.7rem 2.2rem 0.7rem 0.95rem;
+                            font-size: 0.92rem;
+                            font-weight: 500;
+                            border-radius: var(--radius-md, 8px);
+                            border: 1px solid var(--glass-border);
+                            background: var(--input-bg, rgba(15, 23, 42, 0.6));
+                            color: var(--input-color, #ffffff);
+                            box-sizing: border-box;
+                        ">
+                    <button type="button" class="ucs-inline-clear-btn" 
+                        onclick="window.UniversalCustomerSearch.clearDirect('${id}')" 
+                        title="Clear customer name"
+                        style="
+                            display: ${initialValue ? 'flex' : 'none'};
+                            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+                            background: transparent; border: none; color: #94a3b8;
+                            font-size: 1.1rem; cursor: pointer; padding: 2px 6px; line-height: 1;
+                        ">&times;</button>
                 </div>
 
-                <input type="hidden" id="${inputId}" class="ucs-hidden-val" value="${initialValue || ''}" ${required ? 'required' : ''}>
+                <input type="hidden" id="${id}-hidden" class="ucs-hidden-val" value="${initialValue ? String(initialValue).replace(/"/g, '&quot;') : ''}">
 
-                <!-- Dropdown Menu (matching Image 2) -->
+                <!-- Dropdown Menu Directly Below Input -->
                 <div class="ucs-dropdown" style="
                     display: none;
                     position: absolute;
-                    top: calc(100% + 6px);
+                    top: calc(100% + 4px);
                     left: 0;
                     width: 100%;
                     min-width: 280px;
-                    max-height: 380px;
+                    max-height: 320px;
+                    background: #0f172a;
+                    border: 1.5px solid rgba(56, 189, 248, 0.4);
                     border-radius: 10px;
                     z-index: 100060;
                     flex-direction: column;
                     overflow: hidden;
                     box-sizing: border-box;
-                    animation: ucsFadeIn 0.18s ease-out;
+                    box-shadow: 0 14px 35px rgba(0,0,0,0.6);
                 ">
-                    <!-- Top Search Bar (Image 2) -->
-                    <div class="ucs-search-box-wrap">
-                        <input type="text" class="ucs-search-input" placeholder="Search or type new client..." 
-                            oninput="window.UniversalCustomerSearch.filter('${id}', this.value)" 
-                            onchange="window.UniversalCustomerSearch.syncTypedValue('${id}', this.value)"
-                            onblur="window.UniversalCustomerSearch.syncTypedValue('${id}', this.value)"
-                            onkeydown="window.UniversalCustomerSearch.handleKeyDown('${id}', event)">
-                    </div>
-
-                    <!-- Customer items list -->
-                    <div class="ucs-items-list" style="overflow-y: auto; max-height: 290px; padding: 0.4rem;"></div>
+                    <div class="ucs-items-list" style="overflow-y: auto; max-height: 310px; padding: 0.35rem;"></div>
                 </div>
             </div>
         `;
+    },
+
+    openDropdown(id) {
+        const root = document.getElementById(id);
+        if (!root) return;
+        const input = root.querySelector('.ucs-primary-input');
+        const dropdown = root.querySelector('.ucs-dropdown');
+        if (dropdown) {
+            dropdown.style.display = 'flex';
+            this.elevateParentHierarchy(root);
+            this.filter(id, input ? input.value : '');
+        }
+    },
+
+    onDirectInput(id, query) {
+        const root = document.getElementById(id);
+        if (!root) return;
+        const hidden = root.querySelector('.ucs-hidden-val');
+        if (hidden) hidden.value = query;
+        const clearBtn = root.querySelector('.ucs-inline-clear-btn');
+        if (clearBtn) clearBtn.style.display = query ? 'flex' : 'none';
+        const dropdown = root.querySelector('.ucs-dropdown');
+        if (dropdown) {
+            dropdown.style.display = 'flex';
+            this.elevateParentHierarchy(root);
+        }
+        this.filter(id, query);
+        
+        // Directly sync user typed value with callback
+        if (ucsInstances[id] && typeof ucsInstances[id].onSelect === 'function') {
+            ucsInstances[id].onSelect({ name: query, id: '', mobile: '', address: '', source: 'Manual Entry' });
+        }
+    },
+
+    clearDirect(id) {
+        const root = document.getElementById(id);
+        if (!root) return;
+        const input = root.querySelector('.ucs-primary-input');
+        const hidden = root.querySelector('.ucs-hidden-val');
+        if (input) {
+            input.value = '';
+            input.focus();
+        }
+        if (hidden) hidden.value = '';
+        const clearBtn = root.querySelector('.ucs-inline-clear-btn');
+        if (clearBtn) clearBtn.style.display = 'none';
+        const dropdown = root.querySelector('.ucs-dropdown');
+        if (dropdown) dropdown.style.display = 'none';
+        this.resetElevation(root);
+        if (ucsInstances[id] && typeof ucsInstances[id].onClear === 'function') {
+            ucsInstances[id].onClear();
+        }
+    },
+
+    handleDirectKeyDown(id, event) {
+        if (event.key === 'Escape') {
+            const root = document.getElementById(id);
+            if (root) {
+                const dd = root.querySelector('.ucs-dropdown');
+                if (dd) dd.style.display = 'none';
+                this.resetElevation(root);
+            }
+        }
     },
 
     /**
@@ -408,17 +459,15 @@ export const UniversalCustomerSearch = {
         if (filtered.length === 0) {
             const empty = document.createElement('div');
             empty.style.cssText = `
-                padding: 1.25rem 1rem;
-                text-align: center;
+                padding: 0.75rem 1rem;
                 color: var(--color-text-muted);
-                font-size: 0.85rem;
+                font-size: 0.82rem;
             `;
             if (q) {
                 empty.innerHTML = `
-                    <div style="margin-bottom: 0.5rem; color: var(--color-text-muted);">No existing customer found for "<strong>${q}</strong>"</div>
-                    <button type="button" class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.82rem;" onclick="window.UniversalCustomerSearch.select('${id}', { name: '${q.replace(/'/g, "\\'")}', id: '', mobile: '', address: '', source: 'New Customer' })">
-                        + Use "${q}" as New Client
-                    </button>
+                    <div style="color: var(--color-text-muted);">
+                        <span style="color: #38bdf8; font-weight: 600;">✓ New Client:</span> "<strong>${q}</strong>" (will be saved upon form submit)
+                    </div>
                 `;
             } else {
                 empty.textContent = 'No matching clients or leads found.';
@@ -537,38 +586,6 @@ export const UniversalCustomerSearch = {
                 itemsList.appendChild(row);
             });
         }
-
-        // Add custom new customer option if search text doesn't exist
-        if (q.length > 0 && !filtered.some(f => f.name.toLowerCase() === q)) {
-            const addOption = document.createElement('div');
-            addOption.className = 'ucs-item-row';
-            addOption.style.cssText = `
-                display: flex;
-                align-items: center;
-                gap: 0.6rem;
-                padding: 0.65rem 0.85rem;
-                margin-top: 4px;
-                border-top: 1px solid var(--glass-border);
-                border-radius: 6px;
-                color: var(--color-primary);
-                font-size: 0.84rem;
-                font-weight: 600;
-                cursor: pointer;
-            `;
-            addOption.innerHTML = `
-                <span style="font-size: 1.1rem; line-height: 1;">+</span>
-                <span>Use "<strong>${query.trim()}</strong>" as New Customer</span>
-            `;
-            addOption.onclick = (e) => {
-                e.stopPropagation();
-                const store = window.Store || Store;
-                const created = store && typeof store.addCustomer === 'function'
-                    ? store.addCustomer({ name: query.trim(), source: 'Direct' })
-                    : { name: query.trim(), id: `C-${Date.now().toString().slice(-4)}`, source: 'Direct' };
-                window.UniversalCustomerSearch.select(id, created);
-            };
-            itemsList.appendChild(addOption);
-        }
     },
 
     /**
@@ -686,10 +703,10 @@ export const UniversalCustomerSearch = {
     getValue(id) {
         const root = document.getElementById(id);
         if (!root) return '';
+        const primaryInput = root.querySelector('.ucs-primary-input');
+        if (primaryInput && primaryInput.value && primaryInput.value.trim()) return primaryInput.value.trim();
         const hiddenVal = root.querySelector('.ucs-hidden-val');
         if (hiddenVal && hiddenVal.value && hiddenVal.value.trim()) return hiddenVal.value.trim();
-        const searchInput = root.querySelector('.ucs-search-input');
-        if (searchInput && searchInput.value && searchInput.value.trim()) return searchInput.value.trim();
         const textSpan = root.querySelector('.ucs-selected-text');
         if (textSpan && textSpan.textContent && textSpan.textContent !== 'Please select a customer name' && textSpan.textContent.trim()) {
             return textSpan.textContent.trim();
@@ -697,39 +714,31 @@ export const UniversalCustomerSearch = {
         return '';
     },
 
-    /**
-     * Select a customer
-     */
     select(id, cust) {
         const root = document.getElementById(id);
         if (!root) return;
+        const primaryInput = root.querySelector('.ucs-primary-input');
         const textSpan = root.querySelector('.ucs-selected-text');
         const hiddenVal = root.querySelector('.ucs-hidden-val');
-        const clearBtn = root.querySelector('.ucs-clear-btn');
+        const clearBtn = root.querySelector('.ucs-inline-clear-btn') || root.querySelector('.ucs-clear-btn');
         const dropdown = root.querySelector('.ucs-dropdown');
-        const trigger = root.querySelector('.ucs-trigger');
-        const chevron = root.querySelector('.ucs-chevron');
 
+        if (primaryInput) {
+            primaryInput.value = cust.name || '';
+        }
         if (textSpan) {
             textSpan.textContent = cust.name;
             textSpan.style.color = 'var(--color-text-main)';
         }
         if (hiddenVal) {
-            hiddenVal.value = cust.name;
+            hiddenVal.value = cust.name || '';
             hiddenVal.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        if (clearBtn) clearBtn.style.display = 'inline-flex';
-
+        if (clearBtn) clearBtn.style.display = cust.name ? 'flex' : 'none';
         if (dropdown) dropdown.style.display = 'none';
-        if (chevron) chevron.style.transform = 'rotate(0deg)';
-        if (trigger) {
-            trigger.style.borderColor = '';
-            trigger.style.boxShadow = '';
-        }
 
         this.resetElevation(root);
 
-        // Invoke registered callback
         if (ucsInstances[id] && typeof ucsInstances[id].onSelect === 'function') {
             ucsInstances[id].onSelect(cust);
         }

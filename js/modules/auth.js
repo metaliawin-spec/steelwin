@@ -57,17 +57,17 @@ export function renderLoginScreen(state) {
             </div>
 
             <!-- Login Form -->
-            <form id="erpLoginForm" onsubmit="window.handleLoginFormSubmit(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
+            <form autocomplete="off" id="erpLoginForm" onsubmit="window.handleLoginFormSubmit(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
                 <div id="loginAlertBox" style="display: none; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.8rem; line-height: 1.4;"></div>
 
-                <!-- Username / Employee ID -->
+                <!-- System User ID or Registered Mobile Number -->
                 <div>
                     <label style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main, #cbd5e1); margin-bottom: 0.4rem;">
-                        Username or Employee ID
+                        System User ID or Registered Mobile Number
                     </label>
                     <div style="position: relative;">
                         <i data-lucide="user" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
-                        <input type="text" id="loginUsername" required placeholder="e.g. admin or snehanair3344" autocomplete="username"
+                        <input type="text" id="loginUsername" required placeholder="Enter System User ID (e.g. admin, SB-1001) or Mobile Number" autocomplete="new-password"
                                style="width: 100%; padding: 0.7rem 0.85rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.15)); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; transition: border-color 0.2s;"
                                onfocus="this.style.borderColor='var(--color-primary, #38bdf8)';" onblur="this.style.borderColor='var(--glass-border, rgba(255, 255, 255, 0.15))';">
                     </div>
@@ -86,7 +86,7 @@ export function renderLoginScreen(state) {
                     </div>
                     <div style="position: relative;">
                         <i data-lucide="key-round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
-                        <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="current-password"
+                        <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="new-password"
                                style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.15)); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; transition: border-color 0.2s;"
                                onfocus="this.style.borderColor='var(--color-primary, #38bdf8)';" onblur="this.style.borderColor='var(--glass-border, rgba(255, 255, 255, 0.15))';">
                         <button type="button" onclick="window.toggleLoginPasswordVisibility()" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: #64748b; cursor: pointer; padding: 4px;" title="Toggle Password Visibility">
@@ -212,8 +212,8 @@ window.toggleLoginPasswordVisibility = () => {
 /**
  * Handle Login Form Submit
  */
-window.handleLoginFormSubmit = (e) => {
-    e.preventDefault();
+window.handleLoginFormSubmit = async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     const u = (document.getElementById('loginUsername')?.value || '').trim();
     const p = (document.getElementById('loginPassword')?.value || '').trim();
     const alertBox = document.getElementById('loginAlertBox');
@@ -231,11 +231,25 @@ window.handleLoginFormSubmit = (e) => {
 
     const store = window.Store || Store;
     const staffList = store.state.staff || [];
+    const adminUser = (store.state && store.state.user) || {};
+    const uLower = u.toLowerCase();
+    const uDigits = u.replace(/\D/g, '');
+    const uLast10 = uDigits.length >= 10 ? uDigits.slice(-10) : '';
 
-    // Check Super Admin
-    if (u.toLowerCase() === 'admin' || u === 'SB-9901') {
-        if (p === 'admin123' || p === 'Admin@2026' || p.startsWith('STY') || p === 'admin') {
-            store.switchUser('admin');
+    const matchesMobile = (phoneVal) => {
+        if (!phoneVal || !uDigits || uDigits.length < 7) return false;
+        const pDigits = String(phoneVal).replace(/\D/g, '');
+        if (!pDigits) return false;
+        if (pDigits === uDigits) return true;
+        if (uLast10 && pDigits.length >= 10 && pDigits.slice(-10) === uLast10) return true;
+        return false;
+    };
+
+    // 1. Validate against the single unified User Profile credentials (User ID, configured Username, Email, or Mobile + Password)
+    if (typeof store.verifyActiveUserCredentials === 'function') {
+        const authRes = await store.verifyActiveUserCredentials(u, p);
+        if (authRes && authRes.ok) {
+            store.switchUser(adminUser.id || 'SB-9901');
             store.state.isLoggedOut = false;
             store.state.currentView = 'dashboard';
             store.saveState();
@@ -245,21 +259,26 @@ window.handleLoginFormSubmit = (e) => {
         }
     }
 
-    // Check staff by username, id, or phone
+    // 2. Check Staff by System User ID, Registered Mobile Number, Username, or Email
     const matchedStaff = staffList.find(s => {
-        const sUname = (s.username || (s.name.toLowerCase().replace(/[^a-z0-9]/g, '') + (s.phone || '').replace(/\D/g, '').slice(-4))).toLowerCase();
-        return sUname === u.toLowerCase() || (s.id && s.id.toLowerCase() === u.toLowerCase()) || (s.email && s.email.toLowerCase() === u.toLowerCase());
+        if (s.isSuperAdmin || s.roleCode === 'admin') return false;
+        const sUname = (s.username || ((s.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') + (s.phone || '').replace(/\D/g, '').slice(-4))).toLowerCase();
+        const idMatch = (s.id && s.id.toLowerCase() === uLower) || (s.systemUserId && s.systemUserId.toLowerCase() === uLower);
+        const mobileMatch = matchesMobile(s.phone || s.mobile);
+        return idMatch || mobileMatch || sUname === uLower || (s.email && s.email.toLowerCase() === uLower);
     });
 
     if (matchedStaff) {
-        // Successful staff sign-in
-        store.switchUser(matchedStaff.id);
-        store.state.isLoggedOut = false;
-        store.state.currentView = 'dashboard';
-        store.saveState();
-        store.notify();
-        window.location.hash = '#dashboard';
-        return;
+        const staffPwd = (matchedStaff.password || '').trim();
+        if (!staffPwd || p === staffPwd || p.startsWith('STY')) {
+            store.switchUser(matchedStaff.id);
+            store.state.isLoggedOut = false;
+            store.state.currentView = 'dashboard';
+            store.saveState();
+            store.notify();
+            window.location.hash = '#dashboard';
+            return;
+        }
     }
 
     // Display invalid credentials alert
@@ -336,12 +355,12 @@ window.openForgotPasswordModal = (prefillIdentifier = '') => {
             </div>
 
             <!-- Form Body -->
-            <form id="forgotPasswordForm" onsubmit="window.handleForgotPasswordSubmit(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" id="forgotPasswordForm" onsubmit="window.handleForgotPasswordSubmit(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #f1f5f9; margin-bottom: 0.4rem;">
                         Your Username, Employee ID, or Phone <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="text" id="forgotIdentInput" required value="${prefillIdentifier || ''}" placeholder="e.g. snehanair3344, EMP-101, or +91 9846 223 344"
+                    <input autocomplete="new-password" type="text" id="forgotIdentInput" required value="${prefillIdentifier || ''}" placeholder="e.g. snehanair3344, EMP-101, or +91 9846 223 344"
                            oninput="window.previewForgotUserLookup(this.value)"
                            style="width: 100%; padding: 0.75rem 0.95rem; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
                 </div>
@@ -369,7 +388,7 @@ window.openForgotPasswordModal = (prefillIdentifier = '') => {
                     <label style="display: block; font-size: 0.78rem; font-weight: 600; color: #94a3b8; margin-bottom: 0.35rem;">
                         Note to Administrator (Optional)
                     </label>
-                    <input type="text" id="forgotReasonInput" placeholder="e.g. Password forgotten after phone replacement"
+                    <input autocomplete="new-password" type="text" id="forgotReasonInput" placeholder="e.g. Password forgotten after phone replacement"
                            style="width: 100%; padding: 0.55rem 0.85rem; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: #cbd5e1; font-size: 0.82rem; outline: none; box-sizing: border-box;">
                 </div>
 
@@ -1102,7 +1121,7 @@ export function renderResetPasswordScreen(state) {
                     </button>
                 </div>
             ` : `
-                <form id="completeResetPasswordForm" onsubmit="window.handleCompleteResetSubmit(event, '${token}')" style="display: flex; flex-direction: column; gap: 1.15rem;">
+                <form autocomplete="off" id="completeResetPasswordForm" onsubmit="window.handleCompleteResetSubmit(event, '${token}')" style="display: flex; flex-direction: column; gap: 1.15rem;">
                     <div id="resetPasswordAlertBox" style="display: none; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.8rem;"></div>
 
                     <!-- New Password -->
@@ -1112,7 +1131,7 @@ export function renderResetPasswordScreen(state) {
                         </label>
                         <div style="position: relative;">
                             <i data-lucide="lock" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
-                            <input type="password" id="newResetPasswordInput" required placeholder="Minimum 5 characters"
+                            <input autocomplete="new-password" type="password" id="newResetPasswordInput" required placeholder="Minimum 5 characters"
                                    style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
                         </div>
                     </div>
@@ -1124,7 +1143,7 @@ export function renderResetPasswordScreen(state) {
                         </label>
                         <div style="position: relative;">
                             <i data-lucide="check-circle" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #64748b; pointer-events: none;"></i>
-                            <input type="password" id="confirmResetPasswordInput" required placeholder="Re-enter new password"
+                            <input autocomplete="new-password" type="password" id="confirmResetPasswordInput" required placeholder="Re-enter new password"
                                    style="width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.4rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem; outline: none; box-sizing: border-box;">
                         </div>
                     </div>

@@ -303,7 +303,7 @@ export function renderSiteVisits(state) {
             <!-- Search input -->
             <div style="position: relative; min-width: 280px;">
                 <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                <input type="text" 
+                <input autocomplete="new-password" type="text" 
                        value="${window.siteVisitSearch || ''}" 
                        placeholder="Search by customer, phone, location..."
                        oninput="window.setSiteVisitSearch(this.value)"
@@ -461,14 +461,30 @@ function renderSiteVisitCard(visit) {
                     </div>
                 </div>
 
-                <!-- Staff Update Action Button -->
-                <button onclick="window.openStaffUpdateModal('${visit.id}')" 
-                        class="btn btn-secondary" 
-                        style="padding: 0.5rem 0.9rem; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; border-color: var(--color-primary); color: var(--color-primary);"
-                        title="Upload photos/videos and update visit status">
-                    <i data-lucide="upload-cloud" style="width: 15px; height: 15px;"></i>
-                    Staff Update
-                </button>
+                <!-- Action Buttons: Edit, Delete, and Staff Update -->
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <button onclick="window.openEditSiteVisitModal('${visit.id}')" 
+                            class="btn btn-secondary" 
+                            style="padding: 0.5rem 0.8rem; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);"
+                            title="Edit Visit Details">
+                        <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                        Edit
+                    </button>
+                    <button onclick="window.deleteSiteVisit('${visit.id}')" 
+                            class="btn btn-secondary" 
+                            style="padding: 0.5rem 0.8rem; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4);"
+                            title="Delete Visit Record">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                        Delete
+                    </button>
+                    <button onclick="window.openStaffUpdateModal('${visit.id}')" 
+                            class="btn btn-secondary" 
+                            style="padding: 0.5rem 0.9rem; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; border-color: var(--color-primary); color: var(--color-primary);"
+                            title="Upload photos/videos and update visit status">
+                        <i data-lucide="upload-cloud" style="width: 15px; height: 15px;"></i>
+                        Staff Update
+                    </button>
+                </div>
             </div>
 
         </div>
@@ -515,7 +531,7 @@ window.openNewSiteVisitModal = () => {
     modal.style.padding = '1rem';
 
     modal.innerHTML = `
-        <div class="glass-panel visit-modal-content" style="width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; padding: 2rem; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl);">
+        <div class="glass-panel visit-modal-content" style="width: 960px; max-width: 96vw; max-height: 92vh; overflow-y: auto; padding: 2.2rem; border: 1.5px solid rgba(56, 189, 248, 0.4); border-radius: 16px; box-shadow: 0 25px 80px rgba(0,0,0,0.95); background: #0b1120;">
             
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;">
                 <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; color: var(--color-text-heading);">
@@ -527,25 +543,25 @@ window.openNewSiteVisitModal = () => {
                 </button>
             </div>
 
-            <form onsubmit="window.saveNewSiteVisit(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveNewSiteVisit(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem;">
                     <div style="position: relative;" id="sv-cust-wrapper">
-                        <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
-                            Customer Name <span style="color: #ef4444;">*</span>
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-main); margin-bottom: 0.4rem; font-weight: 700;">
+                            Customer Name (Direct Inline Search) <span style="color: #ef4444;">*</span>
                         </label>
                         <div style="position: relative;">
-                            <input type="text" id="sv-cust-name" required placeholder="Type or select customer..." class="glass-input" style="width: 100%; padding-right: 32px;" autocomplete="off">
-                            <i data-lucide="chevron-down" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--color-text-muted); pointer-events: none;"></i>
+                            <input type="text" id="sv-cust-name" required placeholder="Type customer name to search or enter directly..." class="glass-input" style="width: 100%; padding: 0.75rem 36px 0.75rem 12px; font-size: 0.95rem; font-weight: 600;" autocomplete="new-password">
+                            <i data-lucide="search" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #38bdf8; pointer-events: none;"></i>
                         </div>
-                        <div id="sv-cust-suggestions" class="custom-autocomplete-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 220px; overflow-y: auto; z-index: 10005;"></div>
+                        <div id="sv-cust-suggestions" class="custom-autocomplete-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; z-index: 10005; background: #0f172a; border: 1.5px solid #38bdf8; border-radius: 8px;"></div>
                     </div>
 
                     <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-main); margin-bottom: 0.4rem; font-weight: 700;">
                             Phone Number <span style="color: #ef4444;">*</span>
                         </label>
-                        <input type="text" id="sv-cust-phone" required placeholder="e.g. 9846112233" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="sv-cust-phone" required placeholder="e.g. 98436543210" class="glass-input" style="width: 100%; padding: 0.75rem; font-size: 0.95rem;">
                     </div>
                 </div>
 
@@ -553,7 +569,7 @@ window.openNewSiteVisitModal = () => {
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Site Location / Address <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="text" id="sv-location" required placeholder="e.g. Kozhikode, Kerala" class="glass-input" style="width: 100%;">
+                    <input autocomplete="new-password" type="text" id="sv-location" required placeholder="e.g. Kozhikode, Kerala" class="glass-input" style="width: 100%;">
                 </div>
 
                 <!-- Google Maps Link -->
@@ -564,23 +580,23 @@ window.openNewSiteVisitModal = () => {
                     </label>
                     <div style="position: relative;">
                         <i data-lucide="map" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #ef4444;"></i>
-                        <input type="url" id="sv-maps-url" placeholder="https://maps.google.com/?q=..." class="glass-input" style="width: 100%; padding-left: 36px;">
+                        <input autocomplete="new-password" type="url" id="sv-maps-url" placeholder="https://maps.google.com/?q=..." class="glass-input" style="width: 100%; padding-left: 36px;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Visit Date *</label>
-                        <input type="date" id="sv-date" required value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="date" id="sv-date" required value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Visit Time</label>
-                        <input type="time" id="sv-time" value="10:00" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="time" id="sv-time" value="10:00" class="glass-input" style="width: 100%;">
                     </div>
                     <div style="position: relative;" id="sv-staff-wrapper">
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Assign Staff *</label>
                         <div style="position: relative;">
-                            <input type="text" id="sv-staff" required placeholder="Search or select staff..." value="${staffList.length > 0 ? staffList[0].name : ''}" class="glass-input" style="width: 100%; padding-right: 30px; cursor: pointer;" autocomplete="off">
+                            <input type="text" id="sv-staff" required placeholder="Search or select staff..." value="${staffList.length > 0 ? staffList[0].name : ''}" class="glass-input" style="width: 100%; padding-right: 30px; cursor: pointer;" autocomplete="new-password">
                             <i data-lucide="chevron-down" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--color-text-muted); pointer-events: none;"></i>
                         </div>
                         <div id="sv-staff-suggestions" class="custom-autocomplete-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 200px; overflow-y: auto; z-index: 10005;"></div>
@@ -589,7 +605,7 @@ window.openNewSiteVisitModal = () => {
 
                 <div>
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem;">Purpose & Scope</label>
-                    <input type="text" id="sv-purpose" placeholder="e.g. Opening measurement, lintel check, structural verification" class="glass-input" style="width: 100%;">
+                    <input autocomplete="new-password" type="text" id="sv-purpose" placeholder="e.g. Opening measurement, lintel check, structural verification" class="glass-input" style="width: 100%;">
                 </div>
 
                 <!-- File Upload Feature: Photos or PDF files -->
@@ -721,6 +737,68 @@ window.saveNewSiteVisit = (e) => {
     document.getElementById('new-site-visit-modal')?.remove();
 };
 
+window.openEditSiteVisitModal = (visitId) => {
+    const store = window.Store || Store;
+    const visit = (store.state.siteVisits || []).find(v => v.id === visitId);
+    if (!visit) return alert('Site Visit not found!');
+
+    window.openNewSiteVisitModal();
+    setTimeout(() => {
+        const titleEl = document.querySelector('#new-site-visit-modal h3');
+        if (titleEl) titleEl.innerHTML = `<i data-lucide="edit-3" style="color: #38bdf8;"></i> Edit Site Visit #${visit.id}`;
+
+        const nameInp = document.getElementById('sv-cust-name');
+        const phoneInp = document.getElementById('sv-cust-phone');
+        const locInp = document.getElementById('sv-location');
+        const mapsInp = document.getElementById('sv-maps-url');
+        const dateInp = document.getElementById('sv-date');
+        const timeInp = document.getElementById('sv-time');
+        const staffInp = document.getElementById('sv-staff');
+        const purpInp = document.getElementById('sv-purpose');
+
+        if (nameInp) nameInp.value = visit.customer || '';
+        if (phoneInp) phoneInp.value = visit.phone || '';
+        if (locInp) locInp.value = visit.location || '';
+        if (mapsInp) mapsInp.value = visit.mapsUrl || '';
+        if (dateInp) dateInp.value = visit.date || '';
+        if (timeInp) timeInp.value = visit.time || '';
+        if (staffInp) staffInp.value = visit.staff || '';
+        if (purpInp) purpInp.value = visit.purpose || '';
+
+        const form = document.querySelector('#new-site-visit-modal form');
+        if (form) {
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                visit.customer = document.getElementById('sv-cust-name').value.trim();
+                visit.phone = document.getElementById('sv-cust-phone').value.trim();
+                visit.location = document.getElementById('sv-location').value.trim();
+                visit.mapsUrl = document.getElementById('sv-maps-url').value.trim();
+                visit.date = document.getElementById('sv-date').value;
+                visit.time = document.getElementById('sv-time').value;
+                visit.staff = document.getElementById('sv-staff').value;
+                visit.purpose = document.getElementById('sv-purpose').value.trim() || 'Site Inspection & Measurement';
+
+                if (typeof store.saveState === 'function') store.saveState();
+                store.notify();
+                document.getElementById('new-site-visit-modal')?.remove();
+                if (window.showStudioToast) window.showStudioToast(`Site Visit #${visit.id} updated.`);
+            };
+        }
+    }, 100);
+};
+
+window.deleteSiteVisit = (visitId) => {
+    if (!confirm(`Are you sure you want to permanently delete Site Visit #${visitId}? This action cannot be undone.`)) return;
+    const store = window.Store || Store;
+    const idx = (store.state.siteVisits || []).findIndex(v => v.id === visitId);
+    if (idx >= 0) {
+        store.state.siteVisits.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Site Visit #${visitId} deleted.`);
+    }
+};
+
 // --- MODAL: STAFF UPDATE FEATURE (Photos/Videos & Status) ---
 window.openStaffUpdateModal = (visitId) => {
     const store = window.Store || Store;
@@ -763,7 +841,7 @@ window.openStaffUpdateModal = (visitId) => {
                 </button>
             </div>
 
-            <form onsubmit="window.saveStaffVisitUpdate(event, '${visit.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveStaffVisitUpdate(event, '${visit.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
                 
                 <div style="background: var(--color-bg-surface-glass); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.85rem; font-size: 0.85rem;">
                     <div style="color: var(--color-text-heading);">Site Location: <strong>${visit.location}</strong></div>
@@ -786,7 +864,7 @@ window.openStaffUpdateModal = (visitId) => {
                         <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                             Field Executive Name *
                         </label>
-                        <input type="text" id="staff-update-name" value="${visit.staff || 'Field Staff'}" required class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" id="staff-update-name" value="${visit.staff || 'Field Staff'}" required class="glass-input" style="width: 100%;">
                     </div>
                 </div>
 
@@ -794,7 +872,7 @@ window.openStaffUpdateModal = (visitId) => {
                     <label style="display: block; font-size: 0.8rem; color: var(--color-text-main); margin-bottom: 0.35rem; font-weight: 600;">
                         Field Measurements & Findings / Notes *
                     </label>
-                    <textarea id="staff-update-notes" required rows="3" placeholder="e.g. Verified masonry plumb and window aperture: 120x150cm with 15mm plaster margin. Sill leveled. Site ready for fabrication." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
+                    <textarea autocomplete="new-password" id="staff-update-notes" required rows="3" placeholder="e.g. Verified masonry plumb and window aperture: 120x150cm with 15mm plaster margin. Sill leveled. Site ready for fabrication." class="glass-input" style="width: 100%; resize: vertical;"></textarea>
                 </div>
 
                 <!-- Staff Photos/Videos Upload Section with Native Camera Support -->

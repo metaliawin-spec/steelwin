@@ -1,0 +1,321 @@
+<USER_REQUEST>
+MASTER SOFTWARE UPGRADE & STANDARDIZATION PROMPT
+(Windows, Doors & Fabrication ERP System)
+
+Please implement the following unified UI, workflow, calculation, and reporting updates systematically across the entire application. Apply Section 0 (Global Standards) uniformly across every module, followed by the exact module-specific requirements in Sections 1 to 12.
+
+====================================================================
+0. GLOBAL UI, NAVIGATION, SEARCH, SHARE & BILLING STANDARDS
+====================================================================
+- Dynamic Company Branding (Settings -> General & Company):
+  * Remove the hardcoded 'Stylo Build' text and generic logo from the Dashboard/Sidebar header.
+  * Inside 'Settings -> General & Company', provide inputs for:
+    1. Company Name (e.g., Stylo Steel)
+    2. Corporate Subtitle / Product Tagline (e.g., Windows & Doors)
+    3. Company Logo Upload
+  * Dynamically render the saved Company Name, Subtitle directly underneath it, and uploaded Company Logo at the top of the Dashboard/Sidebar header.
+- Standardized Page Title Icons:
+  * Add matching header icons next to the page titles of ALL modules (including Dashboard), matching the existing icon style in Quotation, Credit Note, Purchase, Debit Note, and Stock Management.
+- Compact Top 'Back' Navigation:
+  * Display a compact, minimal '← Back' button at the top of ALL inner modules (Customers, Leads, Calculation, Quotation, Orders, Sales, Credit Note, Purchase, Debit Note, Production Floor, Statements & Reports, etc.), replacing wide 'Back to Dashboard' bars.
+  * Do NOT display a Back button on the main Dashboard page.
+  * Remove all duplicate bottom 'Back' buttons and top-right 'Back to Register' / 'Back Registration' / 'Back to Invoices' clutter bars.
+- Direct Inline Typing in All Search & Customer Selectors:
+  * Clicking any Customer/Entity selector (Sales, Customers, Leads, Credit Note, Site Visit, Service Visit, etc.) must allow typing and searching directly inside that primary input box itself (remove any secondary search box opening below it).
+  * Fix all search input lock/disable bugs (such as typing a full name in Leads or typing a single letter in Credit Note locking the input field).
+- Global UI Clutter Removal:
+  * Completely remove all 'Save & Inform' / 'Save to Info' / 'Save Info' buttons, text, and badges across Leads, Customers, and Quotation Calculation.
+  * Remove the top-right 'Light Mode' toggle from Credit Note, Purchase, and Debit Note pages.
+- Auto-Add Next Item Row + Manual '+ Add Row' Button:
+  * Across Quotation, Sales, Credit Note, Purchase, Debit Note, Payments, and Inventory item tables: whenever a user selects an item and enters its 'Quantity', automatically append a new empty item row immediately below it. Keep a manual '+ Add Row' button cleanly positioned below the table.
+- Universal Animated 'Share' Pop-Up Modal (All Modules):
+  * Clicking any 'Share' button anywhere in the software (Sales, Quotations, Orders, Customer Portal, Credit Note, Customer Profile, etc.) must open a sleek, animated pop-up Share modal featuring an icon grid with concise labels underneath:
+    1. 'Download' (direct PDF/document download)
+    2. 'Copy' / 'Copy Link' (clipboard copy)
+    3. Direct share icons for 'WhatsApp', 'Telegram', 'Email', 'Facebook', and 'Nearby Share'
+    4. Native Device/OS Share Integration (Web Share API / OS share sheet) to share to any installed apps on desktop or mobile.
+- 5 Customizable Print / Billing Themes (Settings):
+  * Add a Print Template / Billing Theme selector in 'Settings' applicable to Quotation, Sales, Credit Note, Purchase, Debit Note, and Payments.
+  * Provide 5 distinct selectable print themes (including the standard Sales/Purchase print format, the current Credit Note print format, and 3 additional clean voucher/invoice templates).
+
+====================================================================
+1. DASHBOARD & STATEMENTS / REPORTS
+====================================================================
+- Clean KPI Card Labels:
+  * Rename the top 5 Dashboard KPI cards by removing the word 'Total' — label them strictly as: 'Stock', 'Orders', 'Sales', 'Purchase', and 'Pending Orders'. Ensure all labels display completely without text truncation ('...').
+- Dashboard Order / Monthly Statement Section:
+  * Display the Order Statement / Monthly Statement section with filter buttons for 'Monthly', 'Quarterly', 'Annual', and 'All Records', alongside a Date Range picker and a 'Reset' button.
+  * Replace 'Export CSV' with 'Export Excel (.xlsx)'. The generated .xlsx file must include a header row containing the Company Name and the selected Date Range/Period, followed by full detailed records.
+  * Fix the 'Print' button to render a proper visible print preview/dialog displaying the Company Name, Company Address, and selected Date Duration prominently at the top.
+- Statements & Reports Module:
+  * Clearly title the module heading as 'Statements & Reports'.
+  * Support seamless switching across 'Stock', 'Orders', 'Sales', 'Purchase', and 'Pending Orders', as well as 'Monthly', 'Quarterly', and 'Annual' filters.
+  * Rename the confusing 'Fact Report' button next to the date range selector to 'Generate Report' (or 'Filter Report').
+
+====================================================================
+2. CUSTOMERS MODULE
+====================================================================
+- Module Header:
+  * Rename title from 'Client Management' to 'Customers', and set subtitle to 'Manage Customer Accounts'.
+- 'Add Customer' Form Updates:
+  * Unified Name & Search Input: Remove the extra sub-input below 'Full Name / Company Name'. Make the primary box function directly as "Search Existing Customer or Enter New Client Name" showing matching existing customers in a dropdown below.
+  * Remove 'Use as New Client' Popup: Do NOT display any "No existing customer found... Use as New Client" popup/button when entering a new name; allow seamless direct entry.
+  * Customer Type Dropdown (3 Options):
+    1. Customer
+    2. Engineers & Architects
+    3. Contractors
+  * Mobile Number Placeholder: Add '98436543210' as the example placeholder inside the Mobile Number input.
+- Address, Location & Pincode Layout:
+  * Rename 'Geographic & Postal Location' to 'Place' (or 'Place & Location').
+  * Move 'Details & Site Address' to the very top of this section.
+  * Directly below Site Address, create a two-part split row:
+    - Left Side ('Place & Location'): Two stacked fields — top field for manually typing the local area/location name; bottom field for displaying the auto-fetched postal location derived from Pincode (must NOT overwrite the manual local location field).
+    - Right Side ('Pincode'): Compact Pincode input box; completely hide/remove the "Enter 6-digit pincode..." helper text.
+- Financial & Site Settings Layout:
+  * Reduce the width of the 'Advance' input box by half (matching the compact width of the Pincode/Location columns above).
+  * Place 'Special Project Notes & Installation Remarks' cleanly underneath the Advance field.
+- Customer List Table Action Menu (⋮):
+  * Ensure the three-dot menu (⋮) provides 3 fully functional actions:
+    1. View Profile
+    2. Edit
+    3. Delete
+- Customer Profile View & Workflows:
+  * 'New Quotation': Navigates directly to 'Calculation -> Quotation Calculation' with that customer's details pre-filled.
+  * 'Print Profile': Opens a printable customer statement view supporting 'Monthly', 'Quarterly', 'Annual', 'All Records', and 'Custom Date Range' filters.
+  * 'New Invoice': Directly create/convert an invoice for that customer.
+  * 'Due Payment' & Share: If the customer has pending/due payments, include a 'Due Payment' option in the action menu (⋮) to enter/view the Invoice/Payment ID along with a 'Share' button.
+  * Clickable Linked Transactions: Display associated Sales, Orders, and Purchases with clickable IDs that navigate directly to the corresponding record page, plus direct Share actions.
+
+====================================================================
+3. LEADS MODULE
+====================================================================
+- Clean Header:
+  * Remove the dual-color (green and blue) 'CRM & Sales Pipeline...' badge/tag. Keep only a clean 'Leads' headline with a brief one-line subtitle.
+- Hide Empty 'Assign Sales Executive':
+  * Hide/remove the 'Assign Sales Executive' field/placeholder when no sales executives exist in HR/Staff. Display it only after actual sales executives are added.
+- Existing Customer Visibility:
+  * While typing a name in Add Lead, display a live dropdown of matching existing customers/leads to prevent duplicates.
+- 'Convert to Quotation' Workflow:
+  * Clicking 'Convert to Quotation' must navigate directly to 'Calculation -> Quotation Calculation', pre-filling the lead's Name and details, and smoothly advancing to Step 2: Quotation Material & Pricing.
+
+====================================================================
+4. CALCULATION MODULE (MATERIAL CATALOG, QUICK CALCULATION & QUOTATION WINDOW STUDIO)
+====================================================================
+A. Material Catalog Structure, Fields & Labor Configuration:
+- Category-First Hierarchy View:
+  * Display the 8 Catalog Categories first instead of a flat item list: 1. Profile, 2. Pipe, 3. Panel, 4. Hinges, 5. Paint, 6. Lock & Accessories, 7. Hook, 8. Rubber. Clicking a category opens its items; clicking an item opens its detailed rates/specs.
+- Labor Configuration:
+  * Completely remove the old 'Fabrication Engineering Rate / Base Labor' column/section.
+  * Add a configurable 'Labor Charge' section inside the Material Catalog with editable default rates:
+    - Base Column / Shutter: ₹150 per column
+    - Panel Addition: +₹150 per panel
+    - Inner Partition Addition: +₹50 per partition
+    - Additional Panel in Partitioned Section: +₹150 per panel
+- Category-Specific Fields (Standardize all length units to cm):
+  * Profile (e.g., 4 x 2.5):
+    - Side Profile (Outer Frame): '16 Gauge (1.5mm) Weight (kg / 30cm)' and directly below it '18 Gauge (1.2mm) Weight (kg / 30cm)'.
+    - Center Profile (Center Kaal / Mullion): '16 Gauge (1.5mm) Weight (kg / 30cm)' and directly below it '18 Gauge (1.2mm) Weight (kg / 30cm)'.
+    - 'Rate per kg' field.
+  * Pipe: 'Pipe Type', 'Thickness', 'Pipe Width (mm)' (for gap calculation), 'Total Length (cm)', 'Weight per Length', and 'Rate per Length'. Auto-compute 'Rate per Meter' (Rate per Length ÷ Total Length in meters) and display it prominently in Red below the input before saving.
+  * Panel: 'Panel Type', 'Total Length (cm)', and 'Rate per Length'. Auto-compute and display 'Rate per Meter' prominently in Red below the input before saving.
+  * Hinges, Lock & Hook: 'Type' and 'Rate per Piece' fields.
+  * Rubber (New 8th Category): 'Item Name', 'Price (Rate per Piece)', and 'Quantity/Pieces'.
+
+B. Quick Calculation / Estimation Studio UI & Shortcuts:
+- Top Search Bar ('Search Windows Presets') & Right-Side Hover Preview:
+  * Rename the top search bar to 'Search Windows Presets'.
+  * Fetch all window models previously saved/created in Quotations and support live filtering by Window Name/Code (e.g., Windows, W1), Profile Model (e.g., GP 2020), or Dimensions (e.g., 150 140).
+  * Replace text-heavy 'DIMS / DMS' indicators in dropdown rows with clean visual icon/model representations.
+  * Hover Preview: Hovering over any preset row displays a floating live visual Preview of that window design at the top-right outside the dropdown column; hide immediately on mouse leave.
+- Dimension Labels & UI Cleanup:
+  * Rename 'Total W' to clearly say 'Width' (matching 'Height (cm)').
+  * Remove the blue box beneath the Pipe field and the extra 'Standard' dropdown/option directly below Paint.
+- 8-Item Material Selector Bar & Searchable Autocomplete:
+  * Display all 8 categories in order: 1. Profile, 2. Pipe, 3. Panel, 4. Hinges, 5. Paint, 6. Lock & Accessories, 7. Hook, 8. Rubber.
+  * Convert all material/AI selectors into searchable text inputs with live partial/substring dropdown filtering (e.g., typing '2.5' in Profile lists '4 x 2.5', '5 x 2.5', etc.).
+  * Hide unit prices next to Panel options inside the selection dropdown.
+  * Conditional 'Hook' Enablement: Keep 'Hook' disabled by default and enable it ONLY when a Panel is selected/added.
+  * Multi-Select (Ctrl + Click): Enable Ctrl + Click multi-selection in both 'Lock & Accessories' (Item 6) and 'Hook' (Item 7) to add multiple items/sizes simultaneously (e.g., Normal Hook + Stopper Hook).
+  * Live Estimation Sync: Include an item's cost in estimation ONLY when actively selected/placed; unselected categories remain at 0 / omitted.
+- Compact 'Active Tool' Pill & Keyboard Shortcuts:
+  * Replace the oversized 'Active Tools' banner with a compact pill/box (icon + 'Active Tool' label) positioned directly underneath the 'Reset' button; hide immediately when deactivated.
+  * Pipe Shortcuts:
+    - 'PN' (Pipe All Columns): Adds a pipe simultaneously across all columns of the window.
+    - 'PPN' (Pipe Single Column): Activates single-column pipe mode; clicking inside a specific column adds a pipe only to that column.
+  * Partition Rules (PT, PM, PB, PV) & 40 cm Offset:
+    - Adding Top Partition ('PT') or Bottom Partition ('PB') places it at a default 40 cm offset from the top/bottom edge (manually editable).
+    - Adding horizontal partitions ('PT', 'PM', 'PB') must NEVER alter the calculated number of pipes.
+    - Vertical Pipe / Partition Column-Split Rule: If a vertical pipe or vertical divider splits a column or partitioned area into two side-by-side sections, count the split section as 2 separate columns in calculations.
+
+C. Exact Material & Cost Calculation Formulas:
+- Profile (3-Option Gauge Selector & 30 cm Weight Formula):
+  * Directly below Profile, show a 3-option selector defaulting to '16 Gauge':
+    1. '16 Gauge' (16G weight for both Side & Center Profiles).
+    2. '16 & 18 Gauge' (16G weight for Outer/Side Profile; 18G weight for Center Profile/Mullions).
+    3. '18 Gauge' (18G weight for both Side & Center Profiles).
+  * Outer Frame (Side Profile): Perimeter = (Width × 2) + (Height × 2) (e.g., 150W × 140H = 580 cm). Side Weight (kg) = (Perimeter ÷ 30) × Active Side Gauge Weight per 30cm. Side Cost = Side Weight × Rate per kg.
+  * Center Profile (Mullions + Inner Partitions): Total Center Length = (Height × Mullion Count) + sum of all added inner/horizontal partition lengths (in cm). Center Weight (kg) = (Total Center Length ÷ 30) × Active Center Gauge Weight per 30cm. Center Cost = Center Weight × Rate per kg.
+- Pipe / Grill (8 cm – 9 cm Clear Gap Rule):
+  * Subtract top and bottom outer profile thicknesses from total height to get Clear Inner Height (e.g., 140 cm with 4 × 2.5 profile deducts ~5 cm top & ~5 cm bottom = 130 cm).
+  * Factor in the catalog's Pipe Width (e.g., 20mm vs. 25mm) and auto-calculate pipe count so clear spacing between pipes remains between 8 cm and 9 cm (e.g., ~8 pipes for 100H, 10–11 pipes for 140H yielding ~8.83 cm gap, 12–13 pipes for 150H).
+  * Total Pipe Cost = Total Pipe Count × Window Width (in meters) × Rate per Meter.
+- Panel (Perimeter Formula):
+  * Include Panel cost ONLY if explicitly added.
+  * Perimeter per panel = (Column Width + Column Height) × 2 (e.g., 50 × 140 = 380 cm = 3.80 m). Multiply Perimeter (in meters) × Rate per Meter per panel, summed across all added panels.
+- Hinges (Tiered by Shutter Height / Width + Manual Override):
+  * Up to 120 cm: 2 hinges/shutter | Above 120 cm up to 170–180 cm: 3 hinges/shutter | Above 180 cm: 4 hinges/shutter (scaling proportionally for taller sizes).
+  * Apply the same tier rule along width for horizontal/awning shutters, with a manual count override input.
+- Hook (Primary + Secondary Multi-Select Rules):
+  * Primary hook defaults to 2 hooks per column/shutter (e.g., 6 hooks for a 3-column window).
+  * Any multi-selected secondary hook (e.g., 3.5-inch stopper hook) defaults to 1 hook, with an editable quantity input.
+- Rubber (Tiered by Column Height):
+  * Up to 140 cm: 2 rubbers/column | Above 140 cm up to 180–200 cm (2m): 3 rubbers/column | Above 200 cm: auto-scale proportionally.
+- Interactive Lock Placement on 2D Drawing:
+  * Selecting a Lock lets the user click and place it directly onto the target shutter/position on the 2D Window Drawing, rendering a visual Lock icon there and adding its unit cost to the estimation.
+- Paint & Thinner (1 : 1.5 Mixing Ratio & Proportional Partition Adjustment):
+  * Base consumption on a 1 : 1.5 ratio (1L Paint : 1.5L Thinner).
+  * Dual pricing modes: 1. Per Column ('Per Kalli', e.g., ₹150–₹160/column) and 2. Per Square Feet ('Per Sq.ft').
+  * When inner partitions or panels are added, calculate the ratio of added inner partition length to the outer frame's perimeter and automatically add that proportional extra paint cost.
+- Labor Charges:
+  * Auto-calculate from Material Catalog rates: ₹150/column + ₹150/panel + ₹50/partition + ₹150/additional panel in a partitioned section.
+
+D. Breakdown, Persistent Profit & Quotation Window Studio Parity:
+- Per-Window Itemized Breakdown:
+  * Below each window (e.g., W3), list individual cost totals for Profile, Pipe, Panel, Hinges, Paint, Hook, Rubber, Lock, and Labor.
+- Persistent 'Profit' Field:
+  * Rename 'Margin & Profit' to simply 'Profit'. Persist the entered Profit value permanently across sessions and calculations until manually edited.
+- Quotation Calculation & Window Studio Full Parity:
+  * Make 'Quotation Title' read-only (non-editable).
+  * Clicking 'Next: Open Window Studio' after Quotation Material Presentation must load 100% of Quick Calculation's tools, shortcuts, 8 material categories, and calculation formulas inside Quotation Window Studio.
+  * Include 'Quantity', 'Cancel', 'Save & New', and 'Save' controls at the bottom of Quotation Window Studio.
+
+====================================================================
+5. QUOTATION MODULE
+====================================================================
+- Print Preview & High-Resolution PDF Zoom:
+  * Upgrade Quotation Print Preview layout for clean, professional alignment.
+  * Render window preview graphics inside 'Name & Product Service' in high resolution (vector SVG / high-DPI) so zooming into exported PDFs keeps designs sharp without pixelation.
+- Unified 'Terms & Conditions' & Auto-Populated 'Custom Notes':
+  * In Edit Quotation, convert 'Terms & Conditions' into a single unified column/text area.
+  * Add a 'Custom Notes' box directly above 'Terms & Conditions' that auto-populates:
+    1. Selected Quotation Materials (exact Profile, Pipe, Panel, Hinges, and extras).
+    2. Default Quality & Hardware Highlights:
+       - Hinges & Hooks: Stylo Steel
+       - Paint: Premium Quality Stylo Epoxy (or dynamically matching selected paint)
+       - Lock: Fully Locking System
+    3. Allow editing these default lines inside 'Settings -> Quotation' AND inline during quotation creation/editing.
+- Full-Screen Modals:
+  * Open both 'Edit Details' and 'Clone Quote' in Full-Screen layouts instead of constrained modals.
+- Accurate BOM Costing from Actual Inventory Purchase Rates:
+  * Strictly compute BOM costs from actual Inventory purchase rates (not adjusted/selling quote prices).
+    - Example: If a 6m pipe weighs 4.300 kg at ₹80/kg + ₹1 handling = ₹345 per 6m length, BOM calculates exact cost at ₹57.50/m (₹345 ÷ 6m).
+  * Display exact itemized BOM conversions: Outer/Center Profiles (length -> kg via 30cm weight × Inventory rate/kg), Pipes (total meters × rate/m), Paint & Thinner (liters × rate), Panels/Hinges/Hooks/Rubber/Lock/Accessories (counts/measurements × Inventory rates).
+- BOM Export & Print View:
+  * Replace 'Download BOM PDF' with 'Download BOM Excel (.xlsx)'.
+  * Add a direct 'Download' button inside the 'Print BOM' preview document.
+  * Leave existing 'Attached Files' functionality unchanged.
+
+====================================================================
+6. ORDERS MODULE
+====================================================================
+- Customer Portal Link & Credentials (Auto-Disable on Delivery):
+  * Auto-generate a unique Customer Portal Link, User ID, and Password immediately when a Quotation is converted to an Order or a New Order is created.
+  * Portal view displays: Customer Name & Address, Materials PDF, Quotation document, and detailed Advance Payment history (date, mode, amount, order status).
+  * Once Order status is updated to 'Delivered', automatically disable/revoke that customer's User ID, Password, and Portal access.
+- Vertical Action Menu & Clean Table:
+  * Replace the wide horizontal row of inline action buttons with a compact Vertical Action Menu.
+  * Remove the standalone 'Customer Portal' column and strip out extra inline 'WhatsApp' and 'Stage' badges.
+  * Nest both 'Portal' (showing Active/Disabled status + 'Share Portal Link' button) and 'Sticker' inside the Vertical Action Menu.
+- Item Sticker Printing (8 Stickers per A4 Sheet) & Paginated Preview:
+  * Arrange 8 stickers per A4 sheet (2 columns × 4 rows), auto-paginating across multiple A4 pages (Page 1, Page 2, Page 3...) when an order has >8 items.
+  * Reduce widths of 'Close', 'Download PDF', and 'Print' buttons to fit neatly, and add a 'Preview' button right before 'Download PDF' and 'Print'.
+  * Clicking 'Preview' shows true A4 proportions (8 stickers/sheet) with Next/Previous arrow controls (← / →) for multi-page navigation.
+- Full-Screen 'Create Manual Order':
+  * Open 'Create Manual Order' in a Full-Screen layout with an enhanced theme and detailed order entry fields.
+
+====================================================================
+7. SALES / INVOICING
+====================================================================
+- Clean 'Product Items' Header:
+  * Rename 'Product Items (Rate Inclusive 18%...)' to simply 'Product Items'.
+  * Remove the blue 'Tax Inclusive' badge/box on the right side of the header.
+- Right-Aligned 'Discount':
+  * Rename 'Consolidated Discount' to 'Discount'. Move it from the left side into a compact right-aligned box directly aligned with the red total summary section.
+- Auto-Fetch & Deduct Customer Advance + Payment Mode:
+  * Clicking the Advance field automatically fetches and displays any available Advance Payment balance for the selected customer; applying it automatically deducts it from the invoice total.
+  * Clearly display the Payment Mode (e.g., Cash, UPI, Bank Transfer) used for received cash/advance.
+- Print Document Toggles & Cleanup:
+  * Provide toggles for 'Show Company Logo', 'Show Bank Details', and 'Show GST Details' (toggling GST visibility off controls display ONLY and must NEVER alter/reduce the calculated GST amount or invoice total).
+  * Keep the primary top 'Back to Invoices' button and functional 'Save & Print' button; remove the duplicate 'Back to Invoices' link and its wide blue background container.
+
+====================================================================
+8. CREDIT NOTE, PURCHASE, DEBIT NOTE & PAYMENTS
+====================================================================
+- Unified Billing Interface Parity:
+  * Ensure Credit Note, Purchase, and Debit Note share the exact same clean billing layout, row actions, Print Preview, and auto-add row behavior as Sales.
+- Credit Note Specifics:
+  * Remove 'Smart Selection'.
+  * Align 'Save Draft' directly to the left of 'Save & Print' on the bottom right.
+  * Edit Credit Note must render the exact same layout as 'Create Credit Note', with 'Save', 'Clone', and global 'Share' actions at the bottom.
+- Purchase & Debit Note Specifics:
+  * Remove the top-right 'Debit Note' button from the Purchase page.
+  * Place a compact top 'Back' button above 'Create Debit Note', remove any redundant bottom 'Back' button, and align 'Save Draft' directly to the left of 'Save & Print'.
+- Payments:
+  * Apply global direct search, auto-add item row, 5 print themes, and universal Share modal.
+
+====================================================================
+9. INVENTORY / STOCK MANAGEMENT
+====================================================================
+- Consolidate Export Actions into Three-Dot Menu (⋮):
+  * Remove the standalone 'Download Excel' button below the search bar.
+  * Place a three-dot menu icon (⋮) to the right of 'Add Catalog' and 'Add Raw Material' containing 'Download PDF' and 'Download Excel'.
+- Finished Goods Creation Enhancements:
+  * Allow uploading a photo of the window/door model OR configuring it using the interactive Quick Calculation 2D column/window builder (without displaying estimated prices).
+  * Include fields for 'Item Name', 'Item Type' (e.g., Windows, Doors), and an assignment selector to assign the finished item either to a specific 'Customer' or to 'General Stock'.
+
+====================================================================
+10. FIND & FABRICATION STUDIO (FIND DXF)
+====================================================================
+- Header & Subtitle:
+  * Keep heading as 'Find & Fabrication Studio' (and 'Find DXF'), remove the long descriptive paragraph, and display the concise subtitle: 'Find DXF | 2D Panel Cutlist Optimization'.
+- Upload Controls & Remove Samples:
+  * Replace 'Upload Reference Photo' with a clean square 'Upload' box, and completely remove the 'Samples' section.
+  * Add an 'Upload DXF File' option on the right to load local .dxf files from the computer.
+- Live Preview & Controls:
+  * Display the uploaded reference image preview alongside the matching DXF preview showing 'Name', 'Catalog Series / Type', 'Dimensions', and 'Size' (remove hardcoded '2 Track Sliding Window Outer Frame' text).
+  * Include 'Download DXF', 'Zoom', 'Full View', and 'Light/Dark Mode' controls on the preview.
+- 'Export To' Pop-Up:
+  * Replace 'Copy' with an 'Export To' button opening a pop-up for direct export/opening in external CAD/design software (AutoCAD, CorelDRAW, etc.) as well as PDF export.
+
+====================================================================
+11. PRODUCTION FLOOR
+====================================================================
+- Search & Navigation:
+  * Include the compact top 'Back' button and ensure searching by customer name accurately filters the board to display only that customer's orders.
+- Centered Stage-Transition Confirmation Modal:
+  * When clicking 'Move to Fabrication' (or advancing any order stage), replace the top notification banner with a centered confirmation dialog in the middle of the screen displaying the Order ID/Number and Customer Name.
+  * Allow confirming the move via both pressing the 'Enter' key and clicking 'OK'.
+
+====================================================================
+12. SITE VISIT & SERVICE VISIT
+====================================================================
+- Site Visit:
+  * Open 'Schedule Site Visit' in a Full-Screen layout.
+  * Widen the narrow 'Customer Name' input box and enable direct inline search typing inside it.
+- Service Visit:
+  * Rename 'Log Service Request' to 'Service Request'.
+  * Enable direct inline typing and searching inside the primary 'Customer Name' box.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-19T23:52:51+05:30.
+
+The user's current state is as follows:
+Active Document: c:\Users\anshi\OneDrive\Documents\code\code project\js\modules\calculation.js (LANGUAGE_UNSPECIFIED)
+Cursor is on line: 8781
+Other open documents:
+- c:\Users\anshi\OneDrive\Documents\code\code project\fitness-app\src\App.jsx (LANGUAGE_UNSPECIFIED)
+- c:\Users\anshi\OneDrive\Documents\code\code project\fitness-app\src\main.jsx (LANGUAGE_UNSPECIFIED)
+- c:\Users\anshi\OneDrive\Documents\code\code project\js\modules\calculation.js.bak (LANGUAGE_UNSPECIFIED)
+- c:\Users\anshi\OneDrive\Documents\code\code project\scripts\patch_pane_partition_controls.py (LANGUAGE_UNSPECIFIED)
+- c:\Users\anshi\OneDrive\Documents\code\code project\css\style.css (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>

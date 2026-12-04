@@ -242,8 +242,13 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
         const summaryLabel = isDebit ? 'Total Debit. Val' : 'Total Credit. Val';
 
         container.innerHTML = `
-            <!-- Top App Bar -->
-            <div class="dcn-top-bar">
+            <!-- Top App Bar: '← Back' directly above Create Credit Note / Create Debit Note Header -->
+            <div class="dcn-top-bar" style="display: flex; flex-direction: column; align-items: flex-start; gap: 0.65rem;">
+                ${onBack ? `
+                    <button type="button" id="dcn-top-back-btn" class="btn btn-secondary dcn-back-btn" onclick="window.exitDebitCreditNote()" style="display: inline-flex; align-items: center; gap: 5px; padding: 0.38rem 0.85rem; font-size: 0.82rem; font-weight: 600;">
+                        <i data-lucide="arrow-left" style="width: 15px; height: 15px;"></i> Back
+                    </button>
+                ` : ''}
                 <div style="display: flex; align-items: center; gap: 0.65rem;">
                     <div class="dcn-title-icon">
                         <i data-lucide="edit-3" style="width: 20px; height: 20px;"></i>
@@ -251,20 +256,6 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                     <div>
                         <h2 class="dcn-page-title">${titleText}</h2>
                     </div>
-                </div>
-
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <!-- Seamless Theme Switcher Button -->
-                    <button type="button" id="dcn-theme-toggle-btn" class="dcn-theme-pill-btn" onclick="window.toggleDebitCreditTheme()" title="Toggle Light / Dark Mode">
-                        ${currentTheme === 'light' 
-                            ? '<i data-lucide="moon" style="width:14px;height:14px;"></i> Dark Mode' 
-                            : '<i data-lucide="sun" style="width:14px;height:14px;"></i> Light Mode'}
-                    </button>
-                    ${onBack ? `
-                        <button type="button" class="btn btn-secondary dcn-back-btn" onclick="window.exitDebitCreditNote()">
-                            <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to Register
-                        </button>
-                    ` : ''}
                 </div>
             </div>
 
@@ -286,28 +277,28 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                     value: noteState.partyName,
                                     placeholder: isDebit ? 'Search vendor or customer...' : 'Please select a customer name',
                                     infoTooltip: isDebit ? 'Search verified suppliers, clients, and leads' : 'Search verified clients, leads, and price calculation contacts'
-                                }) : `<input type="text" id="dcn-party-name" class="dcn-input" value="${escapeHtml(noteState.partyName)}" placeholder="Party / Company Name">`}
+                                }) : `<input autocomplete="new-password" type="text" id="dcn-party-name" class="dcn-input" value="${escapeHtml(noteState.partyName)}" placeholder="Party / Company Name">`}
                             </div>
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">Address</label>
-                            <textarea id="dcn-address" class="dcn-textarea" rows="2" placeholder="Billing Address">${escapeHtml(noteState.address)}</textarea>
+                            <textarea autocomplete="new-password" id="dcn-address" class="dcn-textarea" rows="2" placeholder="Billing Address">${escapeHtml(noteState.address)}</textarea>
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">Contact Person</label>
-                            <input type="text" id="dcn-contact-person" class="dcn-input" value="${escapeHtml(noteState.contactPerson)}" placeholder="Contact Person">
+                            <input autocomplete="new-password" type="text" id="dcn-contact-person" class="dcn-input" value="${escapeHtml(noteState.contactPerson)}" placeholder="Contact Person">
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">Phone No</label>
-                            <input type="text" id="dcn-phone-no" class="dcn-input" value="${escapeHtml(noteState.phoneNo)}" placeholder="Phone Number">
+                            <input autocomplete="new-password" type="text" id="dcn-phone-no" class="dcn-input" value="${escapeHtml(noteState.phoneNo)}" placeholder="Phone Number">
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">GSTIN / PAN</label>
-                            <input type="text" id="dcn-gstin" class="dcn-input" value="${escapeHtml(noteState.gstin)}" placeholder="32AAAAA0000A1Z5">
+                            <input autocomplete="new-password" type="text" id="dcn-gstin" class="dcn-input" value="${escapeHtml(noteState.gstin)}" placeholder="32AAAAA0000A1Z5">
                         </div>
 
                         <div class="dcn-form-row">
@@ -330,7 +321,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">Place of Supply<span class="dcn-req">*</span></label>
-                            <input type="text" id="dcn-pos" class="dcn-input" value="${escapeHtml(noteState.placeOfSupply)}" placeholder="32-Kerala">
+                            <input autocomplete="new-password" type="text" id="dcn-pos" class="dcn-input" value="${escapeHtml(noteState.placeOfSupply)}" placeholder="32-Kerala">
                         </div>
                     </div>
                 </div>
@@ -366,25 +357,25 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                         <div class="dcn-form-row">
                             <label class="dcn-label">${docPrefix} No.<span class="dcn-req">*</span></label>
                             <div class="dcn-triplet-group">
-                                <input type="text" id="dcn-prefix" class="dcn-input dcn-part" value="${escapeHtml(noteState.prefix)}" placeholder="Prefix">
-                                <input type="text" id="dcn-seqno" class="dcn-input dcn-part" value="${escapeHtml(noteState.seqNo)}" placeholder="1" style="text-align: center; font-weight: 700;">
-                                <input type="text" id="dcn-postfix" class="dcn-input dcn-part" value="${escapeHtml(noteState.postfix)}" placeholder="Postfix">
+                                <input autocomplete="new-password" type="text" id="dcn-prefix" class="dcn-input dcn-part" value="${escapeHtml(noteState.prefix)}" placeholder="Prefix">
+                                <input autocomplete="new-password" type="text" id="dcn-seqno" class="dcn-input dcn-part" value="${escapeHtml(noteState.seqNo)}" placeholder="1" style="text-align: center; font-weight: 700;">
+                                <input autocomplete="new-password" type="text" id="dcn-postfix" class="dcn-input dcn-part" value="${escapeHtml(noteState.postfix)}" placeholder="Postfix">
                             </div>
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">${docPrefix} Date<span class="dcn-req">*</span></label>
-                            <input type="text" id="dcn-note-date" class="dcn-input" value="${escapeHtml(noteState.noteDate)}" placeholder="dd-mmm-yyyy">
+                            <input autocomplete="new-password" type="text" id="dcn-note-date" class="dcn-input" value="${escapeHtml(noteState.noteDate)}" placeholder="dd-mmm-yyyy">
                         </div>
 
                         <div class="dcn-form-row">
                             <label class="dcn-label">Invoice No.<span class="dcn-req">*</span></label>
                             <div style="width: 100%;">
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <input type="text" id="dcn-invoice-no" class="dcn-input" value="${escapeHtml(noteState.invoiceNo)}" placeholder="Against Invoice No">
+                                    <input autocomplete="new-password" type="text" id="dcn-invoice-no" class="dcn-input" value="${escapeHtml(noteState.invoiceNo)}" placeholder="Against Invoice No">
                                     <div style="display: flex; align-items: center; gap: 0.35rem;">
                                         <span class="dcn-sublabel">Invoice Date</span>
-                                        <input type="text" id="dcn-invoice-date" class="dcn-input" value="${escapeHtml(noteState.invoiceDate)}" placeholder="dd/mm/yy">
+                                        <input autocomplete="new-password" type="text" id="dcn-invoice-date" class="dcn-input" value="${escapeHtml(noteState.invoiceDate)}" placeholder="dd/mm/yy">
                                     </div>
                                 </div>
                                 <div class="dcn-helper-italic">Please enter invoice number with prefix & postfix.</div>
@@ -394,10 +385,10 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                         <div class="dcn-form-row">
                             <label class="dcn-label">Challan No.</label>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%;">
-                                <input type="text" id="dcn-challan-no" class="dcn-input" value="${escapeHtml(noteState.challanNo)}" placeholder="Challan No.">
+                                <input autocomplete="new-password" type="text" id="dcn-challan-no" class="dcn-input" value="${escapeHtml(noteState.challanNo)}" placeholder="Challan No.">
                                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                                     <span class="dcn-sublabel">Challan Date</span>
-                                    <input type="text" id="dcn-challan-date" class="dcn-input" value="${escapeHtml(noteState.challanDate)}" placeholder="dd/mm/yy">
+                                    <input autocomplete="new-password" type="text" id="dcn-challan-date" class="dcn-input" value="${escapeHtml(noteState.challanDate)}" placeholder="dd/mm/yy">
                                 </div>
                             </div>
                         </div>
@@ -405,10 +396,10 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                         <div class="dcn-form-row">
                             <label class="dcn-label">L.R. No.</label>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%;">
-                                <input type="text" id="dcn-lr-no" class="dcn-input" value="${escapeHtml(noteState.lrNo)}" placeholder="L.R. No.">
+                                <input autocomplete="new-password" type="text" id="dcn-lr-no" class="dcn-input" value="${escapeHtml(noteState.lrNo)}" placeholder="L.R. No.">
                                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                                     <span class="dcn-sublabel">E-Way No.</span>
-                                    <input type="text" id="dcn-eway-no" class="dcn-input" value="${escapeHtml(noteState.ewayNo)}" placeholder="E-Way No.">
+                                    <input autocomplete="new-password" type="text" id="dcn-eway-no" class="dcn-input" value="${escapeHtml(noteState.ewayNo)}" placeholder="E-Way No.">
                                 </div>
                             </div>
                         </div>
@@ -468,14 +459,14 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                     </td>
                                     <td style="vertical-align: top;">
                                         <div style="display: flex; flex-direction: column; gap: 4px;">
-                                            <input 
+                                            <input autocomplete="new-password" 
                                                 type="text" 
                                                 class="dcn-input dcn-item-name" 
                                                 value="${escapeHtml(item.name || '')}" 
                                                 placeholder="Enter Product name"
                                                 oninput="window.updateDcnItemField(${idx}, 'name', this.value)"
                                             >
-                                            <textarea 
+                                            <textarea autocomplete="new-password" 
                                                 class="dcn-textarea-yellow dcn-item-note" 
                                                 rows="2" 
                                                 placeholder="Item Note...."
@@ -484,7 +475,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                         </div>
                                     </td>
                                     <td style="vertical-align: top;">
-                                        <input 
+                                        <input autocomplete="new-password" 
                                             type="text" 
                                             class="dcn-input" 
                                             value="${escapeHtml(item.hsn || '')}" 
@@ -493,7 +484,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                         >
                                     </td>
                                     <td style="vertical-align: top;">
-                                        <input 
+                                        <input autocomplete="new-password" 
                                             type="number" 
                                             class="dcn-input" 
                                             style="text-align: right;" 
@@ -505,7 +496,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                         >
                                     </td>
                                     <td style="vertical-align: top;">
-                                        <input 
+                                        <input autocomplete="new-password" 
                                             type="text" 
                                             class="dcn-input" 
                                             value="${escapeHtml(item.uom || 'NOS')}" 
@@ -514,7 +505,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                         >
                                     </td>
                                     <td style="vertical-align: top;">
-                                        <input 
+                                        <input autocomplete="new-password" 
                                             type="number" 
                                             class="dcn-input" 
                                             style="text-align: right;" 
@@ -526,7 +517,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                                         >
                                     </td>
                                     <td style="vertical-align: top;">
-                                        <input 
+                                        <input autocomplete="new-password" 
                                             type="number" 
                                             class="dcn-input" 
                                             style="text-align: right;" 
@@ -624,7 +615,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                             </button>
                         </div>
                         <div id="dcn-terms-box" style="margin-top: 0.65rem; display: ${noteState.showTerms ? 'block' : 'none'};">
-                            <textarea 
+                            <textarea autocomplete="new-password" 
                                 class="dcn-textarea" 
                                 rows="3" 
                                 placeholder="Enter specific commercial return terms or credit conditions..."
@@ -639,7 +630,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                             <label class="dcn-card-title" style="font-size: 0.92rem; display: block;">Document Note / Remarks</label>
                             <span class="dcn-helper-italic">Not Visible on Print</span>
                         </div>
-                        <textarea 
+                        <textarea autocomplete="new-password" 
                             id="dcn-remarks" 
                             class="dcn-textarea" 
                             rows="3" 
@@ -676,7 +667,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                         <div class="dcn-calc-input-row">
                             <span class="dcn-total-label">TCS</span>
                             <div style="display: flex; align-items: center; gap: 0.35rem;">
-                                <input 
+                                <input autocomplete="new-password" 
                                     type="number" 
                                     class="dcn-dashed-input" 
                                     value="${noteState.tcsRate || ''}" 
@@ -706,7 +697,7 @@ export function renderDebitCreditNoteForm(type = 'debit', initialData = null, on
                         <div class="dcn-calc-input-row">
                             <span class="dcn-total-label">Discount</span>
                             <div style="display: flex; align-items: center; gap: 0.35rem;">
-                                <input 
+                                <input autocomplete="new-password" 
                                     type="number" 
                                     class="dcn-dashed-input" 
                                     value="${noteState.bottomDiscount || ''}" 

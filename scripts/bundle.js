@@ -34,6 +34,9 @@ function createBundle() {
 
     output += '\n})();\n';
 
+    // Optimize output by cleaning trailing spaces and excessive blank lines
+    output = output.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n');
+
     fs.writeFileSync(outputPath, output, 'utf8');
     console.log('Bundle created successfully at:', outputPath, `(${output.length} bytes)`);
 }

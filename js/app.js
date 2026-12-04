@@ -41,9 +41,299 @@ const navItems = [
     { id: 'site_visit', label: 'Site Visits', icon: 'map-pin' },
     { id: 'service_visit', label: 'Service Visits', icon: 'wrench' },
     { id: 'hr', label: 'HR & Team', icon: 'users' },
-    { id: 'reports', label: 'Statement / Reports', icon: 'bar-chart-2' },
+    { id: 'reports', label: 'Statements & Reports', icon: 'bar-chart-2' },
     { id: 'settings', label: 'Settings', icon: 'settings' }
 ];
+
+// Dynamic Company Branding Updater
+window.updateSidebarBranding = function() {
+    const store = window.Store || Store;
+    const company = (store.state && store.state.settings && store.state.settings.company) || {};
+    const nameEl = document.getElementById('sidebar-company-name');
+    const subEl = document.getElementById('sidebar-company-subtitle');
+    const logoEl = document.getElementById('sidebar-logo-container');
+
+    if (nameEl) nameEl.textContent = company.name || 'Stylo Steel';
+    if (subEl) subEl.textContent = company.subtitle || 'Windows & Doors';
+    const mobileTitleEl = document.getElementById('mobile-topbar-title');
+    if (mobileTitleEl) mobileTitleEl.textContent = company.name || 'Stylo Steel';
+    const mobileLogoEl = document.getElementById('mobile-topbar-logo');
+    if (logoEl) {
+        if (company.logo && company.logo.trim()) {
+            logoEl.innerHTML = `<img src="${company.logo}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain; border-radius: 8px;">`;
+            logoEl.style.background = 'transparent';
+            if (mobileLogoEl) {
+                mobileLogoEl.innerHTML = `<img src="${company.logo}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain; border-radius: 6px;">`;
+                mobileLogoEl.style.background = 'transparent';
+            }
+        } else {
+            logoEl.innerHTML = `<i data-lucide="shield-check" style="color: white; width: 22px; height: 22px;"></i>`;
+            logoEl.style.background = 'var(--brand-gradient)';
+            if (mobileLogoEl) {
+                mobileLogoEl.innerHTML = `<i data-lucide="shield-check" style="color: white; width: 17px; height: 17px;"></i>`;
+                mobileLogoEl.style.background = 'var(--brand-gradient)';
+            }
+            if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        }
+    }
+};
+
+// Responsive Tablet & Mobile Sidebar Drawer Controls
+window.openMobileSidebar = function() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('mobile-sidebar-backdrop');
+    const btn = document.getElementById('mobile-menu-toggle-btn');
+    if (sidebar) sidebar.classList.add('mobile-open');
+    if (backdrop) backdrop.classList.add('active');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('mobile-drawer-open');
+};
+
+window.closeMobileSidebar = function() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('mobile-sidebar-backdrop');
+    const btn = document.getElementById('mobile-menu-toggle-btn');
+    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (backdrop) backdrop.classList.remove('active');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('mobile-drawer-open');
+};
+
+window.toggleMobileSidebar = function() {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && sidebar.classList.contains('mobile-open')) {
+        window.closeMobileSidebar();
+    } else {
+        window.openMobileSidebar();
+    }
+};
+
+// Automatically wrap any wide <table> in a touch-scrollable responsive wrapper
+window.ensureResponsiveTables = function(rootEl) {
+    try {
+        const root = rootEl || document.getElementById('main-view');
+        if (!root) return;
+        const tables = root.querySelectorAll('table');
+        tables.forEach((tbl) => {
+            if (tbl.closest('.responsive-table-wrap')) return;
+            const parent = tbl.parentElement;
+            if (!parent) return;
+            const pStyle = window.getComputedStyle(parent);
+            if (pStyle && (pStyle.overflowX === 'auto' || pStyle.overflowX === 'scroll')) {
+                parent.classList.add('responsive-table-wrap');
+                return;
+            }
+            const wrap = document.createElement('div');
+            wrap.className = 'responsive-table-wrap';
+            parent.insertBefore(wrap, tbl);
+            wrap.appendChild(tbl);
+        });
+    } catch (e) {}
+};
+
+if (typeof window !== 'undefined' && !window._responsiveShellListenersBound) {
+    window._responsiveShellListenersBound = true;
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') window.closeMobileSidebar();
+    });
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 1024) window.closeMobileSidebar();
+    });
+    document.addEventListener('click', (e) => {
+        if (window.innerWidth <= 1024 && e.target && e.target.closest && e.target.closest('#main-nav button, #main-nav a')) {
+            // Delay slightly so click handler fires cleanly before drawer slides shut
+            setTimeout(() => window.closeMobileSidebar(), 60);
+        }
+    });
+}
+
+// Standard Compact Top '← Back' Navigation Component Helper
+window.renderCompactBackButton = function(fallbackRoute = 'dashboard') {
+    return `
+        <button type="button" class="compact-back-btn" onclick="if(window.history && window.history.length > 1){window.history.back();}else if(window.navigate){window.navigate('${fallbackRoute}');}else{window.location.hash='#${fallbackRoute}';}" title="Back">
+            <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+        </button>
+    `;
+};
+
+// Universal Animated 'Share' Pop-Up Modal Engine
+window.openUniversalShareModal = function(shareData = {}) {
+    let existing = document.getElementById('universalShareModal');
+    if (existing) existing.remove();
+
+    const title = shareData.title || 'Document Share';
+    const docType = shareData.docType || shareData.type || 'Document';
+    const docId = shareData.id || shareData.docId || '';
+    const customer = shareData.customer || shareData.customerName || 'Customer';
+    const amount = shareData.amount || shareData.totalAmount || '';
+    const rawPhone = (shareData.customerPhone || shareData.phone || '').replace(/\D/g, '');
+    const phone = rawPhone.replace(/^91/, '');
+    const directUrl = shareData.url || shareData.docUrl || window.location.href;
+    
+    const formattedAmount = amount ? `₹ ${Number(amount).toLocaleString('en-IN')}` : '';
+    const compName = (window.Store?.state?.settings?.company?.name) || 'Stylo Steel';
+    const defaultShareText = shareData.text || shareData.shareText || `Dear ${customer},\n\nPlease review your ${docType} #${docId}${formattedAmount ? ' for ' + formattedAmount : ''}.\n\nDocument Link: ${directUrl}\n\nSincerely,\n${compName}`;
+
+    const modal = document.createElement('div');
+    modal.id = 'universalShareModal';
+    modal.className = 'universal-share-backdrop';
+    modal.onclick = (e) => {
+        if (e.target === modal) modal.remove();
+    };
+
+    modal.innerHTML = `
+        <div class="universal-share-dialog" onclick="event.stopPropagation()">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.85rem;">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.35); display: flex; align-items: center; justify-content: center; color: #818cf8;">
+                        <i data-lucide="share-2" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #f8fafc;">Share ${docType}</h3>
+                        <p style="margin: 2px 0 0; font-size: 0.74rem; color: #94a3b8;">${docId ? '#' + docId + ' • ' : ''}${customer}</p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('universalShareModal')?.remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;" title="Close">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Icon Grid (8 Options: Download, Copy, WhatsApp, Telegram, Email, Facebook, Nearby Share, Device Share) -->
+            <div class="share-grid">
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('download')">
+                    <div class="tile-icon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+                        <i data-lucide="download" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Download</span>
+                </div>
+
+                <div class="share-icon-tile" id="share-copy-tile" onclick="window.handleUniversalShareAction('copy')">
+                    <div class="tile-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">
+                        <i data-lucide="copy" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label" id="share-copy-tile-label">Copy Link</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('whatsapp')">
+                    <div class="tile-icon" style="background: rgba(34, 197, 94, 0.18); color: #4ade80;">
+                        <i data-lucide="message-circle" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">WhatsApp</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('telegram')">
+                    <div class="tile-icon" style="background: rgba(14, 165, 233, 0.15); color: #38bdf8;">
+                        <i data-lucide="send" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Telegram</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('email')">
+                    <div class="tile-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                        <i data-lucide="mail" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Email</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('facebook')">
+                    <div class="tile-icon" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa;">
+                        <i data-lucide="facebook" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Facebook</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('nearby')">
+                    <div class="tile-icon" style="background: rgba(236, 72, 153, 0.15); color: #f472b6;">
+                        <i data-lucide="radio" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Nearby Share</span>
+                </div>
+
+                <div class="share-icon-tile" onclick="window.handleUniversalShareAction('native')">
+                    <div class="tile-icon" style="background: rgba(99, 102, 241, 0.18); color: #818cf8;">
+                        <i data-lucide="share" style="width: 20px; height: 20px;"></i>
+                    </div>
+                    <span class="tile-label">Device Share</span>
+                </div>
+            </div>
+
+            <!-- Share Message Details Preview -->
+            <div style="background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.75rem; margin-top: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                    <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Message Preview</span>
+                    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('universal-share-textarea')?.value || ''); if(window.showStudioToast) window.showStudioToast('Copied to clipboard!');" style="background: transparent; border: none; color: #38bdf8; font-size: 0.72rem; cursor: pointer; font-weight: 600;">
+                        Copy Text
+                    </button>
+                </div>
+                <textarea autocomplete="new-password" id="universal-share-textarea" readonly style="width: 100%; height: 75px; background: transparent; border: none; color: #e2e8f0; font-size: 0.76rem; font-family: monospace; resize: none; outline: none; line-height: 1.35;">${defaultShareText}</textarea>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+
+    window._activeUniversalShareData = { shareData, defaultShareText, directUrl, phone, title, docType, docId };
+};
+
+window.handleUniversalShareAction = async function(action) {
+    const ctx = window._activeUniversalShareData || {};
+    const text = ctx.defaultShareText || '';
+    const url = ctx.directUrl || window.location.href;
+    const title = ctx.title || 'Document';
+
+    if (action === 'download') {
+        if (typeof window.downloadCurrentQuotationPDF === 'function') {
+            window.downloadCurrentQuotationPDF();
+        } else if (typeof window.printCurrentReportStatement === 'function') {
+            window.printCurrentReportStatement();
+        } else {
+            window.print();
+        }
+    } else if (action === 'copy') {
+        try {
+            await navigator.clipboard.writeText(url);
+            const label = document.getElementById('share-copy-tile-label');
+            if (label) label.textContent = '✓ Copied!';
+            if (window.showStudioToast) window.showStudioToast('✓ Link copied to clipboard!');
+            setTimeout(() => { if (label) label.textContent = 'Copy Link'; }, 2500);
+        } catch (e) {
+            alert('Failed to copy: ' + e);
+        }
+    } else if (action === 'whatsapp') {
+        const phone = ctx.phone || '';
+        const waUrl = phone 
+            ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(text)}`
+            : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+        window.open(waUrl, '_blank');
+    } else if (action === 'telegram') {
+        const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+        window.open(tgUrl, '_blank');
+    } else if (action === 'email') {
+        const mailUrl = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+        window.location.href = mailUrl;
+    } else if (action === 'facebook') {
+        const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+        window.open(fbUrl, '_blank');
+    } else if (action === 'nearby' || action === 'native') {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, text, url });
+            } catch (err) {
+                if (err.name !== 'AbortError') console.warn('Share error:', err);
+            }
+        } else {
+            navigator.clipboard.writeText(url).then(() => {
+                if (window.showStudioToast) window.showStudioToast('Link copied! Open Nearby Share to send.');
+                else alert('Link copied to clipboard!');
+            });
+        }
+    }
+};
+
+window.openShareOnWhatsAppModal = (idOrObj, type) => {
+    window.openUniversalShareModal(typeof idOrObj === 'object' && idOrObj !== null ? idOrObj : { id: idOrObj, docType: type });
+};
 
 // --- Global Error Handler ---
 window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -103,6 +393,13 @@ function updateThemeElements(theme) {
     const statusBadge = document.getElementById('dropdownThemeStatusBadge');
     if (statusBadge) {
         statusBadge.innerText = isLight ? 'Light Mode' : 'Dark Mode';
+    }
+
+    // Dashboard Sun/Moon Swipe Toggle below Logout
+    const dashSwipe = document.getElementById('dashboardThemeSwipeToggle');
+    if (dashSwipe) {
+        dashSwipe.classList.toggle('is-light', isLight);
+        dashSwipe.classList.toggle('is-dark', !isLight);
     }
 
     // Segmented Buttons in Top-Right User Profile Dropdown
@@ -220,22 +517,37 @@ async function initApp() {
             Store.getPasswordResetRequests();
         }
         
-        // Listen for direct URL hash routing (e.g. #settings, #quotations, #login, #reset-password)
-        window.addEventListener('hashchange', () => {
-            const rawHash = window.location.hash.replace('#', '').trim();
-            const route = rawHash.split('?')[0];
-            if (route && Store.state.currentView !== route) {
-                window.navigate(route);
+        // Listen for browser Back/Forward (popstate) and hashchange without ever wiping query state
+        window.addEventListener('popstate', () => {
+            if (Store.state.isLoggedOut) return;
+            const hydrated = window.hydrateRouteFromCurrentLocation();
+            if (hydrated && hydrated.route) {
+                window.navigate(hydrated.route, { preserveUrl: true });
             }
         });
 
-        // Initialize view based on initial hash or default dashboard
-        const initialRawHash = window.location.hash.replace('#', '').trim();
-        const initialHash = initialRawHash.split('?')[0];
-        if (initialHash) {
-            window.navigate(initialHash);
+        window.addEventListener('hashchange', () => {
+            if (window._suppressHashChangeRouting || Store.state.isLoggedOut) return;
+            const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+            if (!rawHash) return;
+            const hydrated = window.hydrateRouteFromUrl(rawHash);
+            if (hydrated && hydrated.route) {
+                window.navigate(hydrated.route, { preserveUrl: true });
+            }
+        });
+
+        // Wait until auth/session state is hydrated (synchronous Store.loadState already ran);
+        // never force-redirect away from a deep URL unless explicitly logged out.
+        if (Store.state.isLoggedOut) {
+            Store.state.currentView = 'login';
+            updateView(Store.state);
         } else {
-            updateView(Store.state); // Initial render
+            const hydrated = window.hydrateRouteFromCurrentLocation();
+            if (hydrated && hydrated.route) {
+                window.navigate(hydrated.route, { preserveUrl: true });
+            } else {
+                updateView(Store.state); // Initial render
+            }
         }
 
         initLeoAssistant(); // Initialize system-wide Leo AI Assistant
@@ -248,6 +560,9 @@ async function initApp() {
 }
 
 function renderSidebar() {
+    if (typeof window.updateSidebarBranding === 'function') {
+        window.updateSidebarBranding();
+    }
     const navContainer = document.getElementById('main-nav');
     if (!navContainer) return;
 
@@ -261,6 +576,7 @@ function renderSidebar() {
     const visibleItems = navItems.filter(item => {
         if (item.adminOnly && !isSuperAdmin) return false;
         if (isSuperAdmin) return true;
+        if (item.id === 'settings') return true; // Staff can access Profile, Theme & personal Backup Export
         return store.can(item.id, 'view');
     });
 
@@ -400,7 +716,187 @@ function renderSidebar() {
 }
 window.renderSidebar = renderSidebar;
 
-window.navigate = (viewId) => {
+window.syncUrlRoute = (route, params = {}, usePush = false) => {
+    try {
+        const cleanRoute = String(route || Store.state.currentView || 'dashboard').replace(/^#/, '').split('?')[0];
+        if (!cleanRoute) return;
+        const sp = new URLSearchParams();
+        sp.set('page', cleanRoute);
+        if (params && typeof params === 'object') {
+            Object.entries(params).forEach(([k, v]) => {
+                if (k !== 'page' && v !== undefined && v !== null && String(v).trim() !== '') {
+                    sp.set(k, String(v));
+                }
+            });
+        }
+        const searchStr = '?' + sp.toString();
+        const basePath = window.location.pathname || '/';
+        const nextUrl = basePath + searchStr;
+
+        window._suppressHashChangeRouting = true;
+        if (window.location.search !== searchStr || window.location.hash) {
+            if (usePush && window.history && typeof window.history.pushState === 'function') {
+                window.history.pushState({ page: cleanRoute }, '', nextUrl);
+            } else if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState({ page: cleanRoute }, '', nextUrl);
+            }
+        }
+        setTimeout(() => { window._suppressHashChangeRouting = false; }, 0);
+
+        if (typeof sessionStorage !== 'undefined' && cleanRoute !== 'login' && cleanRoute !== 'reset-password') {
+            sessionStorage.setItem('sb_active_route_search', searchStr);
+        }
+    } catch (e) {}
+};
+
+window.hydrateRouteFromParams = (route, params) => {
+    if (!route) return null;
+    if (route === 'settings') {
+        const tab = params.get('tab');
+        if (tab) window.currentSettingsTab = tab;
+        const sub = params.get('sub');
+        if (sub) window.accountsConfigSubTab = sub;
+        const filter = params.get('filter');
+        if (filter) window.employeesListFilter = filter;
+        const emp = params.get('emp');
+        window.expandedSettingsEmployeeId = emp || null;
+    } else if (route === 'leads') {
+        const view = params.get('view');
+        const tab = params.get('tab');
+        const id = params.get('id');
+        if (tab === 'meta-webhook' || view === 'meta-webhook') {
+            window.leadViewMode = 'list';
+            window.activeEditingLead = null;
+            window.metaModalOpen = true;
+            setTimeout(() => {
+                fetch('/api/leads/meta-config').then(r => r.ok ? r.json() : null).then(d => {
+                    if (d && d.config) {
+                        window.metaConfigData = d.config;
+                        if (Store && typeof Store.notify === 'function') Store.notify();
+                    }
+                }).catch(() => {});
+            }, 30);
+        } else if (view === 'create' || view === 'add') {
+            window.metaModalOpen = false;
+            window.leadViewMode = 'create';
+            window.activeEditingLead = null;
+        } else if (view === 'edit' && id) {
+            window.metaModalOpen = false;
+            window.leadViewMode = 'edit';
+            const leads = (Store && Store.state && Store.state.leads) || [];
+            window.activeEditingLead = leads.find(l => String(l.id) === String(id)) || null;
+        } else {
+            window.metaModalOpen = false;
+            window.leadViewMode = 'list';
+            window.activeEditingLead = null;
+        }
+    } else if (route === 'customers') {
+        const action = params.get('action') || params.get('view');
+        const id = params.get('id');
+        if (action === 'add' || action === 'create') {
+            if (Store && Store.state) {
+                Store.state.isAddingCustomer = true;
+                Store.state.selectedCustomer = null;
+            }
+        } else if (id) {
+            if (Store && Store.state) {
+                Store.state.isAddingCustomer = false;
+                Store.state.selectedCustomer = id;
+            }
+        } else {
+            if (Store && Store.state) {
+                Store.state.isAddingCustomer = false;
+                Store.state.selectedCustomer = null;
+            }
+        }
+    } else if (route === 'payments') {
+        const type = params.get('type');
+        const tab = params.get('tab');
+        if (type) window.currentPaymentType = type;
+        if (tab) window.currentPaymentTab = tab;
+    } else if (route === 'reports') {
+        const type = params.get('type');
+        if (type && Store && Store.state) Store.state.currentReportType = type;
+    } else if (route === 'sales') {
+        const view = params.get('view');
+        if (view === 'create' && Store && Store.state) {
+            Store.state.salesView = 'create';
+        } else if (Store && Store.state) {
+            Store.state.salesView = 'list';
+        }
+    } else if (route === 'quotations') {
+        const view = params.get('view');
+        const id = params.get('id');
+        if (view === 'create') {
+            setTimeout(() => {
+                if (typeof window.initCreateQuotation === 'function' && !document.getElementById('quote-terms-unified-text')) {
+                    window.initCreateQuotation();
+                }
+            }, 80);
+        } else if (view === 'edit' && id) {
+            setTimeout(() => {
+                if (typeof window.openEditQuotationModal === 'function' && !document.getElementById('edit-q-terms-textarea')) {
+                    window.openEditQuotationModal(id);
+                }
+            }, 80);
+        }
+    } else if (route === 'calculation' || route === 'calc_detailed' || route === 'calc_quick') {
+        const tab = params.get('tab');
+        if (tab && Store && Store.state) Store.state.calcTab = tab;
+    } else if (route === 'stock_manager') {
+        const tab = params.get('tab');
+        if (tab && Store && Store.state) Store.state.stockTab = tab;
+    } else if (route === 'hr') {
+        const tab = params.get('tab');
+        if (tab && Store && Store.state) Store.state.hrTab = tab;
+    }
+    return { route, params };
+};
+
+window.hydrateRouteFromUrl = (rawHash) => {
+    const clean = String(rawHash || '').replace(/^#/, '').trim();
+    if (!clean) return null;
+    const qIdx = clean.indexOf('?');
+    const route = qIdx !== -1 ? clean.slice(0, qIdx).trim() : clean;
+    const params = new URLSearchParams(qIdx !== -1 ? clean.slice(qIdx + 1) : '');
+    return window.hydrateRouteFromParams(route, params);
+};
+
+window.hydrateRouteFromCurrentLocation = () => {
+    // 1. Primary: URL Search/Query Parameters (?page=leads&tab=meta-webhook)
+    if (window.location.search && window.location.search.length > 1) {
+        const sp = new URLSearchParams(window.location.search);
+        const page = sp.get('page');
+        if (page) {
+            if (typeof sessionStorage !== 'undefined' && page !== 'login' && page !== 'reset-password') {
+                sessionStorage.setItem('sb_active_route_search', window.location.search);
+            }
+            return window.hydrateRouteFromParams(page, sp);
+        }
+    }
+    // 2. Secondary: Legacy hash URL (#leads?view=create or #reset-password?token=...)
+    const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    if (rawHash) {
+        return window.hydrateRouteFromUrl(rawHash);
+    }
+    // 3. Fallback: sessionStorage mirror
+    if (typeof sessionStorage !== 'undefined') {
+        const savedSearch = (sessionStorage.getItem('sb_active_route_search') || '').trim();
+        if (savedSearch && savedSearch.startsWith('?')) {
+            const sp = new URLSearchParams(savedSearch);
+            const page = sp.get('page');
+            if (page) {
+                try {
+                    window.history.replaceState({ page }, '', (window.location.pathname || '/') + savedSearch);
+                } catch (e) {}
+                return window.hydrateRouteFromParams(page, sp);
+            }
+        }
+    }
+    return null;
+};
+
+window.navigate = (viewId, options = {}) => {
     let targetView = viewId;
     let targetModule = viewId;
     if (viewId === 'login' || viewId.startsWith('login')) {
@@ -438,11 +934,13 @@ window.navigate = (viewId) => {
         targetModule = 'reports';
     }
 
-    try {
-        if (window.location.hash !== '#' + viewId) {
-            window.location.hash = viewId;
+    if (!options.preserveUrl && !options.preserveHash) {
+        const curSp = new URLSearchParams(window.location.search || '');
+        const curPage = curSp.get('page');
+        if (curPage !== targetView) {
+            window.syncUrlRoute(targetView, {}, true);
         }
-    } catch (e) {}
+    }
 
     Store.navigate(targetView);
 };
@@ -650,9 +1148,23 @@ function updateView(state) {
         if (!main) return;
 
         const sidebar = document.getElementById('sidebar');
+        const mobileTopbar = document.getElementById('mobile-topbar');
+        const mobileBadge = document.getElementById('mobile-topbar-view-badge');
         const isAuthView = state.currentView === 'login' || state.currentView === 'reset-password';
         if (sidebar) {
             sidebar.style.display = isAuthView ? 'none' : 'flex';
+        }
+        if (mobileTopbar) {
+            mobileTopbar.classList.toggle('auth-hidden', isAuthView);
+        }
+        if (mobileBadge && !isAuthView) {
+            const label = String(state.currentView || 'dashboard')
+                .replace(/[_-]+/g, ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+            mobileBadge.textContent = label;
+        }
+        if (window.innerWidth <= 1024 && typeof window.closeMobileSidebar === 'function') {
+            window.closeMobileSidebar();
         }
         if (isAuthView) {
             main.style.padding = '0';
@@ -682,7 +1194,7 @@ function updateView(state) {
             permKey = perms['purchase_return'] || perms['debit_note'] ? 'purchase_return' : 'purchase';
         }
 
-        const canAccess = isSuperAdmin || isAuthView || store.can(permKey, 'view');
+        const canAccess = isSuperAdmin || isAuthView || permKey === 'settings' || store.can(permKey, 'view');
 
         // If permission is completely denied, show graceful Access Restricted panel
         if (!canAccess) {
@@ -888,16 +1400,23 @@ function updateView(state) {
             }
         }
 
+        let didReplaceDom = false;
         if (newContent) {
             if (main.firstElementChild !== newContent) {
                 main.replaceChildren(newContent);
+                didReplaceDom = true;
+            }
+            if (typeof window.ensureResponsiveTables === 'function') {
+                window.ensureResponsiveTables(main);
             }
             main.scrollTop = prevScroll;
         }
 
-        if (window.lucide && (main.firstElementChild !== newContent || window._lastRenderedView !== state.currentView)) {
-            window.lucide.createIcons();
-            window._lastRenderedView = state.currentView;
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            if (didReplaceDom || window._lastRenderedView !== state.currentView || document.querySelector('[data-lucide]')) {
+                window.lucide.createIcons();
+                window._lastRenderedView = state.currentView;
+            }
         }
     } catch (e) {
         console.error('Render Failed:', e);
@@ -907,12 +1426,61 @@ function updateView(state) {
 }
 window.updateView = updateView;
 
+// Global Lucide Icon Auto-Hydrator (prevents icons from flashing & vanishing after async hydration, re-renders, or modal mounts)
+(function initGlobalLucideHydrator() {
+    if (window._lucideAutoHydratorActive || typeof MutationObserver === 'undefined') return;
+    window._lucideAutoHydratorActive = true;
+
+    let rafPending = false;
+    const hydrateIcons = () => {
+        rafPending = false;
+        if (window.lucide && typeof window.lucide.createIcons === 'function' && document.querySelector('[data-lucide]')) {
+            try { window.lucide.createIcons(); } catch (e) {}
+        }
+    };
+
+    const scheduleHydrate = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(hydrateIcons);
+    };
+
+    const startObserver = () => {
+        if (!document.body) return;
+        const obs = new MutationObserver((mutations) => {
+            for (let i = 0; i < mutations.length; i++) {
+                if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+                    scheduleHydrate();
+                    return;
+                }
+            }
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        scheduleHydrate();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startObserver);
+    } else {
+        startObserver();
+    }
+    window.addEventListener('load', scheduleHydrate);
+})();
+
 // Global Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         const modals = document.querySelectorAll('.modal-backdrop');
         if (modals.length > 0) {
             const lastModal = modals[modals.length - 1];
+            if (lastModal.id === 'accountsConfigUnlockModal' && typeof window.cancelAccountsConfigUnlock === 'function') {
+                window.cancelAccountsConfigUnlock();
+                return;
+            }
+            if (lastModal.id === 'moduleConfigModal' && typeof window.closeModuleConfigModal === 'function') {
+                window.closeModuleConfigModal();
+                return;
+            }
             if (lastModal.id === 'add-stock-modal' && window.closeAddStockModal) {
                 window.closeAddStockModal();
                 return;
@@ -935,3 +1503,93 @@ if (document.readyState === 'loading') {
     initApp();
 }
 
+
+
+// ============================================================================
+// GLOBAL BROWSER AUTOFILL ('SAVED INFO') SUPPRESSION ENGINE
+// Reliably disables Chrome/Edge/Firefox Saved Info pop-ups on all forms & inputs
+// ============================================================================
+(function initGlobalAutofillSuppression() {
+    if (typeof document === 'undefined' || window.__globalAutofillGuardInitialized) return;
+    window.__globalAutofillGuardInitialized = true;
+
+    const SKIP_INPUT_TYPES = new Set([
+        'checkbox', 'radio', 'file', 'hidden', 'submit', 'button', 'reset', 'image', 'range', 'color'
+    ]);
+
+    function suppressElement(el) {
+        if (!el || el.nodeType !== 1) return;
+        const tag = el.tagName;
+        if (tag === 'FORM') {
+            if (el.getAttribute('autocomplete') !== 'off') {
+                el.setAttribute('autocomplete', 'off');
+            }
+            el.setAttribute('data-form-type', 'other');
+            el.setAttribute('data-lpignore', 'true');
+            el.setAttribute('data-1p-ignore', 'true');
+            return;
+        }
+        if (tag === 'INPUT' || tag === 'TEXTAREA') {
+            if (tag === 'INPUT') {
+                const t = (el.getAttribute('type') || 'text').toLowerCase();
+                if (SKIP_INPUT_TYPES.has(t)) return;
+            }
+            if (el.getAttribute('autocomplete') !== 'new-password') {
+                el.setAttribute('autocomplete', 'new-password');
+            }
+            el.setAttribute('aria-autocomplete', 'none');
+            el.setAttribute('data-lpignore', 'true');
+            el.setAttribute('data-1p-ignore', 'true');
+            el.setAttribute('data-bwignore', 'true');
+            el.setAttribute('data-form-type', 'other');
+            el.setAttribute('autocorrect', 'off');
+        }
+    }
+
+    function suppressTree(root) {
+        if (!root || (root.nodeType !== 1 && root.nodeType !== 9)) return;
+        if (root.nodeType === 1) suppressElement(root);
+        if (typeof root.querySelectorAll === 'function') {
+            const nodes = root.querySelectorAll('form, input, textarea');
+            for (let i = 0; i < nodes.length; i++) {
+                suppressElement(nodes[i]);
+            }
+        }
+    }
+
+    window.suppressBrowserAutofill = suppressTree;
+
+    // Initial sweep
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => suppressTree(document));
+    } else {
+        suppressTree(document);
+    }
+
+    // Capture-phase focusin guard before browser displays Saved Info pop-up
+    document.addEventListener('focusin', (e) => {
+        if (e.target) suppressElement(e.target);
+    }, true);
+
+    // MutationObserver for all dynamically rendered views, modals, and rows
+    const startObserver = () => {
+        if (!document.body) return;
+        const observer = new MutationObserver((mutations) => {
+            for (let i = 0; i < mutations.length; i++) {
+                const added = mutations[i].addedNodes;
+                for (let j = 0; j < added.length; j++) {
+                    if (added[j].nodeType === 1) {
+                        suppressTree(added[j]);
+                    }
+                }
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    };
+
+    if (document.body) {
+        startObserver();
+    } else {
+        document.addEventListener('DOMContentLoaded', startObserver);
+    }
+})();

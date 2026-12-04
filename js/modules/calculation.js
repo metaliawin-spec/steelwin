@@ -105,27 +105,34 @@ export function calculateWindowFabrication(config = {}) {
 
     // Rates from Store (Dynamic Catalog Rates)
     const fabRates = Store.state.fabricationRates || {};
+    const parseRate = (cfgVal, storeVal, defaultVal) => {
+        if (cfgVal !== undefined && cfgVal !== null && cfgVal !== '') {
+            const n = parseFloat(cfgVal);
+            return isNaN(n) ? defaultVal : n;
+        }
+        if (storeVal !== undefined && storeVal !== null && storeVal !== '') {
+            const n = parseFloat(storeVal);
+            return isNaN(n) ? defaultVal : n;
+        }
+        return defaultVal;
+    };
+
     // Unit weight ratio: benchmark profile with 240mm sheet width yields approx. 0.875 kg per 300mm length (0.875 / 0.3 = 2.9167 kg/m)
-    const unitWeightRatioKgPerM = parseFloat(config.unitWeightRatio ?? fabRates.unitWeightRatioKgPerMeter) || 2.9167;
-    const profileKgRate = parseFloat(config.profileKgRate ?? fabRates.profileKgRate) || 180;
-    const pipeMeterRate = parseFloat(config.pipeMeterRate ?? fabRates.pipeMeterRate) || 95;
-    const grillPitchMm = parseFloat(config.grillPitchMm ?? fabRates.grillPitchMm) || 120;
-    const holePunchRate = parseFloat(config.holePunchRate ?? fabRates.holePunchRate) || 5;
-    const paintBaselineCost = parseFloat(config.paintBaselineCost ?? fabRates.paintBaselineCost) || 150;
-    const paintBaselineAreaSqM = parseFloat(config.paintBaselineAreaSqM ?? fabRates.paintBaselineAreaSqM) || 0.70;
-    const unitHingeRate = parseFloat(config.unitHingeRate ?? fabRates.unitHingeRate) || 85;
+    const unitWeightRatioKgPerM = parseRate(config.unitWeightRatio, fabRates.unitWeightRatioKgPerMeter, 2.9167);
+    const profileKgRate = parseRate(config.profileKgRate, fabRates.profileKgRate, 0);
+    const pipeMeterRate = parseRate(config.pipeMeterRate, fabRates.pipeMeterRate, 0);
+    const grillPitchMm = parseRate(config.grillPitchMm, fabRates.grillPitchMm, 120);
+    const holePunchRate = parseRate(config.holePunchRate, fabRates.holePunchRate, 0);
+    const paintBaselineCost = parseRate(config.paintBaselineCost, fabRates.paintBaselineCost, 0);
+    const paintBaselineAreaSqM = parseRate(config.paintBaselineAreaSqM, fabRates.paintBaselineAreaSqM, 0.70);
+    const unitHingeRate = parseRate(config.unitHingeRate, fabRates.unitHingeRate, 0);
 
     // Base Labour Tiers
-    const labourTiers = fabRates.labourTiers || {
-        baseAssembly: 150,
-        shutterFabrication: 150,
-        partitionCharge: 50,
-        cuttingHandlingSurcharge: 150
-    };
-    const baseAssemblyRate = parseFloat(config.labourBaseAssembly ?? labourTiers.baseAssembly) || 150;
-    const shutterFabricationRate = parseFloat(config.labourShutterFabrication ?? labourTiers.shutterFabrication) || 150;
-    const partitionInsertionRate = parseFloat(config.labourPartitionCharge ?? labourTiers.partitionCharge) || 50;
-    const cuttingHandlingSurchargeRate = parseFloat(config.labourCuttingSurcharge ?? labourTiers.cuttingHandlingSurcharge) || 150;
+    const labourTiers = fabRates.labourTiers || {};
+    const baseAssemblyRate = parseRate(config.labourBaseAssembly, labourTiers.baseAssembly, 0);
+    const shutterFabricationRate = parseRate(config.labourShutterFabrication, labourTiers.shutterFabrication, 0);
+    const partitionInsertionRate = parseRate(config.labourPartitionCharge, labourTiers.partitionCharge, 0);
+    const cuttingHandlingSurchargeRate = parseRate(config.labourCuttingSurcharge, labourTiers.cuttingHandlingSurcharge, 0);
 
     // 1. Outer Frame Profile
     // Perimeter = 2 * (Width + Height)
@@ -763,6 +770,9 @@ window.generateWindowCadSvg = generateWindowCadSvg;
 window.calcSwitchTab = (tab) => {
     Store.state.calcTab = tab;
     Store.state.currentView = 'calculation';
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('calculation', { tab });
+    }
     if (tab === 'quotes') {
         if (!Store.state.quoteStudio || !Store.state.quoteStudio.active) {
             window.startQuotationStudio();
@@ -1140,9 +1150,12 @@ export function renderCalculation(state) {
 
         <!-- Studio Main Content Area -->
         <div style="flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; background: radial-gradient(circle at top right, var(--color-primary-subtle), transparent 40%);">
-            <header style="height: 64px; border-bottom: 1px solid var(--glass-border); background: var(--color-bg-surface-glass); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; backdrop-filter: blur(10px);">
-                <div>
-                     <h2 id="calc-header-title" style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.75rem; font-weight: 700; color: var(--color-text-heading);">
+            <header style="height: 64px; border-bottom: 1px solid var(--glass-border); background: var(--color-bg-surface-glass); padding: 0 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; backdrop-filter: blur(10px);">
+                <div style="display: flex; align-items: center; gap: 0.85rem;">
+                     <button type="button" class="compact-back-btn" onclick="window.navigate('dashboard')" title="Back to Dashboard" style="margin-bottom: 0 !important;">
+                         <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+                     </button>
+                     <h2 id="calc-header-title" style="font-size: 1.35rem; margin: 0; display:flex; align-items:center; gap:0.65rem; font-weight: 700; color: var(--color-text-heading);">
                         ${getTabIcon(state.calcTab)}
                         ${getTabTitle(state.calcTab)}
                      </h2>
@@ -1276,14 +1289,14 @@ export function renderMaterialCatalog(state) {
     setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 20);
 
     return `
-        <div style="height: 100%; overflow-y: auto; padding: 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem;">
+        <div class="mat-catalog-page" style="height: 100%; overflow-y: auto; padding: 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem;">
             <!-- Header Card (Clean layout with ONLY 2 buttons at top right: Add Item and Add Category) -->
-            <div class="glass-panel" style="padding: 1.25rem 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--color-bg-surface-glass);">
-                <div style="display: flex; align-items: center; gap: 0.9rem;">
-                    <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(59, 130, 246, 0.15); display: flex; align-items: center; justify-content: center; color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3);">
+            <div class="glass-panel mat-catalog-header-card" style="padding: 1.25rem 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--color-bg-surface-glass);">
+                <div style="display: flex; align-items: center; gap: 0.9rem; min-width: 0;">
+                    <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(59, 130, 246, 0.15); display: flex; align-items: center; justify-content: center; color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); flex-shrink: 0;">
                         <i data-lucide="layers" style="width: 22px; height: 22px;"></i>
                     </div>
-                    <div>
+                    <div style="min-width: 0;">
                         <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--color-text-heading); display: flex; align-items: center; gap: 0.5rem;">
                             Material Catalog
                         </h2>
@@ -1293,7 +1306,7 @@ export function renderMaterialCatalog(state) {
                     </div>
                 </div>
                 <!-- STRICTLY ONLY TWO CALLS / BUTTONS AT TOP RIGHT -->
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                <div class="mat-catalog-header-actions" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                     <button onclick="window.openAddMaterialModal()" class="btn btn-primary" id="btn-catalog-add-item" style="display: flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1.15rem; font-size: 0.88rem; font-weight: 600;">
                         <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i> + Add Item
                     </button>
@@ -1303,116 +1316,74 @@ export function renderMaterialCatalog(state) {
                 </div>
             </div>
 
-            <!-- Window Fabrication Engineering & Material Rates Master (Formulas & Labour Tiers from Specifications) -->
+            <!-- Configurable Labor Charge Master -->
             <div class="glass-panel" style="padding: 1.25rem 1.6rem; border-radius: 12px; border: 1.5px solid var(--glass-border); background: var(--color-bg-surface-glass); box-shadow: 0 4px 16px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 1rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem; flex-wrap: wrap; gap: 0.75rem;">
                     <div style="display: flex; align-items: center; gap: 0.85rem;">
-                        <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); display: flex; align-items: center; justify-content: center; color: #38bdf8; flex-shrink: 0;">
-                            <i data-lucide="sliders" style="width: 20px; height: 20px;"></i>
+                        <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center; color: #3b82f6; flex-shrink: 0;">
+                            <i data-lucide="wrench" style="width: 20px; height: 20px;"></i>
                         </div>
                         <div>
                             <div style="font-weight: 700; color: var(--color-text-heading); font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
-                                Fabrication Engineering Rates & Base Labour Tiers Master
-                                <span style="font-size: 0.68rem; background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; font-weight: 800;">ENGINEERING FORMULAS</span>
+                                Configurable Labor Charge Master
+                                <span style="font-size: 0.68rem; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 4px; font-weight: 800;">CATALOG LABOR</span>
                             </div>
                             <div style="font-size: 0.76rem; color: var(--color-text-muted); margin-top: 2px;">
-                                Dynamic catalog unit prices for Outer & Inner Profiles, Pipes, Punching, Paint, and Base Labour Tiers. Changes immediately take effect in all window calculations.
+                                Configurable labor charges automatically applied during window calculations and quotations.
                             </div>
                         </div>
                     </div>
-                    <button type="button" onclick="window.openFabricationRatesModal()" class="btn btn-secondary" style="font-size: 0.80rem; padding: 5px 12px; display: flex; align-items: center; gap: 6px;">
-                        <i data-lucide="settings" style="width: 14px; height: 14px;"></i> Edit Full Matrix
-                    </button>
                 </div>
 
-                <!-- Live Master Rates Grid -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
-                    <!-- 1. Profile Price / kg -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">PROFILE RATE (₹ / KG)</span>
+                <!-- Live Configurable Labor Charges Grid -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+                    <!-- 1. Base Column / Shutter -->
+                    <div style="background: var(--color-bg-card); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">BASE COLUMN / SHUTTER</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #38bdf8;">₹</span>
-                            <input type="number" step="1" value="${(Store.state.fabricationRates?.profileKgRate ?? 180)}" onchange="window.updateFabricationFormulaRate('profileKgRate', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #38bdf8; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
+                            <span style="font-weight: 800; color: #3b82f6;">₹</span>
+                            <input autocomplete="new-password" type="number" step="10" value="${Store.state.laborCharges?.baseColumn ?? 150}" onchange="window.updateLaborChargeSetting('baseColumn', this.value)" style="width: 100%; height: 30px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #3b82f6; border-radius: 4px; padding: 2px 8px; font-size: 0.95rem;">
                         </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Weight: ${(Store.state.fabricationRates?.unitWeightRatioKgPerMeter ?? 2.9167).toFixed(4)} kg/m</span>
+                        <span style="font-size: 0.66rem; color: #64748b;">₹150 per column / shutter</span>
                     </div>
 
-                    <!-- 2. Pipe Price / meter -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">PIPE RATE (₹ / METER)</span>
+                    <!-- 2. Panel Addition -->
+                    <div style="background: var(--color-bg-card); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">PANEL ADDITION</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #06b6d4;">₹</span>
-                            <input type="number" step="1" value="${(Store.state.fabricationRates?.pipeMeterRate ?? 95)}" onchange="window.updateFabricationFormulaRate('pipeMeterRate', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #06b6d4; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
+                            <span style="font-weight: 800; color: #8b5cf6;">₹</span>
+                            <input autocomplete="new-password" type="number" step="10" value="${Store.state.laborCharges?.panelAddition ?? 150}" onchange="window.updateLaborChargeSetting('panelAddition', this.value)" style="width: 100%; height: 30px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #8b5cf6; border-radius: 4px; padding: 2px 8px; font-size: 0.95rem;">
                         </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Interval pitch: ${(Store.state.fabricationRates?.grillPitchMm ?? 120)}mm</span>
+                        <span style="font-size: 0.66rem; color: #64748b;">+ ₹150 per added panel</span>
                     </div>
 
-                    <!-- 3. Hole Punching Charge / hole -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">HOLE PUNCHING (₹ / HOLE)</span>
+                    <!-- 3. Inner Partition Addition -->
+                    <div style="background: var(--color-bg-card); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">INNER PARTITION ADDITION</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <span style="font-weight: 800; color: #f59e0b;">₹</span>
-                            <input type="number" step="0.5" value="${(Store.state.fabricationRates?.holePunchRate ?? 5)}" onchange="window.updateFabricationFormulaRate('holePunchRate', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #f59e0b; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
+                            <input autocomplete="new-password" type="number" step="10" value="${Store.state.laborCharges?.partitionAddition ?? 50}" onchange="window.updateLaborChargeSetting('partitionAddition', this.value)" style="width: 100%; height: 30px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #f59e0b; border-radius: 4px; padding: 2px 8px; font-size: 0.95rem;">
                         </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Pipes × Intersecting Faces</span>
+                        <span style="font-size: 0.66rem; color: #64748b;">+ ₹50 per partition</span>
                     </div>
 
-                    <!-- 4. Paint Baseline Cost -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">PAINT BASE (₹ / 0.7M²)</span>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #ec4899;">₹</span>
-                            <input type="number" step="5" value="${(Store.state.fabricationRates?.paintBaselineCost ?? 150)}" onchange="window.updateFabricationFormulaRate('paintBaselineCost', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #ec4899; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
-                        </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">50x140 cm section baseline</span>
-                    </div>
-
-                    <!-- 5. Base Labour: Single-Panel Assembly -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">BASE ASSEMBLY (₹)</span>
+                    <!-- 4. Additional Panel in Partition -->
+                    <div style="background: var(--color-bg-card); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">ADDITIONAL PANEL IN PARTITION</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <span style="font-weight: 800; color: #10b981;">₹</span>
-                            <input type="number" step="10" value="${(Store.state.fabricationRates?.labourTiers?.baseAssembly ?? 150)}" onchange="window.updateLabourTierRate('baseAssembly', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #10b981; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
+                            <input autocomplete="new-password" type="number" step="10" value="${Store.state.laborCharges?.additionalPanelInPartition ?? 150}" onchange="window.updateLaborChargeSetting('additionalPanelInPartition', this.value)" style="width: 100%; height: 30px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #10b981; border-radius: 4px; padding: 2px 8px; font-size: 0.95rem;">
                         </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Single-panel base</span>
-                    </div>
-
-                    <!-- 6. Shutter Fabrication -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">SHUTTER FAB. (₹ / PANEL)</span>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #10b981;">₹</span>
-                            <input type="number" step="10" value="${(Store.state.fabricationRates?.labourTiers?.shutterFabrication ?? 150)}" onchange="window.updateLabourTierRate('shutterFabrication', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #10b981; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
-                        </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Opening sash additional</span>
-                    </div>
-
-                    <!-- 7. Partition Insertion -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">PARTITION (₹ / PARTITION)</span>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #10b981;">₹</span>
-                            <input type="number" step="5" value="${(Store.state.fabricationRates?.labourTiers?.partitionCharge ?? 50)}" onchange="window.updateLabourTierRate('partitionCharge', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #10b981; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
-                        </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Transom / vertical divider</span>
-                    </div>
-
-                    <!-- 8. Cutting & Surcharge -->
-                    <div style="background: var(--color-bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 4px;">
-                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">CUTTING SURCHARGE (₹)</span>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 800; color: #10b981;">₹</span>
-                            <input type="number" step="10" value="${(Store.state.fabricationRates?.labourTiers?.cuttingHandlingSurcharge ?? 150)}" onchange="window.updateLabourTierRate('cuttingHandlingSurcharge', this.value)" style="width: 100%; height: 28px; font-weight: 800; background: var(--color-bg-input, #0f172a); color: var(--color-text-heading, white); border: 1px solid #10b981; border-radius: 4px; padding: 2px 6px; font-size: 0.88rem;">
-                        </div>
-                        <span style="font-size: 0.65rem; color: #64748b;">Handling & material prep</span>
+                        <span style="font-size: 0.66rem; color: #64748b;">+ ₹150 per panel in partitioned section</span>
                     </div>
                 </div>
             </div>
+            </div>
 
             <!-- Controls: Filter Pills & Search & View Toggle -->
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div class="mat-catalog-controls" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                 <!-- Group Filter Pills -->
-                <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; background: rgba(0,0,0,0.25); padding: 5px; border-radius: 10px; border: 1px solid var(--glass-border); align-items: center;">
+                <div class="mat-catalog-filter-pills" style="display: flex; gap: 0.4rem; flex-wrap: wrap; background: rgba(0,0,0,0.25); padding: 5px; border-radius: 10px; border: 1px solid var(--glass-border); align-items: center;">
                     <button onclick="window.setCatalogFilter('all')" 
                             style="border: none; border-radius: 6px; padding: 5px 12px; font-size: 0.82rem; cursor: pointer; transition: all 0.2s; background: ${activeGroup === 'all' ? 'var(--color-primary)' : 'transparent'}; color: ${activeGroup === 'all' ? 'white' : 'var(--color-text-muted)'}; font-weight: ${activeGroup === 'all' ? '600' : '400'};">
                         All Items (${catalog.length})
@@ -1432,10 +1403,10 @@ export function renderMaterialCatalog(state) {
                 </div>
 
                 <!-- Search Input and View Switcher -->
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div style="position: relative; width: 280px;">
+                <div class="mat-catalog-search-bar-wrap" style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div class="mat-catalog-search-box" style="position: relative; width: 280px;">
                         <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #888;"></i>
-                        <input id="mat-catalog-search-input" type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
+                        <input autocomplete="new-password" id="mat-catalog-search-input" type="text" placeholder="Search profiles, pipes, panels, specs..." value="${window.matCatalogSearchQuery || ''}" oninput="window.setCatalogSearch(this.value)" class="glass-input" style="width: 100%; padding-left: 32px; font-size: 0.84rem; height: 35px; border-radius: 8px;">
                         ${window.matCatalogSearchQuery ? `
                             <button onclick="window.setCatalogSearch('')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; padding: 2px;">
                                 <i data-lucide="x" style="width: 13px; height: 13px;"></i>
@@ -1456,7 +1427,7 @@ export function renderMaterialCatalog(state) {
 
             <!-- Content Area: Columns View or Table View -->
             ${viewMode === 'columns' ? `
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.5rem; align-items: start;">
+                <div class="mat-catalog-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.5rem; align-items: start;">
                     ${displayGroups.map(groupName => {
                         const meta = groupMeta[groupName] || defaultMeta;
                         const items = filteredCatalog.filter(m => (m.category || '').toLowerCase() === groupName.toLowerCase());
@@ -1641,10 +1612,10 @@ window.openAddCategoryModal = () => {
                 </h3>
                 <button onclick="document.getElementById('catalog-group-modal').remove()" style="background: none; border: none; color: #888; cursor: pointer;"><i data-lucide="x"></i></button>
             </div>
-            <form onsubmit="window.saveNewCatalogCategory(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveNewCatalogCategory(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Category Name *</label>
-                    <input type="text" id="new-category-name" required placeholder="e.g. Profile, Pipe, Panel, Hinges, Paint, Lock & Accessories..." class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="new-category-name" required placeholder="e.g. Profile, Pipe, Panel, Hinges, Paint, Lock & Accessories..." class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
                 <div style="font-size: 0.78rem; color: var(--color-text-muted);">
                     <strong>Existing Categories:</strong>
@@ -1715,7 +1686,7 @@ window.openAddMaterialModal = (defaultCategory) => {
                 <button onclick="document.getElementById('add-material-modal').remove()" style="background: none; border: none; color: #888; cursor: pointer;"><i data-lucide="x"></i></button>
             </div>
 
-            <form onsubmit="window.saveNewCatalogMaterial(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveNewCatalogMaterial(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                 <!-- Category Selector with Direct + Add Category Button -->
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Category *</label>
@@ -1737,7 +1708,7 @@ window.openAddMaterialModal = (defaultCategory) => {
                 <!-- Description / Remarks -->
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Description / Remarks</label>
-                    <input type="text" id="mat-new-desc" placeholder="Specification details or notes..." class="glass-input" style="width: 100%; padding: 8px 12px; font-size: 0.88rem;">
+                    <input autocomplete="new-password" type="text" id="mat-new-desc" placeholder="Specification details or notes..." class="glass-input" style="width: 100%; padding: 8px 12px; font-size: 0.88rem;">
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
@@ -1762,45 +1733,38 @@ function getCategoryFieldsHtml(category) {
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Profile Size / Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. 5x3 Profile, 4x2.5 Profile" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="mat-new-name" required placeholder="e.g. 4x2.5 Profile, 5x3 Profile" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <!-- Side Profile (Outer Frame) -->
+                <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                    <div style="font-size: 0.82rem; font-weight: 700; color: #38bdf8;">Side Profile (Outer Frame)</div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Thickness (Gauge or mm) *</label>
-                        <select id="mat-prof-thick-mode" class="glass-input" style="width: 100%; padding: 8px 10px; font-size: 0.85rem;">
-                            <option value="16G">16 Gauge (1.5 mm)</option>
-                            <option value="18G">18 Gauge (1.2 mm)</option>
-                            <option value="20G">20 Gauge (1.0 mm)</option>
-                            <option value="mm">Custom mm</option>
-                        </select>
+                        <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">16 Gauge (1.5mm) Weight (kg / 30cm) *</label>
+                        <input autocomplete="new-password" type="number" step="0.001" id="mat-prof-side-wt16" required placeholder="e.g. 1.45" value="1.45" class="glass-input" style="width: 100%; padding: 6px 10px; font-size: 0.88rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate / Unit (₹) *</label>
-                        <input type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 180" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
+                        <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">18 Gauge (1.2mm) Weight (kg / 30cm) *</label>
+                        <input autocomplete="new-password" type="number" step="0.001" id="mat-prof-side-wt18" required placeholder="e.g. 1.20" value="1.20" class="glass-input" style="width: 100%; padding: 6px 10px; font-size: 0.88rem;">
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <!-- Center Profile (Center Kaal / Mullion) -->
+                <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                    <div style="font-size: 0.82rem; font-weight: 700; color: #818cf8;">Center Profile (Center Kaal / Mullion)</div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Side Profile Width (mm) *</label>
-                        <input type="number" step="1" id="mat-prof-side-w" required placeholder="e.g. 50" value="50" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">16 Gauge (1.5mm) Weight (kg / 30cm) *</label>
+                        <input autocomplete="new-password" type="number" step="0.001" id="mat-prof-center-wt16" required placeholder="e.g. 1.30" value="1.30" class="glass-input" style="width: 100%; padding: 6px 10px; font-size: 0.88rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Center Profile Width (mm) *</label>
-                        <input type="number" step="1" id="mat-prof-center-w" required placeholder="e.g. 25" value="25" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">18 Gauge (1.2mm) Weight (kg / 30cm) *</label>
+                        <input autocomplete="new-password" type="number" step="0.001" id="mat-prof-center-wt18" required placeholder="e.g. 1.10" value="1.10" class="glass-input" style="width: 100%; padding: 6px 10px; font-size: 0.88rem;">
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">16 Gauge (1.5mm) Weight (kg) *</label>
-                        <input type="number" step="0.01" id="mat-prof-wt16" required placeholder="e.g. 1.45" value="1.45" class="glass-input" style="width: 100%; padding: 8px 12px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">18 Gauge (1.2mm) Weight (kg) *</label>
-                        <input type="number" step="0.01" id="mat-prof-wt18" required placeholder="e.g. 1.20" value="1.20" class="glass-input" style="width: 100%; padding: 8px 12px;">
-                    </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate per kg (₹) *</label>
+                    <input autocomplete="new-password" type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 180" value="180" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                 </div>
             </div>
         `;
@@ -1809,29 +1773,39 @@ function getCategoryFieldsHtml(category) {
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Pipe Type / Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. 1\" x 1\" MS Square Pipe, 1.5\"x1\" Rect Tube" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input type="text" id="mat-new-name" required placeholder="e.g. 20x20 Square Pipe, 1" MS Pipe" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Thickness (Gauge or mm) *</label>
-                        <input type="text" id="mat-pipe-thick" placeholder="e.g. 18G / 1.2mm" value="18G" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Thickness *</label>
+                        <input autocomplete="new-password" type="text" id="mat-pipe-thick" placeholder="e.g. 18G / 1.2mm" value="18G" class="glass-input" style="width: 100%; padding: 8px 12px;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Width in mm *</label>
-                        <input type="number" step="0.1" id="mat-pipe-width" required placeholder="e.g. 25.4" value="25.4" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Pipe Width (mm) *</label>
+                        <input autocomplete="new-password" type="number" step="0.1" id="mat-pipe-width" required placeholder="e.g. 20" value="20" class="glass-input" style="width: 100%; padding: 8px 12px;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Total Length (cm) *</label>
+                        <input autocomplete="new-password" type="number" step="1" id="mat-pipe-len-cm" required placeholder="e.g. 600" value="600" oninput="window.calcPipeRatePerMeter()" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                    </div>
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Weight per Length (kg) *</label>
-                        <input type="number" step="0.01" id="mat-pipe-wt" required placeholder="e.g. 1.15" value="1.15" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <input autocomplete="new-password" type="number" step="0.01" id="mat-pipe-wt" required placeholder="e.g. 1.15" value="1.15" class="glass-input" style="width: 100%; padding: 8px 12px;">
                     </div>
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate (₹/kg or length) *</label>
-                        <input type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 95" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
-                    </div>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate per Length (₹) *</label>
+                    <input autocomplete="new-password" type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 570" value="570" oninput="window.calcPipeRatePerMeter()" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
+                </div>
+
+                <div id="pipe-rate-meter-preview" style="padding: 8px 12px; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; justify-content: space-between;">
+                    <span>Auto-computed Rate per Meter:</span>
+                    <span id="pipe-rate-meter-val" style="font-size: 1.05rem;">₹ 95.00 / m</span>
                 </div>
             </div>
         `;
@@ -1840,39 +1814,41 @@ function getCategoryFieldsHtml(category) {
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Panel Type / Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. 5mm Clear Float Glass, 4mm ACP Solid Sheet" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="mat-new-name" required placeholder="e.g. 5mm Clear Float Glass, 4mm ACP Solid Sheet" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Charge per Meter (₹) *</label>
-                        <input type="number" step="1" id="mat-panel-meter" required placeholder="e.g. 330 (6m standard length)" value="330" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Total Length (cm) *</label>
+                        <input autocomplete="new-password" type="number" step="1" id="mat-panel-len-cm" required placeholder="e.g. 600" value="600" oninput="window.calcPanelRatePerMeter()" class="glass-input" style="width: 100%; padding: 8px 12px;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate (₹ / sq.ft) *</label>
-                        <input type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 55" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate per Length (₹) *</label>
+                        <input autocomplete="new-password" type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 660" value="660" oninput="window.calcPanelRatePerMeter()" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                     </div>
+                </div>
+
+                <div id="panel-rate-meter-preview" style="padding: 8px 12px; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; justify-content: space-between;">
+                    <span>Auto-computed Rate per Meter:</span>
+                    <span id="panel-rate-meter-val" style="font-size: 1.05rem;">₹ 110.00 / m</span>
                 </div>
             </div>
         `;
-    } else if (cat === 'hinges') {
+    } else if (cat === 'rubber') {
         return `
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
-                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Hinge Type / Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. Heavy Duty SS Butt Hinge 4\", Friction Stay 10\"" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Item Name *</label>
+                    <input autocomplete="new-password" type="text" id="mat-new-name" required placeholder="e.g. EPDM Weather Seal Rubber, Shutter Gasket" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Price (₹ per pair or piece) *</label>
-                        <input type="number" step="1" id="mat-new-rate" required placeholder="e.g. 85" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Price (Rate per Piece) (₹) *</label>
+                        <input autocomplete="new-password" type="number" step="1" id="mat-new-rate" required placeholder="e.g. 30" value="30" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Unit</label>
-                        <select id="mat-new-uom" class="glass-input" style="width: 100%; padding: 8px 10px;">
-                            <option value="pcs" selected>Pieces (pcs)</option>
-                            <option value="pair">Pair (pair)</option>
-                        </select>
+                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Quantity / Pieces *</label>
+                        <input autocomplete="new-password" type="number" step="1" id="mat-rubber-qty" required placeholder="e.g. 2" value="2" class="glass-input" style="width: 100%; padding: 8px 12px;">
                     </div>
                 </div>
             </div>
@@ -1882,7 +1858,7 @@ function getCategoryFieldsHtml(category) {
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Paint Type / Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. Epoxy Powder Coating (Matte Black)" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="mat-new-name" required placeholder="e.g. Epoxy Powder Coating (Matte Black)" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div>
@@ -1894,83 +1870,44 @@ function getCategoryFieldsHtml(category) {
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Price (₹) *</label>
-                        <input type="number" step="1" id="mat-new-rate" required placeholder="e.g. 450 per kalli or 35 per sqft" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (cat === 'lock & accessories' || cat === 'lock') {
-        return `
-            <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-                <div>
-                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Item Name / Type *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. Cockspur Window Handle Lock, Multipoint Espag" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Price (₹) *</label>
-                        <input type="number" step="1" id="mat-new-rate" required placeholder="e.g. 160" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Unit</label>
-                        <select id="mat-new-uom" class="glass-input" style="width: 100%; padding: 8px 10px;">
-                            <option value="pcs" selected>Pieces (pcs)</option>
-                            <option value="set">Set (set)</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (cat === 'hook & rubber' || cat === 'hook') {
-        return `
-            <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-                <div>
-                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Item Name / Type *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. Casement Stay Wind Hook 8\", EPDM Gasket Strip" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Price (₹) *</label>
-                        <input type="number" step="1" id="mat-new-rate" required placeholder="e.g. 75" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Unit</label>
-                        <select id="mat-new-uom" class="glass-input" style="width: 100%; padding: 8px 10px;">
-                            <option value="pcs" selected>Pieces (pcs)</option>
-                            <option value="mtr">Meters (mtr)</option>
-                        </select>
+                        <input autocomplete="new-password" type="number" step="1" id="mat-new-rate" required placeholder="e.g. 150 per kalli" value="150" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                     </div>
                 </div>
             </div>
         `;
     } else {
+        // Hinges, Lock & Accessories, Hook, Generic
         return `
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
-                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Item Name *</label>
-                    <input type="text" id="mat-new-name" required placeholder="e.g. Custom Material" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Type / Name *</label>
+                    <input autocomplete="new-password" type="text" id="mat-new-name" required placeholder="e.g. Heavy Duty Hinge, Multi-Point Lock" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Unit of Measure *</label>
-                        <input type="text" id="mat-new-uom" value="pcs" class="glass-input" style="width: 100%; padding: 8px 12px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate (₹) *</label>
-                        <input type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 100" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
-                    </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Rate per Piece (₹) *</label>
+                    <input autocomplete="new-password" type="number" step="0.5" id="mat-new-rate" required placeholder="e.g. 85" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                 </div>
             </div>
         `;
     }
 }
 
-window.updateMaterialModalFields = (category) => {
-    const container = document.getElementById('dynamic-category-fields');
-    if (container) {
-        container.innerHTML = getCategoryFieldsHtml(category);
-    }
+window.calcPipeRatePerMeter = () => {
+    const lenCm = parseFloat(document.getElementById('mat-pipe-len-cm')?.value) || 600;
+    const rateLen = parseFloat(document.getElementById('mat-new-rate')?.value) || 0;
+    const ratePerM = lenCm > 0 ? (rateLen / (lenCm / 100)) : 0;
+    const display = document.getElementById('pipe-rate-meter-val');
+    if (display) display.innerText = '₹ ' + ratePerM.toFixed(2) + ' / m';
 };
+
+window.calcPanelRatePerMeter = () => {
+    const lenCm = parseFloat(document.getElementById('mat-panel-len-cm')?.value) || 600;
+    const rateLen = parseFloat(document.getElementById('mat-new-rate')?.value) || 0;
+    const ratePerM = lenCm > 0 ? (rateLen / (lenCm / 100)) : 0;
+    const display = document.getElementById('panel-rate-meter-val');
+    if (display) display.innerText = '₹ ' + ratePerM.toFixed(2) + ' / m';
+};
+
 
 window.saveNewCatalogMaterial = (e) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -2048,26 +1985,26 @@ window.openEditMaterialModal = (itemId) => {
                 <button onclick="document.getElementById('edit-material-modal').remove()" style="background: none; border: none; color: #888; cursor: pointer;"><i data-lucide="x"></i></button>
             </div>
 
-            <form onsubmit="window.saveEditCatalogMaterial(event, '${item.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveEditCatalogMaterial(event, '${item.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Item Name *</label>
-                    <input type="text" id="mat-edit-name" required value="${item.name || ''}" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="mat-edit-name" required value="${item.name || ''}" class="glass-input" style="width: 100%; font-size: 0.95rem; padding: 8px 12px;">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div>
                         <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Category</label>
-                        <input type="text" value="${item.category}" readonly class="glass-input" style="width: 100%; padding: 8px 10px; opacity: 0.8;">
+                        <input autocomplete="new-password" type="text" value="${item.category}" readonly class="glass-input" style="width: 100%; padding: 8px 10px; opacity: 0.8;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.85rem; color: #10b981; font-weight: 600; margin-bottom: 0.35rem;">Rate (₹) *</label>
-                        <input type="number" step="0.5" id="mat-edit-rate" required value="${item.rate || 0}" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
+                        <input autocomplete="new-password" type="number" step="0.5" id="mat-edit-rate" required value="${item.rate || 0}" class="glass-input" style="width: 100%; padding: 8px 12px; font-weight: 700; color: #10b981;">
                     </div>
                 </div>
 
                 <div>
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 600;">Description</label>
-                    <input type="text" id="mat-edit-desc" value="${item.description || ''}" class="glass-input" style="width: 100%; padding: 8px 12px;">
+                    <input autocomplete="new-password" type="text" id="mat-edit-desc" value="${item.description || ''}" class="glass-input" style="width: 100%; padding: 8px 12px;">
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
@@ -2369,7 +2306,35 @@ window.renderCalcSearchDropdown = (query) => {
         html += dimActionHtml;
     }
 
-    // Saved Files & Quotations section removed per user request
+    // 1. Quoted Windows (Pull Dimensions from Previously Quoted Windows)
+    if (filteredSaved.length > 0) {
+        html += `
+            <div style="padding: 7px 12px; background: #f8fafc; font-size: 0.72rem; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+                <span>📁 Quoted Windows (Pull Dimensions)</span>
+                <span style="font-size: 0.68rem; color: #0284c7; font-weight: 700;">Previous Quotes</span>
+            </div>
+        `;
+        filteredSaved.forEach(it => {
+            const specText = it.specs && it.specs.w && it.specs.h ? `${it.specs.w}×${it.specs.h} ${it.specs.unit || g.unit} (${it.specs.cols} Kalli)` : 'Custom Dimensions';
+            html += `
+                <div 
+                    class="calc-search-dropdown-item"
+                    onclick="window.selectQuotedWindow('${escapeHtmlAttr(it.quoteId)}', ${it.itemIndex})"
+                    style="padding: 9px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
+                >
+                    <div style="max-width: 75%;">
+                        <div style="font-weight: 700; font-size: 0.83rem; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ${escapeHtml(it.name)} <span style="font-size: 0.76rem; color: #0284c7; font-weight: 700;">[${specText}]</span>
+                        </div>
+                        <div style="font-size: 0.71rem; color: #64748b; margin-top: 2px;">
+                            Quote #${escapeHtml(it.quoteId)} • ${escapeHtml(it.customer)}
+                        </div>
+                    </div>
+                    <span style="font-size: 0.69rem; font-weight: 800; color: #0284c7; background: #e0f2fe; padding: 3px 8px; border-radius: 4px; white-space: nowrap;">PULL DIMS</span>
+                </div>
+            `;
+        });
+    }
 
     // Standard Window Types & Presets Section
     if (filteredPresets.length > 0) {
@@ -2476,6 +2441,53 @@ window.applyCustomDimension = (w, h) => {
     if (dd) dd.style.display = 'none';
 
     Store.notify();
+};
+
+window.selectQuotedWindow = (quoteId, itemIndex) => {
+    if (typeof window.snapshotCurrentCalc === 'function') window.snapshotCurrentCalc();
+    const quote = (Store.state.quotations || []).find(q => q.id === quoteId);
+    if (!quote || !quote.items || !quote.items[itemIndex]) return;
+    const it = quote.items[itemIndex];
+    const defUnit = (Store.state.rateCalc?.grid?.unit) || 'cm';
+    const specs = parseWindowSpecs(it, defUnit);
+
+    if (Store.state.rateCalc && Store.state.rateCalc.grid) {
+        const g = Store.state.rateCalc.grid;
+        g.totalW = specs.w;
+        g.totalH = specs.h;
+        g.unit = specs.unit || g.unit;
+        const estCols = specs.cols || Math.max(1, Math.min(6, Math.round(convertUnit(specs.w, g.unit, 'cm') / 50)));
+        g.cols = estCols;
+        const paneW = parseFloat((specs.w / estCols).toFixed(1));
+        g.paneWidths = Array(estCols).fill(paneW);
+        g.panePartitions = Array(estCols).fill(0);
+        g.partitionPos = Array(estCols).fill('top');
+    }
+
+    if (Store.state.quoteStudio && Store.state.quoteStudio.currentWindow) {
+        const cw = Store.state.quoteStudio.currentWindow;
+        cw.totalW = specs.w;
+        cw.totalH = specs.h;
+        cw.unit = specs.unit || cw.unit;
+        const estCols = specs.cols || Math.max(1, Math.min(6, Math.round(convertUnit(specs.w, cw.unit, 'cm') / 50)));
+        cw.cols = estCols;
+        const paneW = parseFloat((specs.w / estCols).toFixed(1));
+        cw.paneWidths = Array(estCols).fill(paneW);
+        cw.panePartitions = Array(estCols).fill(0);
+    }
+
+    window.calcSearchQuery = '';
+    const input = document.getElementById('calc-search-bar');
+    if (input) input.value = '';
+    const clearBtn = document.getElementById('calc-search-clear-btn');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const dd = document.getElementById('calc-search-dropdown');
+    if (dd) dd.style.display = 'none';
+
+    Store.notify();
+    if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast(`Pulled specs from Quote #${quoteId}: ${specs.w}×${specs.h} ${specs.unit || 'cm'} (${specs.cols || 1} Kalli)`);
+    }
 };
 
 window.selectPresetFromSearch = (k) => {
@@ -3100,10 +3112,9 @@ window.armCalcCommand = (cmd, code, title, help) => {
     if (banner) {
         banner.style.display = 'flex';
         const txt = banner.querySelector('.cmd-text');
-        if (txt) txt.innerHTML = `<strong>⚡ ACTIVE COMMAND [${code}]:</strong> ${title} — ${help}`;
-    } else {
-        Store.notify();
+        if (txt) txt.innerHTML = `<strong>⚡ ACTIVE TOOL [${code}]:</strong> ${title} — ${help} <span style="opacity: 0.75; font-size: 0.72rem; margin-left: 6px;">(Sticky: Press Space or Esc to stop)</span>`;
     }
+    Store.notify();
 };
 
 window.disarmCalcCommand = () => {
@@ -3111,7 +3122,180 @@ window.disarmCalcCommand = () => {
     window.calcShortcutSequence = '';
     const banner = document.getElementById('calc-armed-command-banner');
     if (banner) banner.style.display = 'none';
-    else Store.notify();
+    Store.notify();
+};
+
+window.toggleCalcCommand = (cmd, code, title, help) => {
+    if (window.calcArmedCommand && window.calcArmedCommand.code === code) {
+        window.disarmCalcCommand();
+    } else {
+        window.armCalcCommand(cmd, code, title, help);
+    }
+};
+
+// Column / Partition Width Auto-Balance Logic (Audio 2 & Manual Calc Requirements)
+// Keeps Total Width strictly locked and distributes the remaining width equally across the other columns
+window.autoBalancePaneWidths = (paneWidths, changedIndex, newVal, totalW, unit = 'cm') => {
+    const cols = paneWidths ? paneWidths.length : 1;
+    if (cols <= 1) {
+        let val = parseFloat(newVal) || 0;
+        if (val <= 0) val = totalW || 10;
+        return [parseFloat(val.toFixed(1))];
+    }
+
+    let minColW = 1;
+    if (unit === 'mm') minColW = 10;
+    else if (unit === 'inch') minColW = 0.5;
+    else if (unit === 'feet' || unit === 'ft') minColW = 0.1;
+
+    const otherColsCount = cols - 1;
+    const maxAllowed = parseFloat((totalW - (otherColsCount * minColW)).toFixed(1));
+
+    let clampedVal = parseFloat(newVal);
+    if (isNaN(clampedVal) || clampedVal < minColW) {
+        clampedVal = minColW;
+    } else if (clampedVal > maxAllowed) {
+        clampedVal = maxAllowed;
+    }
+    clampedVal = parseFloat(clampedVal.toFixed(1));
+
+    const remainingW = parseFloat((totalW - clampedVal).toFixed(1));
+    const baseEach = Math.floor((remainingW / otherColsCount) * 10) / 10;
+
+    const result = [...paneWidths];
+    result[changedIndex] = clampedVal;
+
+    const otherIndices = [];
+    for (let j = 0; j < cols; j++) {
+        if (j !== changedIndex) otherIndices.push(j);
+    }
+
+    let assignedOtherSum = 0;
+    for (let k = 0; k < otherIndices.length - 1; k++) {
+        const j = otherIndices[k];
+        result[j] = baseEach;
+        assignedOtherSum = parseFloat((assignedOtherSum + baseEach).toFixed(1));
+    }
+    const lastOtherIdx = otherIndices[otherIndices.length - 1];
+    result[lastOtherIdx] = parseFloat((remainingW - assignedOtherSum).toFixed(1));
+
+    return result;
+};
+
+// Targeted Partition & Mullion Removal (PR) Handlers
+window.removeVerticalMullion = (mullionIndex) => {
+    const isStudio = Store.state.calcTab === 'quotes' || (Store.state.calcTab === 'quotation' && Store.state.quoteStudio?.step === 'canvas');
+    const targetObj = isStudio ? Store.state.quoteStudio?.currentWindow : Store.state.rateCalc?.grid;
+    if (!targetObj || !targetObj.cols || targetObj.cols <= 1) return;
+    if (mullionIndex < 0 || mullionIndex >= targetObj.cols - 1) return;
+
+    if (typeof window.snapshotCurrentCalc === 'function') window.snapshotCurrentCalc();
+
+    const colLeft = mullionIndex;
+    const colRight = mullionIndex + 1;
+    const w1 = parseFloat(targetObj.paneWidths[colLeft]) || 0;
+    const w2 = parseFloat(targetObj.paneWidths[colRight]) || 0;
+    const combinedW = parseFloat((w1 + w2).toFixed(1));
+
+    const newWidths = [...targetObj.paneWidths];
+    newWidths.splice(colLeft, 2, combinedW);
+    targetObj.paneWidths = newWidths;
+
+    const newPartitions = [...(targetObj.panePartitions || Array(targetObj.cols).fill(0))];
+    const leftPart = newPartitions[colLeft] || 0;
+    const rightPart = newPartitions[colRight] || 0;
+    const mergedPart = Math.max(leftPart, rightPart);
+    newPartitions.splice(colLeft, 2, mergedPart);
+    targetObj.panePartitions = newPartitions;
+
+    if (targetObj.partitionPos) {
+        const leftPos = targetObj.partitionPos[colLeft] || 'top';
+        const rightPos = targetObj.partitionPos[colRight] || 'top';
+        const newPos = [...targetObj.partitionPos];
+        newPos.splice(colLeft, 2, leftPart >= rightPart ? leftPos : rightPos);
+        targetObj.partitionPos = newPos;
+    }
+
+    if (targetObj.partitionDir) {
+        const leftDir = targetObj.partitionDir[colLeft] || 'horizontal';
+        const rightDir = targetObj.partitionDir[colRight] || 'horizontal';
+        const newDir = [...targetObj.partitionDir];
+        newDir.splice(colLeft, 2, leftPart >= rightPart ? leftDir : rightDir);
+        targetObj.partitionDir = newDir;
+    }
+
+    const remapSubMap = (subMap) => {
+        if (!subMap) return;
+        const newMap = {};
+        for (const key of Object.keys(subMap)) {
+            const parts = key.split('_');
+            const pIdx = parseInt(parts[0]);
+            const sIdx = parts[1];
+            if (pIdx < colLeft) {
+                newMap[key] = subMap[key];
+            } else if (pIdx === colLeft) {
+                newMap[`${colLeft}_${sIdx}`] = subMap[key];
+            } else if (pIdx === colRight) {
+                if (newMap[`${colLeft}_${sIdx}`] === undefined) {
+                    newMap[`${colLeft}_${sIdx}`] = subMap[key];
+                }
+            } else if (pIdx > colRight) {
+                newMap[`${pIdx - 1}_${sIdx}`] = subMap[key];
+            }
+        }
+        return newMap;
+    };
+
+    targetObj.subPartitions = remapSubMap(targetObj.subPartitions);
+    targetObj.subOrientations = remapSubMap(targetObj.subOrientations);
+    targetObj.subTubeCounts = remapSubMap(targetObj.subTubeCounts);
+
+    targetObj.cols = targetObj.cols - 1;
+    if (targetObj.activePaneIndex !== undefined && targetObj.activePaneIndex >= targetObj.cols) {
+        targetObj.activePaneIndex = targetObj.cols - 1;
+    }
+
+    window.showStudioToast?.(`Merged Column ${colLeft + 1} and Column ${colRight + 1} (${combinedW} ${targetObj.unit || 'cm'})`);
+    Store.notify();
+};
+
+window.removeHorizontalPartitionDivider = (paneIndex, dividerIndex) => {
+    const isStudio = Store.state.calcTab === 'quotes' || (Store.state.calcTab === 'quotation' && Store.state.quoteStudio?.step === 'canvas');
+    const targetObj = isStudio ? Store.state.quoteStudio?.currentWindow : Store.state.rateCalc?.grid;
+    if (!targetObj) return;
+
+    if (typeof window.snapshotCurrentCalc === 'function') window.snapshotCurrentCalc();
+
+    const curParts = (targetObj.panePartitions && targetObj.panePartitions[paneIndex]) || 0;
+    if (curParts <= 1) {
+        targetObj.panePartitions[paneIndex] = 0;
+        if (targetObj.partitionPos) targetObj.partitionPos[paneIndex] = 'top';
+        if (targetObj.partitionDir) targetObj.partitionDir[paneIndex] = 'horizontal';
+        if (targetObj.partitionHeights) delete targetObj.partitionHeights[paneIndex];
+        if (targetObj.subPartitions) {
+            delete targetObj.subPartitions[`${paneIndex}_0`];
+            delete targetObj.subPartitions[`${paneIndex}_1`];
+        }
+    } else {
+        targetObj.panePartitions[paneIndex] = curParts - 1;
+        if (targetObj.partitionHeights) delete targetObj.partitionHeights[paneIndex];
+    }
+
+    window.showStudioToast?.(`Removed partition divider from Column ${paneIndex + 1}`);
+    Store.notify();
+};
+
+window.removeVerticalSubDivider = (paneIndex, subIndex) => {
+    const isStudio = Store.state.calcTab === 'quotes' || (Store.state.calcTab === 'quotation' && Store.state.quoteStudio?.step === 'canvas');
+    const targetObj = isStudio ? Store.state.quoteStudio?.currentWindow : Store.state.rateCalc?.grid;
+    if (!targetObj || !targetObj.subPartitions) return;
+
+    if (typeof window.snapshotCurrentCalc === 'function') window.snapshotCurrentCalc();
+    const key = `${paneIndex}_${subIndex}`;
+    delete targetObj.subPartitions[key];
+
+    window.showStudioToast?.(`Removed vertical sub-divider from Column ${paneIndex + 1}`);
+    Store.notify();
 };
 
 window.updateLaborRate = (key, val) => {
@@ -3314,7 +3498,7 @@ window.openFabricationRatesModal = () => {
                 <button onclick="document.getElementById('fabrication-rates-modal').remove()" style="background: none; border: none; color: #888; cursor: pointer; padding: 4px;"><i data-lucide="x"></i></button>
             </div>
 
-            <form onsubmit="window.saveFabricationRatesModal(event)" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <form autocomplete="off" onsubmit="window.saveFabricationRatesModal(event)" style="display: flex; flex-direction: column; gap: 1.25rem;">
                 
                 <!-- Section 1: Material Rates -->
                 <div>
@@ -3324,27 +3508,27 @@ window.openFabricationRatesModal = () => {
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Profile Price (₹ / kg)</label>
-                            <input type="number" step="1" id="m-prof-rate" value="${fr.profileKgRate ?? 180}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="1" id="m-prof-rate" value="${fr.profileKgRate ?? 180}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Pipe Price (₹ / meter)</label>
-                            <input type="number" step="1" id="m-pipe-rate" value="${fr.pipeMeterRate ?? 95}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="1" id="m-pipe-rate" value="${fr.pipeMeterRate ?? 95}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Hole Punching Charge (₹ / hole)</label>
-                            <input type="number" step="0.5" id="m-hole-rate" value="${fr.holePunchRate ?? 5}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="0.5" id="m-hole-rate" value="${fr.holePunchRate ?? 5}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Unit Hinge Rate (₹ / pcs)</label>
-                            <input type="number" step="1" id="m-hinge-rate" value="${fr.unitHingeRate ?? 85}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="1" id="m-hinge-rate" value="${fr.unitHingeRate ?? 85}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Paint Baseline Cost (₹ per 0.70 m²)</label>
-                            <input type="number" step="5" id="m-paint-base" value="${fr.paintBaselineCost ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="5" id="m-paint-base" value="${fr.paintBaselineCost ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Unit Weight Ratio (kg / meter)</label>
-                            <input type="number" step="0.001" id="m-weight-ratio" value="${fr.unitWeightRatioKgPerMeter ?? 2.9167}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="0.001" id="m-weight-ratio" value="${fr.unitWeightRatioKgPerMeter ?? 2.9167}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                     </div>
                 </div>
@@ -3357,19 +3541,19 @@ window.openFabricationRatesModal = () => {
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Base Single-Panel Assembly (₹)</label>
-                            <input type="number" step="10" id="m-lab-base" value="${lt.baseAssembly ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="10" id="m-lab-base" value="${lt.baseAssembly ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Opening Shutter Fabrication (₹/panel)</label>
-                            <input type="number" step="10" id="m-lab-shutter" value="${lt.shutterFabrication ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="10" id="m-lab-shutter" value="${lt.shutterFabrication ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Partition Insertion Charge (₹/partition)</label>
-                            <input type="number" step="5" id="m-lab-part" value="${lt.partitionCharge ?? 50}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="5" id="m-lab-part" value="${lt.partitionCharge ?? 50}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                         <div>
                             <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 4px; font-weight: 600;">Cutting & Material Handling Surcharge (₹)</label>
-                            <input type="number" step="10" id="m-lab-cut" value="${lt.cuttingHandlingSurcharge ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
+                            <input autocomplete="new-password" type="number" step="10" id="m-lab-cut" value="${lt.cuttingHandlingSurcharge ?? 150}" class="glass-input" style="width: 100%; padding: 6px 10px; font-weight: 700;">
                         </div>
                     </div>
                 </div>
@@ -3707,6 +3891,8 @@ window.handleSubPaneClick = (paneIndex, subIndex = 0) => {
             targetObj.panePartitions[paneIndex] = 1;
             targetObj.partitionDir[paneIndex] = 'horizontal';
             targetObj.partitionPos[paneIndex] = 'top';
+            if (!targetObj.partitionHeights) targetObj.partitionHeights = {};
+            targetObj.partitionHeights[paneIndex] = 40;
             if (targetObj.partitionHeights) delete targetObj.partitionHeights[paneIndex];
             window.showStudioToast(`Top partition applied to Pane ${paneIndex + 1}`);
         } else if (cmd === 'PARTITION_MIDDLE') {
@@ -3724,6 +3910,9 @@ window.handleSubPaneClick = (paneIndex, subIndex = 0) => {
             targetObj.panePartitions[paneIndex] = 1;
             targetObj.partitionDir[paneIndex] = 'horizontal';
             targetObj.partitionPos[paneIndex] = 'bottom';
+            if (!targetObj.partitionHeights) targetObj.partitionHeights = {};
+            const curH = targetObj.totalH || 140;
+            targetObj.partitionHeights[paneIndex] = Math.max(10, curH - 40);
             window.showStudioToast(`Bottom partition applied to Pane ${paneIndex + 1}`);
         } else if (cmd === 'PARTITION_VERTICAL') {
             if ((targetObj.panePartitions?.[paneIndex] || 0) > 0 && targetObj.partitionDir?.[paneIndex] === 'horizontal') {
@@ -3758,15 +3947,21 @@ window.handleSubPaneClick = (paneIndex, subIndex = 0) => {
             const subLabel = (targetObj.panePartitions?.[paneIndex] || 0) > 0 ? (subIndex === 0 ? 'Top Opening' : 'Main Opening') : '';
             window.showStudioToast(`Pipes removed from Pane ${paneIndex + 1} ${subLabel}`);
         } else if (cmd === 'REMOVE_PARTITION') {
-            if (targetObj.panePartitions) targetObj.panePartitions[paneIndex] = 0;
-            if (targetObj.partitionPos) targetObj.partitionPos[paneIndex] = 'top';
-            if (targetObj.partitionDir) targetObj.partitionDir[paneIndex] = 'horizontal';
-            if (targetObj.partitionHeights) delete targetObj.partitionHeights[paneIndex];
-            if (targetObj.subPartitions) {
-                delete targetObj.subPartitions[`${paneIndex}_0`];
-                delete targetObj.subPartitions[`${paneIndex}_1`];
+            if ((targetObj.panePartitions?.[paneIndex] || 0) > 0) {
+                if (targetObj.panePartitions) targetObj.panePartitions[paneIndex] = 0;
+                if (targetObj.partitionPos) targetObj.partitionPos[paneIndex] = 'top';
+                if (targetObj.partitionDir) targetObj.partitionDir[paneIndex] = 'horizontal';
+                if (targetObj.partitionHeights) delete targetObj.partitionHeights[paneIndex];
+                if (targetObj.subPartitions) {
+                    delete targetObj.subPartitions[`${paneIndex}_0`];
+                    delete targetObj.subPartitions[`${paneIndex}_1`];
+                }
+                window.showStudioToast(`Partition removed from Column ${paneIndex + 1}`);
+            } else if (targetObj.cols > 1) {
+                const mIdx = (paneIndex === targetObj.cols - 1) ? (paneIndex - 1) : paneIndex;
+                window.removeVerticalMullion(mIdx);
+                return;
             }
-            window.showStudioToast(`Partition removed from Pane ${paneIndex + 1}`);
         } else if (cmd === 'RESET_PIPES') {
             const key = `${paneIndex}_${subIndex}`;
             if (targetObj.subOrientations) delete targetObj.subOrientations[key];
@@ -3775,7 +3970,8 @@ window.handleSubPaneClick = (paneIndex, subIndex = 0) => {
             window.showStudioToast(`Pipes reset to default in Pane ${paneIndex + 1}`);
         }
 
-        window.disarmCalcCommand();
+        // Continuous Tool Activation: shortcuts remain active after each pane action instead of auto-disabling.
+        // Deactivate via Esc, Spacebar, or clicking the active button in the toolbar.
         Store.notify();
         return;
     }
@@ -3939,13 +4135,15 @@ function renderManualCalc(state) {
 
         const rc = state.rateCalc;
         if (!rc.materials) rc.materials = {};
-        if (rc.materials.frame === undefined) rc.materials.frame = 'prof_box';
-        if (rc.materials.pipe === undefined || rc.materials.pipe === 'tube_sq_1x1') rc.materials.pipe = 'tube_sq_20x20';
-        if (rc.materials.panel === undefined) rc.materials.panel = 'glass_5mm_clear';
-        if (rc.materials.hinge === undefined) rc.materials.hinge = 'hinge_ss_4in';
-        if (rc.materials.paint === undefined) rc.materials.paint = 'paint_epoxy_black';
-        if (rc.materials.hook === undefined) rc.materials.hook = 'hook_stay_8in';
-        if (rc.materials.lock === undefined) rc.materials.lock = 'lock_cockspur';
+        if (rc.materials.frame === undefined) rc.materials.frame = 'none';
+        if (rc.materials.pipe === undefined || rc.materials.pipe === 'tube_sq_1x1' || rc.materials.pipe === 'tube_sq_20x20') rc.materials.pipe = 'none';
+        if (rc.materials.panel === undefined || rc.materials.panel === 'panel_2x2_4') rc.materials.panel = 'none';
+        if (rc.materials.hinge === undefined || rc.materials.hinge === 'hinge_standard') rc.materials.hinge = 'none';
+        if (rc.materials.paint === undefined || rc.materials.paint === 'paint_sty') rc.materials.paint = 'none';
+        if (rc.materials.hook === undefined || rc.materials.hook === 'hook_standard') rc.materials.hook = 'none';
+        if (rc.materials.lock === undefined || rc.materials.lock === 'lock_standard') rc.materials.lock = 'none';
+        if (rc.includePanel === undefined) rc.includePanel = false;
+        if (rc.paintComplexity === undefined) rc.paintComplexity = 'standard';
 
         if (!rc.grid) rc.grid = {};
         if (!rc.grid.cols) rc.grid.cols = 1;
@@ -4000,20 +4198,20 @@ function renderManualCalc(state) {
                 let activeIdx = targetObj.activePaneIndex !== undefined ? targetObj.activePaneIndex : 0;
                 if (activeIdx >= cols) activeIdx = 0;
 
-                // Handle Escape to disarm command or close popovers
-                if (key === 'escape') {
+                // Handle Escape or Spacebar to disarm sticky command or close popovers
+                if (key === 'escape' || key === ' ' || e.code === 'Space') {
                     if (window.calcArmedCommand) {
                         e.preventDefault();
                         window.disarmCalcCommand();
                         return;
                     }
-                    if (typeof window.closePartitionPosDropdown === 'function') {
+                    if (key === 'escape' && typeof window.closePartitionPosDropdown === 'function') {
                         window.closePartitionPosDropdown();
                     }
                     return;
                 }
 
-                // Append to sequence buffer (Audios 1, 3, 4, 6: PT, PM, PB, R, PN, PPN, NP)
+                // Append to sequence buffer (Audios 1, 3, 4, 6: PT, PM, PB, PV, PR, R, PN, PPN, NP)
                 window.calcShortcutSequence = (window.calcShortcutSequence || '') + key;
                 clearTimeout(window.calcShortcutTimer);
                 window.calcShortcutTimer = setTimeout(() => {
@@ -4022,71 +4220,53 @@ function renderManualCalc(state) {
 
                 const seq = window.calcShortcutSequence;
 
-                // PT: Partition Top (Arms command, then click pane to apply)
+                // PT: Partition Top (Sticky mode: applies continuously until Space / Esc)
                 if (seq.endsWith('pt')) {
                     e.preventDefault();
-                    window.armCalcCommand('PARTITION_TOP', 'PT', 'Top Partition', 'Click any pane to apply Top Partition');
+                    window.toggleCalcCommand('PARTITION_TOP', 'PT', 'Top Partition', 'Click any pane to apply Top Partition; Space/Esc to stop');
                     return;
                 }
 
-                // PM: Partition Middle (Arms command, then click pane to apply)
+                // PM: Partition Middle (Sticky mode)
                 if (seq.endsWith('pm')) {
                     e.preventDefault();
-                    window.armCalcCommand('PARTITION_MIDDLE', 'PM', 'Middle Partition', 'Click any pane to apply Middle Partition');
+                    window.toggleCalcCommand('PARTITION_MIDDLE', 'PM', 'Middle Partition', 'Click any pane to apply Middle Partition; Space/Esc to stop');
                     return;
                 }
 
-                // PB: Partition Bottom (Arms command, then click pane to apply)
+                // PB: Partition Bottom (Sticky mode)
                 if (seq.endsWith('pb')) {
                     e.preventDefault();
-                    window.armCalcCommand('PARTITION_BOTTOM', 'PB', 'Bottom Partition', 'Click any pane to apply Bottom Partition');
+                    window.toggleCalcCommand('PARTITION_BOTTOM', 'PB', 'Bottom Partition', 'Click any pane to apply Bottom Partition; Space/Esc to stop');
                     return;
                 }
 
-                // PV: Partition Vertical (Audio 2: arms command, then click pane to apply)
+                // PV: Partition Vertical (Sticky mode)
                 if (seq.endsWith('pv')) {
                     e.preventDefault();
-                    window.armCalcCommand('PARTITION_VERTICAL', 'PV', 'Vertical Partition', 'Click any pane to apply Vertical Partition');
-                    return;
-                }
-
-                // PV: Partition Vertical (Audio 2: arms command, then click pane to apply)
-                if (seq.endsWith('pv')) {
-                    e.preventDefault();
-                    window.armCalcCommand('PARTITION_VERTICAL', 'PV', 'Vertical Partition', 'Click any pane to apply Vertical Partition');
-                    return;
-                }
-
-                // PV: Partition Vertical (Audio 2: arms command, then click pane to apply)
-                if (seq.endsWith('pv')) {
-                    e.preventDefault();
-                    window.armCalcCommand('PARTITION_VERTICAL', 'PV', 'Vertical Partition', 'Click any pane to apply Vertical Partition');
+                    window.toggleCalcCommand('PARTITION_VERTICAL', 'PV', 'Vertical Partition', 'Click any pane to apply Vertical Partition; Space/Esc to stop');
                     return;
                 }
 
                 // PK: Partition Quarter (25%)
                 if (seq.endsWith('pk')) {
                     e.preventDefault();
-                    window.armCalcCommand('PARTITION_QUARTER', 'PK', 'Quarter Partition (25%)', 'Click any pane to apply Quarter Partition');
+                    window.toggleCalcCommand('PARTITION_QUARTER', 'PK', 'Quarter Partition (25%)', 'Click any pane to apply Quarter Partition; Space/Esc to stop');
                     return;
                 }
 
-                // PR / RM: Partition Remove (Audio: Remove partition from active pane or arm remove)
+                // PR / RM: Partition & Mullion Removal (Sticky mode: hover highlights in red)
                 if (seq.endsWith('pr') || seq.endsWith('rm')) {
                     e.preventDefault();
                     window.calcShortcutSequence = '';
-                    if (targetObj.activePaneIndex !== undefined && (targetObj.panePartitions?.[targetObj.activePaneIndex] || 0) > 0) {
-                        window.removePanePartition(targetObj.activePaneIndex);
-                        return;
-                    }
-                    window.armCalcCommand('REMOVE_PARTITION', 'PR', 'Remove Partition', 'Click any pane to remove its partition');
+                    window.toggleCalcCommand('REMOVE_PARTITION', 'PR', 'Remove Partition / Merge Columns', 'Hover over any partition line or vertical mullion in red to remove/merge; Space/Esc to stop', true);
                     return;
                 }
 
-                // PPN: Per-Pane Pipe Number (Arms command, then click pane to input pipe count)
+                // PPN: Per-Pane Pipe Number
                 if (seq.endsWith('ppn')) {
                     e.preventDefault();
-                    window.armCalcCommand('SET_PANE_PIPES', 'PPN', 'Set Pane Pipe Count', 'Click a pane to enter pipe count');
+                    window.toggleCalcCommand('SET_PANE_PIPES', 'PPN', 'Set Pane Pipe Count', 'Click a pane to enter pipe count; Space/Esc to stop');
                     return;
                 }
 
@@ -4098,21 +4278,21 @@ function renderManualCalc(state) {
                     return;
                 }
 
-                // NP: Remove Pipes from pane (Arms command, then click pane to remove pipes)
+                // NP: Remove Pipes from pane
                 if (seq.endsWith('np')) {
                     e.preventDefault();
-                    window.armCalcCommand('REMOVE_PIPES', 'NP', 'Remove Pipes', 'Click a pane to remove all pipes');
+                    window.toggleCalcCommand('REMOVE_PIPES', 'NP', 'Remove Pipes', 'Click a pane to remove all pipes; Space/Esc to stop');
                     return;
                 }
 
                 // R: Rotate grill pipes orientation in pane or sub-section
                 if (key === 'r') {
                     e.preventDefault();
-                    if (targetObj.activePaneIndex !== undefined && targetObj.activeSubIndex !== undefined) {
+                    if (targetObj.activePaneIndex !== undefined && targetObj.activeSubIndex !== undefined && !window.calcArmedCommand) {
                         window.toggleSubGrillOrientation(targetObj.activePaneIndex, targetObj.activeSubIndex);
                         return;
                     }
-                    window.armCalcCommand('ROTATE_GRILL', 'R', 'Rotate Grill Pipes', 'Click any opening to rotate pipes (Horizontal ⮂ Vertical)');
+                    window.toggleCalcCommand('ROTATE_GRILL', 'R', 'Rotate Grill Pipes', 'Click any opening to rotate pipes (Horizontal ⮂ Vertical); Space/Esc to stop');
                     return;
                 }
 
@@ -4168,13 +4348,13 @@ function renderManualCalc(state) {
             Store.state.rateCalc = {
                 category: 'Window',
                 materials: {
-                    frame: 'prof_box',
-                    pipe: 'tube_sq_1x1',
-                    panel: 'glass_5mm_clear',
-                    hinge: 'hinge_ss_4in',
-                    paint: 'paint_epoxy_black',
-                    hook: 'hook_stay_8in',
-                    lock: 'lock_cockspur'
+                    frame: 'none',
+                    pipe: 'none',
+                    panel: 'none',
+                    hinge: 'none',
+                    paint: 'none',
+                    hook: 'none',
+                    lock: 'none'
                 },
                 grid: {
                     cols: 1, // Reset to 1 Kalli
@@ -4215,12 +4395,6 @@ function renderManualCalc(state) {
         if (!g.partitionDir || g.partitionDir.length !== g.cols) {
             g.partitionDir = Array(g.cols).fill('horizontal');
         }
-        if (!g.partitionDir || g.partitionDir.length !== g.cols) {
-            g.partitionDir = Array(g.cols).fill('horizontal');
-        }
-        if (!g.partitionDir || g.partitionDir.length !== g.cols) {
-            g.partitionDir = Array(g.cols).fill('horizontal');
-        }
 
         // Units & Dimensions Normalization
         const w_mm = convertUnit(g.totalW, g.unit, 'mm');
@@ -4231,24 +4405,23 @@ function renderManualCalc(state) {
         const outerPerimeterFt = 2 * (w_ft + h_ft);
 
         // Material Lookups from Material Catalog with '-- None (Not Included) --' support
-        const getCatItem = (catKey, defaultId) => {
+        const getCatItem = (catKey) => {
             const selId = rc.materials?.[catKey];
-            if (selId === 'none' || selId === '' || selId === false) {
+            if (!selId || selId === 'none' || selId === false) {
                 return { id: 'none', name: 'None (Not Included)', rate: 0, weightFactor: 0, isNone: true };
             }
             const found = catalog.find(m => m.id === selId || m.name === selId);
             if (found) return found;
-            return catalog.find(m => (m.category || '').toLowerCase() === catKey.toLowerCase()) ||
-                   { id: defaultId, name: 'Standard ' + catKey, rate: 0, weightFactor: 0 };
+            return { id: 'none', name: 'None (Not Included)', rate: 0, weightFactor: 0, isNone: true };
         };
 
-        const frameItem = getCatItem('frame', 'prof_box');
-        const pipeItem = getCatItem('pipe', 'tube_sq_1x1');
-        const panelItem = getCatItem('panel', 'glass_5mm_clear');
-        const hingeItem = getCatItem('hinge', 'hinge_ss_4in');
-        const paintItem = getCatItem('paint', 'paint_epoxy_black');
-        const hookItem = getCatItem('hook', 'hook_stay_8in');
-        const lockItem = getCatItem('lock', 'lock_cockspur');
+        const frameItem = getCatItem('frame');
+        const pipeItem = getCatItem('pipe');
+        const panelItem = (rc.includePanel === false) ? { id: 'none', name: 'None (Excluded)', rate: 0, weightFactor: 0, isNone: true } : getCatItem('panel');
+        const hingeItem = getCatItem('hinge');
+        const paintItem = getCatItem('paint');
+        const hookItem = getCatItem('hook');
+        const lockItem = getCatItem('lock');
 
         // Pipe & Security Grill Tubes Calculation Setup
         // Ensure arrays for orientations and custom counts
@@ -4348,67 +4521,159 @@ function renderManualCalc(state) {
             partitions: totalPartitions,
             panePartitions: g.panePartitions,
             shuttersCount: g.cols,
+            unitWeightRatio: (frameItem && !frameItem.isNone) ? (frameItem.weightFactor || 0) : 0,
+            profileKgRate: (frameItem && !frameItem.isNone) ? (frameItem.rate || 0) : 0,
+            pipeMeterRate: (pipeItem && !pipeItem.isNone) ? (pipeItem.rate || 0) : 0,
+            unitHingeRate: (hingeItem && !hingeItem.isNone) ? (hingeItem.rate || 0) : 0,
+            paintBaselineCost: (paintItem && !paintItem.isNone) ? (paintItem.rate || 0) : 0,
             panelRate: (panelItem && !panelItem.isNone) ? (panelItem.rate || 0) : 0,
-            profitMarginPercent: p.profitMarginPercent !== undefined ? p.profitMarginPercent : 15
+            profitMarginPercent: p.profitMarginPercent !== undefined ? p.profitMarginPercent : 0
         });
 
         // Frame Section & Material Breakdown Calculation Variables (Dynamic Engineering Formulas)
-        if (p.laborCharge === undefined) p.laborCharge = 800;
-        if (p.profitMarginPercent === undefined) p.profitMarginPercent = 15;
+        if (p.laborCharge === undefined) p.laborCharge = 0;
+        if (p.profitMarginPercent === undefined) p.profitMarginPercent = 0;
 
-        // Material 1: Frame / Profile
-        const frameLenFt = frameItem.isNone ? 0 : outerPerimeterFt;
-        const frameWeightKg = frameItem.isNone ? 0 : (frameLenFt * (frameItem.weightFactor || 1.45));
-        const frameSubtotal = frameItem.isNone ? 0 : (frameWeightKg * (frameItem.rate || 180));
+        // Pipe 2-Step Cascading Select Handlers
+        const allPipes = catalog.filter(m => {
+            const c = (m.category || '').toLowerCase();
+            return c === 'pipe' || c === 'pipes' || c === 'tube';
+        });
+        const pipeSizes = [...new Set(allPipes.map(p => p.pipeSize || p.name).filter(Boolean))];
+        const currentPipeSize = (rc.materials?.pipe === 'none' || !pipeItem || pipeItem.isNone) ? '' : (pipeItem?.pipeSize || '');
+        const availableFinishes = currentPipeSize ? allPipes.filter(p => (p.pipeSize || p.name) === currentPipeSize) : [];
+        const currentPipeFinish = (rc.materials?.pipe === 'none' || !pipeItem || pipeItem.isNone) ? '' : (pipeItem?.pipeMaterial || availableFinishes[0]?.pipeMaterial || '');
 
-        // Material 2: Pipe (Mullions & Partitions)
-        partitionLenFt = 0;
-        totalPartitionDividers = 0;
-        if (!pipeItem.isNone) {
-            for (let i = 0; i < g.cols; i++) {
-                const parts = g.panePartitions?.[i] || 0;
-                if (parts > 0) {
-                    totalPartitionDividers += parts;
-                    const pw_mm = convertUnit(g.paneWidths?.[i] || (g.totalW / g.cols), g.unit, 'mm');
-                    partitionLenFt += parts * ((pw_mm / 25.4) / 12);
+        window.updatePipeSize = (newSize) => {
+            snapshotCalc();
+            if (newSize === 'none' || !newSize) {
+                rc.materials.pipe = 'none';
+            } else {
+                const matches = allPipes.filter(p => (p.pipeSize || p.name) === newSize);
+                const sameFinish = matches.find(p => p.pipeMaterial === currentPipeFinish);
+                rc.materials.pipe = (sameFinish || matches[0])?.id || 'none';
+            }
+            Store.notify();
+        };
+
+        window.updatePipeFinish = (newFinish) => {
+            snapshotCalc();
+            if (newFinish === 'none' || !newFinish) {
+                rc.materials.pipe = 'none';
+            } else {
+                const match = allPipes.find(p => (p.pipeSize || p.name) === currentPipeSize && p.pipeMaterial === newFinish);
+                if (match) {
+                    rc.materials.pipe = match.id;
                 }
             }
-        }
-        const pipeLenFt = pipeItem.isNone ? 0 : (((g.cols - 1) * h_ft) + partitionLenFt);
-        const pipeWeightKg = pipeItem.isNone ? 0 : (pipeLenFt * (pipeItem.weightFactor || 1.15));
-        const pipeSubtotal = pipeItem.isNone ? 0 : (pipeWeightKg * (pipeItem.rate || 95));
+            Store.notify();
+        };
 
-        // Material 3: Panel
-        const panelAreaSqFt = panelItem.isNone ? 0 : areaSqFt;
-        const panelWeightKg = panelItem.isNone ? 0 : (panelAreaSqFt * (panelItem.weightFactor || 1.15));
-        const panelSubtotal = panelItem.isNone ? 0 : (panelAreaSqFt * (panelItem.rate || 55));
+        // Panel Toggle & Selection Handlers
+        window.togglePanelInclude = () => {
+            snapshotCalc();
+            rc.includePanel = !(rc.includePanel !== false);
+            if (!rc.includePanel) {
+                if (rc.materials.panel && rc.materials.panel !== 'none') {
+                    rc.savedPanelId = rc.materials.panel;
+                }
+                rc.materials.panel = 'none';
+            } else {
+                rc.materials.panel = rc.savedPanelId || 'panel_2x2_4';
+            }
+            Store.notify();
+        };
 
-        // Material 4: Hinges
-        const hingeQty = hingeItem.isNone ? 0 : Math.max(2, g.cols * 2);
-        const hingeWeightKg = hingeItem.isNone ? 0 : (hingeQty * (hingeItem.weightFactor || 0.18));
-        const hingeSubtotal = hingeItem.isNone ? 0 : (hingeQty * (hingeItem.rate || 85));
+        window.updatePanelSelection = (val) => {
+            snapshotCalc();
+            if (val === 'none') {
+                rc.includePanel = false;
+                rc.materials.panel = 'none';
+            } else {
+                rc.includePanel = true;
+                rc.materials.panel = val;
+            }
+            Store.notify();
+        };
 
-        // Material 5: Paint
-        const surfaceAreaFt2 = paintItem.isNone ? 0 : ((frameLenFt + pipeLenFt) * 0.45);
-        const paintLtr = paintItem.isNone ? 0 : Math.max(0.5, parseFloat((surfaceAreaFt2 / (paintItem.coverage || 12)).toFixed(2)));
-        const paintSubtotal = paintItem.isNone ? 0 : (paintLtr * (paintItem.rate || 480));
+        // Paint Complexity Handler
+        window.updatePaintComplexity = (val) => {
+            snapshotCalc();
+            rc.paintComplexity = val;
+            Store.notify();
+        };
 
-        // Material 6: Hook & Rubber
-        const hookQty = hookItem.isNone ? 0 : Math.max(1, Math.min(g.cols, 2));
-        const hookWeightKg = hookItem.isNone ? 0 : (hookQty * (hookItem.weightFactor || 0.20));
-        const hookSubtotal = hookItem.isNone ? 0 : (hookQty * (hookItem.rate || 75));
+        // Engineering Formulas & Itemized Cost Engine
+        const w_m = Number((convertUnit(g.totalW, g.unit, 'm')).toFixed(3));
+        const h_m = Number((convertUnit(g.totalH, g.unit, 'm')).toFixed(3));
+        const w_cm = Number((convertUnit(g.totalW, g.unit, 'cm')).toFixed(1));
+        const h_cm = Number((convertUnit(g.totalH, g.unit, 'cm')).toFixed(1));
+        const area_sqm = Number((w_m * h_m).toFixed(3));
 
-        // Material 7: Lock & Accessories
-        const lockQty = lockItem.isNone ? 0 : Math.max(1, Math.min(g.cols, 2));
-        const lockWeightKg = lockItem.isNone ? 0 : (lockQty * (lockItem.weightFactor || 0.25));
-        const lockSubtotal = lockItem.isNone ? 0 : (lockQty * (lockItem.rate || 160));
+        // 1. Outer Frame & Center Mullions (Profile)
+        const outerPerimeterM = Number((2 * (w_m + h_m)).toFixed(2));
+        const mullionCount = Math.max(0, g.cols - 1);
+        const mullionLengthM = Number((mullionCount * h_m).toFixed(2));
+        const transomLengthM = Number((totalPartitionDividers * (w_m / g.cols)).toFixed(2));
+        const totalProfileLengthM = Number((outerPerimeterM + mullionLengthM + transomLengthM).toFixed(2));
+        const profileKgPerM = frameItem.isNone ? 0 : (frameItem.weightFactor || 0);
+        const frameWeightKg = frameItem.isNone ? 0 : Number((totalProfileLengthM * profileKgPerM).toFixed(2));
+        const profileRate = frameItem.isNone ? 0 : (frameItem.rate || 0);
+        const frameSubtotal = frameItem.isNone ? 0 : Math.round(frameWeightKg * profileRate);
 
-        const totalMaterialCost = frameSubtotal + pipeSubtotal + panelSubtotal + hingeSubtotal + paintSubtotal + hookSubtotal + lockSubtotal;
-        const laborCharges = parseFloat(p.laborCharge ?? 800) || 0;
-        const profitMarginPercent = parseFloat(p.profitMarginPercent ?? 15) || 0;
+        // 2. Pipe / Grill: Total Pipes * Width = Total Length in meters
+        const grillPipesCount = (g.paneTubeCounts && g.paneTubeCounts[0] !== null) ? g.paneTubeCounts[0] : Math.max(1, Math.round(h_cm / 12.7));
+        const totalPipeLengthM = Number((grillPipesCount * w_m).toFixed(2));
+        const pipeKgPerM = pipeItem.isNone ? 0 : (pipeItem.weightFactor ? (pipeItem.weightFactor * 0.5568) : 0.5291);
+        const pipeWeightKg = pipeItem.isNone ? 0 : Number((totalPipeLengthM * pipeKgPerM).toFixed(2));
+        const pipeRate = pipeItem.isNone ? 0 : (pipeItem.rate || 0);
+        const pipeSubtotal = pipeItem.isNone ? 0 : Math.round(pipeWeightKg * pipeRate);
+
+        // 3. Panel: If included, individual column area & dimensions
+        const isPanelIncluded = rc.includePanel !== false && !panelItem.isNone;
+        const colWidthCm = Math.round(w_cm / g.cols);
+        const colHeightCm = Math.round(h_cm);
+        const panelWeightKg = isPanelIncluded ? Number((area_sqm * (panelItem.weightFactor || 0)).toFixed(2)) : 0;
+        const panelRate = isPanelIncluded ? (panelItem.rate || 0) : 0;
+        const panelSubtotal = isPanelIncluded ? Math.round(panelWeightKg * panelRate) : 0;
+        const panelSpecText = isPanelIncluded ? `${panelItem.name} (${g.cols} panels of ${colWidthCm}×${colHeightCm} cm)` : '-- None (Excluded) --';
+
+        // 4. Hinges: 3 hinges per column/shutter
+        const hingeQty = hingeItem.isNone ? 0 : (g.cols * 3);
+        const hingeWeightKg = hingeItem.isNone ? 0 : Number((hingeQty * (hingeItem.weightFactor || 0.12)).toFixed(2));
+        const hingeRate = hingeItem.isNone ? 0 : (hingeItem.rate || 0);
+        const hingeSubtotal = hingeItem.isNone ? 0 : Math.round(hingeQty * hingeRate);
+
+        // 5. Paint & Thinner: Liters per column based on design complexity
+        const complexity = rc.paintComplexity || 'standard';
+        const litersPerCol = complexity === 'plain' ? 0.35 : (complexity === 'decorative' ? 0.55 : 0.42);
+        const paintLiters = paintItem.isNone ? 0 : Number((g.cols * litersPerCol * (h_cm / 140)).toFixed(2));
+        const paintRate = paintItem.isNone ? 0 : (paintItem.rate || 0);
+        const paintSubtotal = paintItem.isNone ? 0 : Math.round(paintLiters * (paintRate || 250));
+
+        // 6. Hook & Rubber: 2 hooks per column/shutter
+        const hookQty = hookItem.isNone ? 0 : Math.max(2, Math.min(6, g.cols * 2));
+        const hookWeightKg = hookItem.isNone ? 0 : Number((hookQty * (hookItem.weightFactor || 0.20)).toFixed(2));
+        const hookRate = hookItem.isNone ? 0 : (hookItem.rate || 0);
+        const hookSubtotal = hookItem.isNone ? 0 : Math.round(hookQty * hookRate);
+
+        // 7. Lock & Accessories: 2 locks
+        const lockQty = lockItem.isNone ? 0 : 2;
+        const lockWeightKg = lockItem.isNone ? 0 : Number((lockQty * (lockItem.weightFactor || 0.25)).toFixed(2));
+        const lockRate = lockItem.isNone ? 0 : (lockItem.rate || 0);
+        const lockSubtotal = lockItem.isNone ? 0 : Math.round(lockQty * lockRate);
+
+        // Fabrication Hardware & Punching Consumables
+        const allMaterialsNone = frameItem.isNone && pipeItem.isNone && !isPanelIncluded && hingeItem.isNone && paintItem.isNone && hookItem.isNone && lockItem.isNone;
+        const consumablesCost = allMaterialsNone ? 0 : Math.round(888 * (areaSqFt / 22.6));
+
+        // Total Material Cost
+        const totalMaterialCost = frameSubtotal + pipeSubtotal + panelSubtotal + hingeSubtotal + paintSubtotal + hookSubtotal + lockSubtotal + consumablesCost;
+        const laborCharges = allMaterialsNone ? 0 : (parseFloat(p.laborCharge ?? 0) || 0);
+        const profitMarginPercent = parseFloat(p.profitMarginPercent ?? 0) || 0;
         const baseCost = totalMaterialCost + laborCharges;
-        const addedProfit = baseCost * (profitMarginPercent / 100);
-        const grandTotal = baseCost + addedProfit;
+        const addedProfit = Math.round(baseCost * (profitMarginPercent / 100));
+        const grandTotal = (allMaterialsNone && totalMaterialCost === 0 && laborCharges === 0) ? 0 : (baseCost + addedProfit);
         window.currentComputeTotal = grandTotal;
 
         // Grid & Parameter Updates
@@ -4562,11 +4827,19 @@ function renderManualCalc(state) {
 
         window.updateIndividualPaneWidth = (index, val) => {
             snapshotCalc();
-            let newVal = parseFloat(val) || 0;
-            if (newVal <= 0) newVal = 10;
-            g.paneWidths[index] = newVal;
-            // Independent Pane Widths (Audio 2): All column widths add up without resetting other panes
-            g.totalW = parseFloat(g.paneWidths.reduce((sum, w) => sum + (parseFloat(w) || 0), 0).toFixed(1));
+            const cols = g.cols || 1;
+            const totalW = parseFloat(g.totalW) || 0;
+            if (cols <= 1 || totalW <= 0) {
+                let newVal = parseFloat(val) || 0;
+                if (newVal <= 0) newVal = totalW || 10;
+                g.paneWidths = [newVal];
+                g.totalW = newVal;
+                Store.notify();
+                return;
+            }
+
+            g.paneWidths = window.autoBalancePaneWidths(g.paneWidths, index, val, totalW, g.unit);
+            // Lock Total Width: g.totalW strictly preserved!
             Store.notify();
         };
 
@@ -4668,6 +4941,8 @@ function renderManualCalc(state) {
 
         let gridSvg = '';
         let paneOverlays = '';
+        let dividerOverlays = '';
+        const isPR = (window.calcArmedCommand?.code === 'PR');
         let currentPaneLeft = frameThick;
         let bestHorizDim = null;
         let bestVertDim = null;
@@ -4736,6 +5011,94 @@ function renderManualCalc(state) {
                 for (let p = 0; p <= parts; p++) {
                     subSections.push({ x: currentPaneLeft, y: frameThick + (p * (hEach + mullionThick)), w: drawPaneW, h: hEach, isVert: false, subName: `Opening ${p+1}` });
                 }
+            }
+
+            // Horizontal & Sub-Divider Hitboxes for Targeted Removal (PR)
+            if (parts === 1 && !isVert) {
+                const pyFraction = (g.partitionHeights && g.partitionHeights[i]) 
+                    ? Math.max(0.1, Math.min(0.9, g.partitionHeights[i] / totHCm))
+                    : (pos === 'quarter' ? 0.25 : (pos === 'center' ? 0.50 : (pos === 'bottom' ? 0.65 : (pos === 'threequarter' ? 0.75 : 0.35))));
+                const h1 = Math.round((innerH - mullionThick) * pyFraction);
+                const divY = frameThick + h1;
+                const hitH = Math.max(16, mullionThick + 10);
+                const hitY = divY - ((hitH - mullionThick) / 2);
+                dividerOverlays += `
+                    <div 
+                        class="calc-divider-target pr-divider-target"
+                        id="calc-divider-${i}-0"
+                        title="${isPR ? `PR: Click to remove horizontal divider from Column ${i + 1}` : ''}"
+                        onclick="${isPR ? `event.stopPropagation(); window.removeHorizontalPartitionDivider(${i}, 0);` : ''}"
+                        onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                        onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                        style="position: absolute; left: ${currentPaneLeft}px; top: ${hitY}px; width: ${drawPaneW}px; height: ${hitH}px; cursor: ${isPR ? 'pointer' : 'default'}; pointer-events: ${isPR ? 'auto' : 'none'}; z-index: 35; border-radius: 2px; transition: background 0.15s ease, box-shadow 0.15s ease;"
+                    ></div>
+                `;
+
+                if (g.subPartitions && g.subPartitions[`${i}_0`] === 'vertical') {
+                    const subW1 = Math.round((drawPaneW - mullionThick) / 2);
+                    const subHitW = Math.max(16, mullionThick + 10);
+                    const subHitX = currentPaneLeft + subW1 - ((subHitW - mullionThick) / 2);
+                    dividerOverlays += `
+                        <div 
+                            class="calc-sub-divider-target pr-divider-target"
+                            title="${isPR ? `PR: Click to remove vertical sub-divider from Column ${i + 1} Top Opening` : ''}"
+                            onclick="${isPR ? `event.stopPropagation(); window.removeVerticalSubDivider(${i}, 0);` : ''}"
+                            onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                            onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                            style="position: absolute; left: ${subHitX}px; top: ${frameThick}px; width: ${subHitW}px; height: ${h1}px; cursor: ${isPR ? 'pointer' : 'default'}; pointer-events: ${isPR ? 'auto' : 'none'}; z-index: 35; border-radius: 2px; transition: background 0.15s ease, box-shadow 0.15s ease;"
+                        ></div>
+                    `;
+                }
+
+                if (g.subPartitions && g.subPartitions[`${i}_1`] === 'vertical') {
+                    const subW1 = Math.round((drawPaneW - mullionThick) / 2);
+                    const subHitW = Math.max(16, mullionThick + 10);
+                    const subHitX = currentPaneLeft + subW1 - ((subHitW - mullionThick) / 2);
+                    const h2 = innerH - mullionThick - h1;
+                    dividerOverlays += `
+                        <div 
+                            class="calc-sub-divider-target pr-divider-target"
+                            title="${isPR ? `PR: Click to remove vertical sub-divider from Column ${i + 1} Bottom Opening` : ''}"
+                            onclick="${isPR ? `event.stopPropagation(); window.removeVerticalSubDivider(${i}, 1);` : ''}"
+                            onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                            onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                            style="position: absolute; left: ${subHitX}px; top: ${frameThick + h1 + mullionThick}px; width: ${subHitW}px; height: ${h2}px; cursor: ${isPR ? 'pointer' : 'default'}; pointer-events: ${isPR ? 'auto' : 'none'}; z-index: 35; border-radius: 2px; transition: background 0.15s ease, box-shadow 0.15s ease;"
+                        ></div>
+                    `;
+                }
+            } else if (parts > 1 && !isVert) {
+                const hEach = Math.round((innerH - (parts * mullionThick)) / (parts + 1));
+                const hitH = Math.max(16, mullionThick + 10);
+                for (let d = 0; d < parts; d++) {
+                    const divY = frameThick + ((d + 1) * hEach) + (d * mullionThick);
+                    const hitY = divY - ((hitH - mullionThick) / 2);
+                    dividerOverlays += `
+                        <div 
+                            class="calc-divider-target pr-divider-target"
+                            id="calc-divider-${i}-${d}"
+                            title="${isPR ? `PR: Click to remove horizontal divider from Column ${i + 1}` : ''}"
+                            onclick="${isPR ? `event.stopPropagation(); window.removeHorizontalPartitionDivider(${i}, ${d});` : ''}"
+                            onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                            onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                            style="position: absolute; left: ${currentPaneLeft}px; top: ${hitY}px; width: ${drawPaneW}px; height: ${hitH}px; cursor: ${isPR ? 'pointer' : 'default'}; pointer-events: ${isPR ? 'auto' : 'none'}; z-index: 35; border-radius: 2px; transition: background 0.15s ease, box-shadow 0.15s ease;"
+                        ></div>
+                    `;
+                }
+            } else if (isVert) {
+                const w1 = subSections[0].w;
+                const hitW = Math.max(16, mullionThick + 10);
+                const hitX = currentPaneLeft + w1 - ((hitW - mullionThick) / 2);
+                dividerOverlays += `
+                    <div 
+                        class="calc-divider-target pr-divider-target"
+                        id="calc-divider-${i}-0"
+                        title="${isPR ? `PR: Click to remove vertical divider from Column ${i + 1}` : ''}"
+                        onclick="${isPR ? `event.stopPropagation(); window.removeHorizontalPartitionDivider(${i}, 0);` : ''}"
+                        onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                        onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                        style="position: absolute; left: ${hitX}px; top: ${frameThick}px; width: ${hitW}px; height: ${innerH}px; cursor: ${isPR ? 'pointer' : 'default'}; pointer-events: ${isPR ? 'auto' : 'none'}; z-index: 35; border-radius: 2px; transition: background 0.15s ease, box-shadow 0.15s ease;"
+                    ></div>
+                `;
             }
 
             // If vertical partition, draw the vertical divider mullion
@@ -4909,13 +5272,15 @@ function renderManualCalc(state) {
                     ${g.cols > 1 ? `
                         <div style="position: absolute; left: 50%; top: -56px; transform: translateX(-50%); pointer-events: auto; display: flex; flex-direction: column; align-items: center; z-index: 25;">
                             <span style="font-size: 0.62rem; color: #64748b; font-weight: 700; margin-bottom: 1px;">W(${g.unit})</span>
-                            <input 
+                            <input autocomplete="new-password" 
                                 type="number" 
                                 class="hide-spin" 
-                                step="${g.unit === 'mm' ? '10' : '0.5'}" 
-                                min="1" 
+                                step="${g.unit === 'mm' ? '10' : (g.unit === 'inch' || g.unit === 'feet' ? '0.1' : '0.5')}" 
+                                min="${g.unit === 'mm' ? 10 : (g.unit === 'inch' ? 0.5 : (g.unit === 'feet' ? 0.1 : 1))}" 
+                                max="${parseFloat((g.totalW - ((g.cols - 1) * (g.unit === 'mm' ? 10 : (g.unit === 'inch' ? 0.5 : (g.unit === 'feet' ? 0.1 : 1))))).toFixed(1))}" 
                                 value="${g.paneWidths[i]}" 
                                 onchange="window.updateIndividualPaneWidth(${i}, this.value)" 
+                                onkeydown="if(event.key==='Enter'){ window.updateIndividualPaneWidth(${i}, this.value); this.blur(); }"
                                 style="width: 62px; height: 26px; text-align: center; font-weight: 700; font-size: 0.90rem; color: #0f172a; border: 1.5px solid #cbd5e1; border-radius: 5px; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.06); outline: none; padding: 1px 2px; box-sizing: border-box; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;"
                             >
                         </div>
@@ -4925,6 +5290,37 @@ function renderManualCalc(state) {
             `;
 
             currentPaneLeft += drawPaneW + (i < g.cols - 1 ? mullionThick : 0);
+        }
+
+        // Vertical Center Mullions (between adjacent columns) for Targeted Column Merging (PR)
+        for (let pIdx = 0; pIdx < panePositions.length - 1; pIdx++) {
+            const curPane = panePositions[pIdx];
+            const mLeft = curPane.endX;
+            const hitTargetW = Math.max(18, mullionThick + 12);
+            const hitTargetLeft = mLeft - ((hitTargetW - mullionThick) / 2);
+
+            dividerOverlays += `
+                <div 
+                    class="calc-mullion-target pr-divider-target"
+                    id="calc-mullion-${pIdx}"
+                    title="${isPR ? `PR: Click to remove vertical divider & merge Column ${pIdx + 1} & Column ${pIdx + 2}` : ''}"
+                    onclick="${isPR ? `event.stopPropagation(); window.removeVerticalMullion(${pIdx});` : ''}"
+                    onmouseenter="${isPR ? `this.style.backgroundColor='#ef4444'; this.style.boxShadow='0 0 14px rgba(239, 68, 68, 0.95)'; this.style.opacity='0.95';` : ''}"
+                    onmouseleave="this.style.backgroundColor='transparent'; this.style.boxShadow='none'; this.style.opacity='1';"
+                    style="
+                        position: absolute; 
+                        left: ${hitTargetLeft}px; 
+                        top: ${frameThick}px; 
+                        width: ${hitTargetW}px; 
+                        height: ${innerH}px; 
+                        cursor: ${isPR ? 'pointer' : 'default'}; 
+                        pointer-events: ${isPR ? 'auto' : 'none'}; 
+                        z-index: 35; 
+                        border-radius: 2px;
+                        transition: background 0.15s ease, box-shadow 0.15s ease;
+                    "
+                ></div>
+            `;
         }
 
         // AutoCAD Blueprint Dimensions Layout (Matching Reference Image 2)
@@ -5025,7 +5421,7 @@ function renderManualCalc(state) {
             partitionDimInputs = `
                 <!-- Editable Top Panel (Poli) Height Dimension (Audio: Click 49 to type 53) -->
                 <div style="position: absolute; left: ${inputLeft}px; top: ${topInputY}px; width: 40px; height: 24px; pointer-events: auto; z-index: 25;">
-                    <input 
+                    <input autocomplete="new-password" 
                         type="number" 
                         class="calc-dim-input" 
                         value="${topHCm}" 
@@ -5043,7 +5439,7 @@ function renderManualCalc(state) {
 
                 <!-- Editable Bottom Panel Height Dimension -->
                 <div style="position: absolute; left: ${inputLeft}px; top: ${botInputY}px; width: 40px; height: 24px; pointer-events: auto; z-index: 25;">
-                    <input 
+                    <input autocomplete="new-password" 
                         type="number" 
                         class="calc-dim-input" 
                         value="${botHCm}" 
@@ -5108,14 +5504,14 @@ function renderManualCalc(state) {
 
             return `
                 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
-                    <label style="font-size: 0.72rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtmlAttr(label)}">${label}</label>
+                    <label style="font-size: 0.72rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtmlAttr(label)}">${label}</label>
                     <select 
                         id="quick-mat-${catKey}" 
                         class="calc-mat-select" 
                         onchange="window.updateGrid('mat_${catKey}', this.value)" 
-                        style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; cursor: pointer; text-overflow: ellipsis;"
+                        style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main); background: var(--color-bg-surface); outline: none; cursor: pointer; text-overflow: ellipsis;"
                     >
-                        <option value="none" ${currentVal === 'none' ? 'selected' : ''}>-- None (Not Included) --</option>
+                        <option value="none" ${currentVal === 'none' || !currentVal ? 'selected' : ''}>-- None (${items.length === 0 ? 'No items in catalog' : 'Not Included'}) --</option>
                         ${items.map(m => `
                             <option value="${escapeHtmlAttr(m.id)}" ${(currentVal === m.id || currentVal === m.name) ? 'selected' : ''}>${escapeHtmlAttr(m.name)}</option>
                         `).join('')}
@@ -5124,55 +5520,87 @@ function renderManualCalc(state) {
             `;
         };
 
+        const activeCode = window.calcArmedCommand?.code;
+        const renderShortcutItem = (cmd, code, label, help, isDanger = false) => {
+            const isActive = (activeCode === code);
+            const activeColor = isDanger ? '#ef4444' : '#0284c7';
+            const bg = isActive ? (isDanger ? 'rgba(239, 68, 68, 0.16)' : 'rgba(2, 132, 199, 0.16)') : 'transparent';
+            const border = isActive ? `1.5px solid ${activeColor}` : '1.5px solid transparent';
+            const shadow = isActive ? `0 0 8px ${isDanger ? 'rgba(239, 68, 68, 0.45)' : 'rgba(2, 132, 199, 0.45)'}` : 'none';
+            return `
+                <span 
+                    onclick="event.stopPropagation(); window.toggleCalcCommand('${cmd}', '${code}', '${label}', '${help}')" 
+                    title="${code}: ${label} (Click to ${isActive ? 'deactivate' : 'activate sticky mode'})" 
+                    style="cursor: pointer; padding: 2px 7px; border-radius: 12px; background: ${bg}; border: ${border}; box-shadow: ${shadow}; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 4px;"
+                >
+                    <strong style="color: ${isDanger ? '#ef4444' : '#0284c7'}; font-weight: 800;">${code}</strong> 
+                    <span style="color: ${isActive ? '#0f172a' : '#475569'}; font-weight: ${isActive ? '800' : '600'};">${label}</span>
+                    ${isActive ? `<span style="font-size: 0.58rem; background: ${activeColor}; color: #ffffff; padding: 0 4px; border-radius: 6px; margin-left: 2px; font-weight: 800;">ON</span>` : ''}
+                </span>
+            `;
+        };
+
         const totalWTop = 'calc(100% + 36px)';
 
         return `
+            <style>
+                .hide-spin::-webkit-inner-spin-button, .hide-spin::-webkit-outer-spin-button { -webkit-appearance: none !important; margin: 0 !important; display: none !important; }
+                .hide-spin { -moz-appearance: textfield !important; }
+                .pr-divider-target {
+                    transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+                }
+                .pr-active .pr-divider-target:hover {
+                    background: #ef4444 !important;
+                    box-shadow: 0 0 14px rgba(239, 68, 68, 0.95) !important;
+                    opacity: 0.95 !important;
+                }
+            </style>
             <div class="quick-calc-container" style="display: flex; flex-direction: column; gap: 1.5rem; max-width: 1300px; margin: 0 auto; padding-bottom: 3rem;">
                 
                 <!-- 1. TOP HEADER & MATERIAL CONTROLS (Audios 4 & 5, Image 3) -->
-                <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <div style="background: var(--color-bg-surface); border: 1px solid var(--input-border); border-radius: 8px; padding: 14px 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                     
                     <!-- Row 1: Model Title (Left), Search Bar (Center/Left), Unit Selector (Right) -->
                     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
                         
                         <!-- Design Model Title (Image 3) -->
                         <div style="display: flex; flex-direction: column; min-width: 170px;">
-                            <span style="font-size: 0.68rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">DESIGN MODEL</span>
+                            <span style="font-size: 0.68rem; font-weight: 800; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">DESIGN MODEL</span>
                             <span style="font-size: 1.25rem; font-weight: 900; color: #0284c7; line-height: 1.2;">WINDOW W${g.cols} (${g.totalW}x${g.totalH} ${g.unit})</span>
                         </div>
 
                         <!-- Search Bar with Autocomplete Dropdown (Audio 4: Positioned on Left) -->
                         <div style="flex: 1; max-width: 440px; min-width: 240px; position: relative;" id="calc-search-container">
                             <div style="position: relative; display: flex; align-items: center;">
-                                <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: #64748b; pointer-events: none; z-index: 2;">🔍</span>
+                                <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: var(--color-text-muted); pointer-events: none; z-index: 2;">🔍</span>
                                 <input 
                                     type="text" 
                                     id="calc-search-bar" 
-                                    autocomplete="off"
+                                    autocomplete="new-password"
                                     placeholder="Search window presets, types, or dimensions (e.g. 150x140)..." 
                                     value="${window.calcSearchQuery || ''}"
                                     onfocus="window.openCalcSearchDropdown(this.value)"
                                     oninput="window.handleCalcSearchInput(this.value)"
                                     onkeydown="window.handleCalcSearchKey(event)"
-                                    style="width: 100%; padding: 7px 32px 7px 32px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.84rem; outline: none; background: #ffffff !important; color: #0f172a !important; font-weight: 600; caret-color: #0284c7; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                    style="width: 100%; padding: 7px 32px 7px 32px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.84rem; outline: none; background: var(--input-bg) !important; color: var(--color-text-main) !important; font-weight: 600; caret-color: #0284c7; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                 >
                                 <button 
                                     type="button" 
                                     id="calc-search-clear-btn"
                                     onclick="window.clearCalcSearch()" 
-                                    style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: #e2e8f0; border: none; color: #475569; width: 18px; height: 18px; border-radius: 50%; display: ${window.calcSearchQuery ? 'flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; font-weight: 700; line-height: 1; padding: 0;"
+                                    style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: var(--glass-border); border: none; color: var(--color-text-muted); width: 18px; height: 18px; border-radius: 50%; display: ${window.calcSearchQuery ? 'flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; font-weight: 700; line-height: 1; padding: 0;"
                                     title="Clear search"
                                 >×</button>
                             </div>
 
                             <div 
                                 id="calc-search-dropdown" 
-                                style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; width: 100%; max-height: 380px; overflow-y: auto; background: #ffffff; border: 1.5px solid #0284c7; border-radius: 8px; box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.25), 0 6px 14px -2px rgba(15, 23, 42, 0.12); z-index: 1000; text-align: left;"
+                                style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; width: 100%; max-height: 380px; overflow-y: auto; background: var(--color-bg-surface); border: 1.5px solid #0284c7; border-radius: 8px; box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.25), 0 6px 14px -2px rgba(15, 23, 42, 0.12); z-index: 1000; text-align: left;"
                             ></div>
                         </div>
 
                         <!-- Unit Toggle Buttons (Audio 4: Unit Selector on Right) -->
-                        <div style="display: flex; align-items: center; background: #f1f5f9; border-radius: 6px; padding: 2px; border: 1.5px solid #cbd5e1;">
+                        <div style="display: flex; align-items: center; background: var(--color-bg-card); border-radius: 6px; padding: 2px; border: 1.5px solid var(--input-border);">
                             ${['cm', 'mm', 'inch', 'ft'].map(u => `
                                 <button 
                                     type="button" 
@@ -5194,29 +5622,114 @@ function renderManualCalc(state) {
 
                     </div>
 
-                    <!-- Row 2: 7 Dedicated Material Dropdowns (Profile, Pipe, Panel, Hinges, Paint, Hook, Lock) -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+                    <!-- Row 2: 8 Dedicated Material Columns strictly: Profile, Pipe, Panel, Hinges, Paint, Lock & Accessories, Hook, Rubber -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--glass-border);">
                         ${renderMatCol('frame', '1. Profile', ['profile', 'frame', 'aluminum_profile', 'al_profile'], rc.materials?.frame)}
-                        ${renderMatCol('pipe', '2. Pipe', ['pipe', 'pipes', 'tube'], rc.materials?.pipe)}
-                        ${renderMatCol('panel', '3. Panel', ['panel', 'panels', 'glass', 'sheet', 'acp'], rc.materials?.panel)}
+                        
+                        <!-- 2. Pipe (Two-Step Cascading Dropdown) -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                            <label style="font-size: 0.72rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="2. Pipe (Size & Finish)">2. Pipe</label>
+                            <div style="display: flex; flex-direction: column; gap: 3px;">
+                                <select 
+                                    id="quick-pipe-size-select" 
+                                    onchange="window.updatePipeSize(this.value)" 
+                                    style="width: 100%; height: 28px; padding: 2px 4px; border: 1.5px solid var(--input-border); border-radius: 5px; font-size: 0.75rem; font-weight: 600; color: var(--color-text-main); background: var(--color-bg-surface); outline: none; cursor: pointer;"
+                                    title="Step 1: Select Pipe Size"
+                                >
+                                    <option value="none" ${rc.materials?.pipe === 'none' || !currentPipeSize ? 'selected' : ''}>-- None (${pipeSizes.length === 0 ? 'No pipes in catalog' : 'Exclude'}) --</option>
+                                    ${pipeSizes.map(sz => `<option value="${escapeHtmlAttr(sz)}" ${currentPipeSize === sz ? 'selected' : ''}>${escapeHtml(sz)}</option>`).join('')}
+                                </select>
+                                <select 
+                                    id="quick-pipe-finish-select" 
+                                    onchange="window.updatePipeFinish(this.value)" 
+                                    ${(rc.materials?.pipe === 'none' || availableFinishes.length === 0) ? 'disabled' : ''}
+                                    style="width: 100%; height: 28px; padding: 2px 4px; border: 1.5px solid var(--input-border); border-radius: 5px; font-size: 0.73rem; font-weight: 600; color: #0284c7; background: var(--color-bg-card); outline: none; cursor: pointer;"
+                                    title="Step 2: Select Material Finish"
+                                >
+                                    ${availableFinishes.length === 0 ? '<option value="none">-- None --</option>' : availableFinishes.map(p => `<option value="${escapeHtmlAttr(p.pipeMaterial)}" ${currentPipeFinish === p.pipeMaterial ? 'selected' : ''}>${escapeHtml(p.pipeMaterial || p.name)} (₹${p.rate})</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 3. Panel (Include / Exclude Toggle) -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <label style="font-size: 0.72rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap;">3. Panel</label>
+                                <button 
+                                    type="button" 
+                                    onclick="window.togglePanelInclude()" 
+                                    style="border: none; border-radius: 3px; padding: 1px 6px; font-size: 0.65rem; font-weight: 800; cursor: pointer; background: ${isPanelIncluded ? '#16a34a' : '#64748b'}; color: white; line-height: 1.2;"
+                                    title="Click to toggle Panel Include/Exclude"
+                                >
+                                    ${isPanelIncluded ? '✓ Included' : '✕ Excluded'}
+                                </button>
+                            </div>
+                            <select 
+                                id="quick-mat-panel" 
+                                class="calc-mat-select" 
+                                onchange="window.updatePanelSelection(this.value)" 
+                                style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main); background: var(--color-bg-surface); outline: none; cursor: pointer; text-overflow: ellipsis;"
+                            >
+                                <option value="none" ${!isPanelIncluded ? 'selected' : ''}>-- None (Exclude Panel) --</option>
+                                ${catalog.filter(m => (m.category || '').toLowerCase().includes('panel') || (m.category || '').toLowerCase().includes('glass') || (m.category || '').toLowerCase().includes('sheet')).map(m => `
+                                    <option value="${escapeHtmlAttr(m.id)}" ${(panelItem.id === m.id || panelItem.name === m.name) ? 'selected' : ''}>${escapeHtmlAttr(m.name)}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+
                         ${renderMatCol('hinge', '4. Hinges', ['hinge', 'hinges', 'hardware'], rc.materials?.hinge)}
-                        ${renderMatCol('paint', '5. Paint', ['paint', 'coating'], rc.materials?.paint)}
-                        ${renderMatCol('hook', '6. Hook & Rubber', ['hook', 'rubber', 'handle'], rc.materials?.hook)}
-                        ${renderMatCol('lock', '7. Lock & Accessories', ['lock', 'accessories'], rc.materials?.lock)}
+                        
+                        <!-- 5. Paint -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                            <label style="font-size: 0.72rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5. Paint</label>
+                            <select 
+                                id="quick-mat-paint" 
+                                class="calc-mat-select" 
+                                onchange="window.updateGrid('mat_paint', this.value)" 
+                                style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main); background: var(--color-bg-surface); outline: none; cursor: pointer; text-overflow: ellipsis;"
+                            >
+                                <option value="none" ${rc.materials?.paint === 'none' ? 'selected' : ''}>-- None (Not Included) --</option>
+                                ${catalog.filter(m => (m.category || '').toLowerCase().includes('paint') || (m.category || '').toLowerCase().includes('coating')).map(m => `
+                                    <option value="${escapeHtmlAttr(m.id)}" ${(paintItem.id === m.id || paintItem.name === m.name) ? 'selected' : ''}>${escapeHtmlAttr(m.name)}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+
+                        ${renderMatCol('lock', '6. Lock & Accessories', ['lock', 'lock & accessories', 'accessories'], rc.materials?.lock)}
+                        
+                        <!-- 7. Hook (Enabled ONLY when Panel is Selected) -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                            <label style="font-size: 0.72rem; font-weight: 700; color: ${isPanelIncluded ? '#475569' : '#94a3b8'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="7. Hook (Requires Panel)">7. Hook ${!isPanelIncluded ? '<span style="color:#ef4444; font-size:0.62rem;">(Panel Req)</span>' : ''}</label>
+                            <select 
+                                id="quick-mat-hook" 
+                                class="calc-mat-select" 
+                                onchange="window.updateGrid('mat_hook', this.value)" 
+                                ${!isPanelIncluded ? 'disabled' : ''}
+                                style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid ${isPanelIncluded ? 'var(--input-border)' : 'var(--glass-border)'}; border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: ${isPanelIncluded ? '#0f172a' : '#94a3b8'}; background: ${isPanelIncluded ? '#ffffff' : '#f8fafc'}; outline: none; cursor: ${isPanelIncluded ? 'pointer' : 'not-allowed'}; text-overflow: ellipsis;"
+                            >
+                                <option value="none" ${rc.materials?.hook === 'none' || !isPanelIncluded ? 'selected' : ''}>-- None (${!isPanelIncluded ? 'Requires Panel' : 'Not Included'}) --</option>
+                                ${catalog.filter(m => (m.category || '').toLowerCase().includes('hook')).map(m => `
+                                    <option value="${escapeHtmlAttr(m.id)}" ${(rc.materials?.hook === m.id || rc.materials?.hook === m.name) ? 'selected' : ''}>${escapeHtmlAttr(m.name)}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+
+                        <!-- 8. Rubber -->
+                        ${renderMatCol('rubber', '8. Rubber', ['rubber'], rc.materials?.rubber)}
                     </div>
 
                 </div>
 
                 <!-- 2. 2D INTERACTIVE MODEL CANVAS CONTAINER -->
-                <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative;">
+                <div style="background: var(--color-bg-surface); border: 1px solid var(--input-border); border-radius: 8px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative;">
                     
                     <!-- Canvas Header: Custom Kalli Selector & Intermediate Partitions Controls -->
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
                         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                             <div style="display: flex; align-items: center; background: #0f172a; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.15); border: 1px solid #334155;">
                                 <div style="display: flex; align-items: center; padding: 0 12px; border-right: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.18);">
-                                    <span style="color: #e2e8f0; font-size: 0.82rem; font-weight: 600; margin-right: 8px;">Custom Kalli:</span>
-                                    <input 
+                                    <span style="color: var(--glass-border); font-size: 0.82rem; font-weight: 600; margin-right: 8px;">Custom Kalli:</span>
+                                    <input autocomplete="new-password" 
                                         type="number" 
                                         class="hide-spin"
                                         min="1" 
@@ -5277,33 +5790,36 @@ function renderManualCalc(state) {
                             </div>
                         </div>
 
-                        <div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">
-                            Area: <strong>${fabCalc.surfaceAreaSqM} m²</strong> (${fabCalc.surfaceAreaSqFt} sq.ft) • Perimeter: <strong>${fabCalc.outerPerimeterM} m</strong> • Profile: <strong>${fabCalc.totalProfileWeightKg} kg</strong>
+                        <div style="font-size: 0.78rem; color: var(--color-text-muted); font-weight: 600;">
+                            Area: <strong>${fabCalc.surfaceAreaSqM} m²</strong> (${fabCalc.surfaceAreaSqFt} sq.ft) • Perimeter: <strong>${fabCalc.outerPerimeterM} m</strong> • Profile: <strong>${frameItem.isNone ? '0.00' : fabCalc.totalProfileWeightKg} kg</strong>
                         </div>
                     </div>
 
                     <!-- Centering Viewport Container (Right-side panel removed per Audio 1 & Image 1; perfectly centered with clearance for AutoCAD dimensions) -->
-                    <div style="position: relative; width: 100%; height: 520px; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+                    <div id="quick-calc-cad-viewport" class="calc-cad-preview-sheet" style="position: relative; width: 100%; height: 520px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
                         
                         <!-- Floating Armed Command Banner -->
-                        <div id="calc-armed-command-banner" style="display: ${window.calcArmedCommand ? 'flex' : 'none'}; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #ffffff; padding: 8px 18px; border-radius: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); align-items: center; gap: 12px; z-index: 50; border: 1.5px solid #38bdf8; font-size: 0.82rem;">
-                            <span class="cmd-text" style="font-weight: 700;">
-                                ⚡ ACTIVE COMMAND [${window.calcArmedCommand?.code || ''}]: ${window.calcArmedCommand?.title || ''} — ${window.calcArmedCommand?.help || 'Click any pane to apply'}
+                        ${window.calcArmedCommand ? `
+                        <div id="calc-armed-command-banner" style="position: absolute; top: 48px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; background: rgba(15, 23, 42, 0.92); border: 1.5px solid ${window.calcArmedCommand?.code === 'PR' ? '#ef4444' : '#3b82f6'}; color: #ffffff; font-size: 0.72rem; font-weight: 700; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">
+                            <span class="cmd-text" style="display: flex; align-items: center; gap: 4px;">
+                                <i data-lucide="crosshair" style="width: 12px; height: 12px; color: ${window.calcArmedCommand?.code === 'PR' ? '#ef4444' : '#38bdf8'};"></i>
+                                Active: ${window.calcArmedCommand?.code || ''}
                             </span>
-                            <button onclick="window.disarmCalcCommand()" style="background: rgba(255,255,255,0.15); border: none; color: #f1f5f9; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75rem; font-weight: 700;">Cancel (Esc)</button>
+                            <button onclick="window.disarmCalcCommand()" style="background: rgba(255,255,255,0.18); border: none; color: #f1f5f9; padding: 1px 6px; border-radius: 8px; cursor: pointer; font-size: 0.68rem; font-weight: 700; margin-left: 4px;">×</button>
                         </div>
+                    ` : ''}
 
-                        <!-- Sleek Top-Left Floating Shortcuts Bar (Audio 1 & Audio 2: Reminds user of all commands with zero obstruction) -->
-                        <div style="position: absolute; top: 14px; left: 16px; background: rgba(248, 250, 252, 0.96); backdrop-filter: blur(4px); border: 1.5px solid #cbd5e1; border-radius: 20px; padding: 4px 14px; font-size: 0.70rem; color: #475569; display: flex; align-items: center; gap: 7px; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.06); pointer-events: auto;">
-                            <span style="font-weight: 800; color: #0f172a;">⌨️ Shortcuts:</span>
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('PARTITION_TOP', 'PT', 'Top Partition', 'Click any pane to apply Top Partition')" title="PT: Top Partition"><strong style="color: #0284c7;">PT</strong> Top</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('PARTITION_MIDDLE', 'PM', 'Middle Partition', 'Click any pane to apply Middle Partition')" title="PM: Mid Partition"><strong style="color: #0284c7;">PM</strong> Mid</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('PARTITION_BOTTOM', 'PB', 'Bottom Partition', 'Click any pane to apply Bottom Partition')" title="PB: Bottom Partition"><strong style="color: #0284c7;">PB</strong> Btm</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('PARTITION_VERTICAL', 'PV', 'Vertical Partition', 'Click any pane to apply Vertical Partition')" title="PV: Vertical Partition"><strong style="color: #0284c7;">PV</strong> Vert</span> •
-                            <span style="cursor: pointer;" onclick="window.removePanePartition()" title="PR: Remove Partition"><strong style="color: #e11d48;">PR</strong> Remove</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('ROTATE_GRILL', 'R', 'Rotate Grill Pipes', 'Click any pane to rotate pipes')" title="R: Rotate Grill Pipes"><strong style="color: #0284c7;">R</strong> Rotate</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('SET_PANE_PIPES', 'PPN', 'Set Pane Pipe Count', 'Click a pane to enter pipe count')" title="PPN: Set Pane Pipe Count"><strong style="color: #0284c7;">PPN</strong> Pipes</span> •
-                            <span style="cursor: pointer;" onclick="window.armCalcCommand('REMOVE_PIPES', 'NP', 'Remove Pipes', 'Click a pane to remove all pipes')" title="NP: Clear Pipes"><strong style="color: #0284c7;">NP</strong> Clear</span>
+                        <!-- Sleek Top-Left Floating Shortcuts Bar with Interactive Toggle & Visual Active Indicator -->
+                        <div class="calc-shortcuts-bar" style="position: absolute; top: 14px; left: 16px; background: rgba(248, 250, 252, 0.96); backdrop-filter: blur(4px); border: 1.5px solid var(--input-border); border-radius: 20px; padding: 4px 12px; font-size: 0.70rem; color: var(--color-text-muted); display: flex; align-items: center; gap: 5px; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.06); pointer-events: auto;">
+                            <span style="font-weight: 800; color: var(--color-text-main); margin-right: 2px;">⌨️ Shortcuts:</span>
+                            ${renderShortcutItem('PARTITION_TOP', 'PT', 'Top', 'Click any pane to apply Top Partition; Space/Esc to exit')} •
+                            ${renderShortcutItem('PARTITION_MIDDLE', 'PM', 'Mid', 'Click any pane to apply Middle Partition; Space/Esc to exit')} •
+                            ${renderShortcutItem('PARTITION_BOTTOM', 'PB', 'Btm', 'Click any pane to apply Bottom Partition; Space/Esc to exit')} •
+                            ${renderShortcutItem('PARTITION_VERTICAL', 'PV', 'Vert', 'Click any pane to apply Vertical Partition; Space/Esc to exit')} •
+                            ${renderShortcutItem('REMOVE_PARTITION', 'PR', 'Remove', 'Hover over any partition line or vertical mullion in red to remove/merge; Space/Esc to exit', true)} •
+                            ${renderShortcutItem('ROTATE_GRILL', 'R', 'Rotate', 'Click any opening to rotate grill pipes; Space/Esc to exit')} •
+                            ${renderShortcutItem('SET_PANE_PIPES', 'PPN', 'Pipes', 'Click a pane to enter pipe count; Space/Esc to exit')} •
+                            ${renderShortcutItem('REMOVE_PIPES', 'NP', 'Clear', 'Click a pane to clear pipes; Space/Esc to exit')}
                         </div>
 
                         <!-- Top-Right Dedicated Reset Button (Requested by User) -->
@@ -5316,13 +5832,13 @@ function renderManualCalc(state) {
                                 position: absolute; 
                                 top: 14px; 
                                 right: 16px; 
-                                background: #ffffff; 
-                                border: 1.5px solid #cbd5e1; 
+                                background: var(--color-bg-surface); 
+                                border: 1.5px solid var(--input-border); 
                                 border-radius: 6px; 
                                 padding: 5px 12px; 
                                 font-size: 0.74rem; 
                                 font-weight: 700; 
-                                color: #475569; 
+                                color: var(--color-text-muted); 
                                 display: flex; 
                                 align-items: center; 
                                 gap: 5px; 
@@ -5332,14 +5848,14 @@ function renderManualCalc(state) {
                                 transition: all 0.15s ease;
                             "
                             onmouseover="this.style.borderColor='#ef4444'; this.style.color='#ef4444'; this.style.background='#fef2f2';"
-                            onmouseout="this.style.borderColor='#cbd5e1'; this.style.color='#475569'; this.style.background='#ffffff';"
+                            onmouseout="this.style.borderColor='var(--input-border)'; this.style.color='#475569'; this.style.background='#ffffff';"
                         >
                             <span style="font-size: 0.85rem; line-height: 1;">↺</span> Reset
                         </button>
 
                         <!-- Centered Window Frame Wrapper -->
                         <!-- Centered Window Frame Wrapper (Strictly drawW x drawH, all overlays attached relative to this!) -->
-                        <div style="position: relative; width: ${drawW}px; height: ${drawH}px; margin: 0 auto; transition: width 0.3s ease, height 0.3s ease;">
+                        <div style="position: relative; width: ${drawW}px; height: ${drawH}px; margin: 0 auto; transition: width 0.3s ease, height 0.3s ease;" class="calc-draw-stage ${isPR ? 'pr-active' : ''}">
                             
                             <!-- SVG Window Graphics (AutoCAD Profile, Mullions & Inner Sashes) -->
                             <svg viewBox="0 0 ${drawW} ${drawH}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible;">
@@ -5349,25 +5865,26 @@ function renderManualCalc(state) {
 
                             <!-- Pane Overlays (Inside the pane: Partition Pill + Position Toggle, and Pane Width) -->
                             ${paneOverlays}
+                            ${dividerOverlays}
                             ${partitionDimInputs}
 
                             <!-- Left Height Input Badge: Positioned outside the left AutoCAD partition height dimension lines -->
-                            <div style="position: absolute; right: calc(100% + 78px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: white; padding: 6px 14px; min-width: 104px; border-radius: 8px; border: 1.5px solid #cbd5e1; box-shadow: 0 2px 8px rgba(0,0,0,0.08); white-space: nowrap; z-index: 20;">
-                                <div style="font-size: 0.65rem; color: #64748b; font-weight: 700; margin-bottom: 3px; text-transform: uppercase;">HEIGHT (${g.unit})</div>
-                                <input type="number" class="hide-spin" step="${g.unit === 'mm' ? '10' : '0.5'}" min="1" value="${g.totalH}" onchange="window.updateGrid('totalH', this.value)" style="width: 96px; min-width: 96px; height: 34px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0284c7; border: 1.5px solid #7dd3fc; border-radius: 6px; background: #f8fafc; outline: none; line-height: 1; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
+                            <div style="position: absolute; right: calc(100% + 78px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: var(--color-bg-surface); padding: 6px 14px; min-width: 104px; border-radius: 8px; border: 1.5px solid var(--input-border); box-shadow: 0 2px 8px rgba(0,0,0,0.08); white-space: nowrap; z-index: 20;">
+                                <div style="font-size: 0.65rem; color: var(--color-text-muted); font-weight: 700; margin-bottom: 3px; text-transform: uppercase;">HEIGHT (${g.unit})</div>
+                                <input autocomplete="new-password" type="number" class="hide-spin" step="${g.unit === 'mm' ? '10' : '0.5'}" min="1" value="${g.totalH}" onchange="window.updateGrid('totalH', this.value)" style="width: 96px; min-width: 96px; height: 34px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0284c7; border: 1.5px solid #7dd3fc; border-radius: 6px; background: var(--color-bg-card); outline: none; line-height: 1; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
                             </div>
 
                             <!-- Bottom Total Width Badge: Generous Width to prevent digit truncation -->
-                            <div style="position: absolute; top: ${totalWTop}; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: white; padding: 6px 16px; border-radius: 8px; border: 1.5px solid #cbd5e1; box-shadow: 0 2px 8px rgba(0,0,0,0.08); white-space: nowrap; z-index: 20;">
-                                <span style="font-size: 0.70rem; color: #64748b; font-weight: 700;">TOTAL W:</span>
-                                <input type="number" class="hide-spin" step="${g.unit === 'mm' ? '10' : '0.5'}" min="1" value="${g.totalW}" onchange="window.updateGrid('totalW', this.value)" style="width: 96px; min-width: 96px; height: 32px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0284c7; border: 1.5px solid #7dd3fc; border-radius: 6px; background: #f8fafc; outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
-                                <span style="font-size: 0.74rem; font-weight: 700; color: #475569;">${g.unit}</span>
+                            <div style="position: absolute; top: ${totalWTop}; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--color-bg-surface); padding: 6px 16px; border-radius: 8px; border: 1.5px solid var(--input-border); box-shadow: 0 2px 8px rgba(0,0,0,0.08); white-space: nowrap; z-index: 20;">
+                                <span style="font-size: 0.70rem; color: var(--color-text-muted); font-weight: 700;">Width (${g.unit})</span>
+                                <input autocomplete="new-password" type="number" class="hide-spin" step="${g.unit === 'mm' ? '10' : '0.5'}" min="1" value="${g.totalW}" onchange="window.updateGrid('totalW', this.value)" style="width: 96px; min-width: 96px; height: 32px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0284c7; border: 1.5px solid #7dd3fc; border-radius: 6px; background: var(--color-bg-card); outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
+                                <span style="font-size: 0.74rem; font-weight: 700; color: var(--color-text-muted);">${g.unit}</span>
                             </div>
 
                         </div>
 
                         <!-- Live Estimated Price Badge (Bottom Right of Canvas, Matching Photo 2) -->
-                        <div style="position: absolute; right: 20px; bottom: 16px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 8px; padding: 6px 14px; box-shadow: 0 4px 12px rgba(16,185,129,0.15); display: flex; flex-direction: column; align-items: flex-end; z-index: 30;">
+                        <div class="calc-price-badge" style="position: absolute; right: 20px; bottom: 16px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 8px; padding: 6px 14px; box-shadow: 0 4px 12px rgba(16,185,129,0.15); display: flex; flex-direction: column; align-items: flex-end; z-index: 30;">
                             <span style="font-size: 0.65rem; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.5px;">ESTIMATED PRICE</span>
                             <span style="font-size: 1.45rem; font-weight: 900; color: #047857; line-height: 1.1;">${currency} ${Math.round(grandTotal).toLocaleString('en-IN')}</span>
                         </div>
@@ -5376,10 +5893,10 @@ function renderManualCalc(state) {
                 </div>
 
                 <!-- 3. MATERIAL BREAKDOWN & PRICING (2-Box Interface matching Initial / Studio Design) -->
-                <div style="display: grid; grid-template-columns: 1.6fr 1.1fr; gap: 1.5rem; align-items: start; margin-top: 15px;">
+                <div class="calc-bom-price-grid" style="display: grid; grid-template-columns: 1.6fr 1.1fr; gap: 1.5rem; align-items: start; margin-top: 15px;">
                     
                     <!-- Left: Material Breakdown Table -->
-                    <div class="glass-panel" style="padding: 1.5rem; border-radius: var(--radius-lg, 12px); background: #111827; border: 1px solid #1f2937; box-shadow: 0 4px 16px rgba(0,0,0,0.25);">
+                    <div class="glass-panel calc-bom-card" style="min-width: 0; padding: 1.5rem; border-radius: var(--radius-lg, 12px); background: #111827; border: 1px solid #1f2937; box-shadow: 0 4px 16px rgba(0,0,0,0.25);">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.1rem; border-bottom: 1px solid #1f2937; padding-bottom: 0.6rem;">
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <i data-lucide="layers" style="width: 18px; height: 18px; color: #38bdf8;"></i>
@@ -5402,52 +5919,67 @@ function renderManualCalc(state) {
                                 <tbody>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Profile</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${frameItem.name}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #38bdf8;">${frameWeightKg > 0 ? frameWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${frameItem.isNone ? '-' : `${currency}${frameItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(frameSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${frameItem.isNone ? '-- None (Not Included) --' : `${frameItem.name} (${outerPerimeterM}m perimeter + ${mullionLengthM}m center)`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #38bdf8;">${!frameItem.isNone && frameWeightKg > 0 ? frameWeightKg.toFixed(2) + ' Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${frameItem.isNone ? '-' : `${currency}${profileRate}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${frameItem.isNone ? 0 : Math.round(frameSubtotal).toLocaleString('en-IN')}</td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Pipe</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${pipeItem.name}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #06b6d4;">${pipeWeightKg > 0 ? pipeWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${pipeItem.isNone ? '-' : `${currency}${pipeItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(pipeSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${pipeItem.isNone ? '-- None (Not Included) --' : `${pipeItem.name} (${grillPipesCount} pipes × ${w_m}m = ${totalPipeLengthM}m)`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #06b6d4;">${!pipeItem.isNone && pipeWeightKg > 0 ? pipeWeightKg.toFixed(2) + ' Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${pipeItem.isNone ? '-' : `${currency}${pipeRate}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${pipeItem.isNone ? 0 : Math.round(pipeSubtotal).toLocaleString('en-IN')}</td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Panel</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${panelItem.name}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #a855f7;">${panelWeightKg > 0 ? panelWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${panelItem.isNone ? '-' : `${currency}${panelItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(panelSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${!isPanelIncluded || panelItem.isNone ? '-- None (Excluded) --' : panelSpecText}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #a855f7;">${isPanelIncluded && !panelItem.isNone && panelWeightKg > 0 ? panelWeightKg.toFixed(2) + ' Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${isPanelIncluded && !panelItem.isNone ? `${currency}${panelRate}` : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${!isPanelIncluded || panelItem.isNone ? 0 : Math.round(panelSubtotal).toLocaleString('en-IN')}</td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Hinges</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${hingeItem.name}${hingeItem.isNone ? ' (0 nos)' : ` (${hingeQty} nos)`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #f59e0b;">${hingeWeightKg > 0 ? hingeWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${hingeItem.isNone ? '-' : `${currency}${hingeItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(hingeSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${hingeItem.isNone ? '-- None (Not Included) --' : `${hingeItem.name} (${hingeQty} nos)`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #f59e0b;">${!hingeItem.isNone && hingeWeightKg > 0 ? hingeWeightKg.toFixed(2) + ' Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${hingeItem.isNone ? '-' : `${currency}${Math.round(hingeRate)}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${hingeItem.isNone ? 0 : Math.round(hingeSubtotal).toLocaleString('en-IN')}</td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Paint</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${paintItem.name}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${paintItem.isNone ? '-- None (Not Included) --' : `${paintItem.name} (${paintLiters} L)`}</td>
                                         <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #ec4899;">-</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${paintItem.isNone ? '-' : `${currency}${paintItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(paintSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${paintItem.isNone ? '-' : `${currency}${paintRate}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${paintItem.isNone ? 0 : Math.round(paintSubtotal).toLocaleString('en-IN')}</td>
+                                    </tr>
+                                    
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                        <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Hook</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${hookItem.isNone ? '-- None (Not Included) --' : `${hookItem.name} (${hookQty || (g.cols * 2)} nos)`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #10b981;">${!hookItem.isNone ? '0.40 Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${hookItem.isNone ? '-' : `${currency}${hookItem.rate || 0}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${hookItem.isNone ? 0 : Math.round((hookQty || (g.cols * 2)) * (hookItem.rate || 0)).toLocaleString('en-IN')}</td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                                        <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Hook & Rubber</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${hookItem.name}${hookItem.isNone ? ' (0 nos)' : ` (${hookQty} nos)`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #10b981;">${hookWeightKg > 0 ? hookWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${hookItem.isNone ? '-' : `${currency}${hookItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(hookSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Rubber</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${rc.materials?.rubber && rc.materials.rubber !== 'none' ? 'Standard EPDM Rubber' : '-- None (Not Included) --'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #14b8a6;">${rc.materials?.rubber && rc.materials.rubber !== 'none' ? '0.30 Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${rc.materials?.rubber && rc.materials.rubber !== 'none' ? `${currency}30` : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${rc.materials?.rubber && rc.materials.rubber !== 'none' ? (g.cols * 2 * 30).toLocaleString('en-IN') : 0}</td>
                                     </tr>
                                     <tr>
                                         <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #ffffff;">Lock & Accessories</td>
-                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${lockItem.name}${lockItem.isNone ? ' (0 nos)' : ` (${lockQty} nos)`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #ef4444;">${lockWeightKg > 0 ? lockWeightKg.toFixed(2) + ' Kg' : '-'}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: #cbd5e1;">${lockItem.isNone ? '-' : `${currency}${lockItem.rate}`}</td>
-                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${Math.round(lockSubtotal).toLocaleString('en-IN')}</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${lockItem.isNone ? '-- None (Not Included) --' : `${lockItem.name} (${lockQty} nos)`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #ef4444;">${!lockItem.isNone && lockWeightKg > 0 ? lockWeightKg.toFixed(2) + ' Kg' : '-'}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">${lockItem.isNone ? '-' : `${currency}${lockRate}`}</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #ffffff;">${currency}${lockItem.isNone ? 0 : Math.round(lockSubtotal).toLocaleString('en-IN')}</td>
+                                    </tr>
+                                    <tr style="border-top: 1px dashed rgba(255,255,255,0.15);">
+                                        <td style="padding: 0.65rem 0.6rem; font-weight: 700; color: #38bdf8;">Labor</td>
+                                        <td style="padding: 0.65rem 0.6rem; color: #94a3b8; font-size: 0.78rem;">${g.cols} columns + ${totalPartitions} partitions</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 700; color: #94a3b8;">-</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; color: var(--input-border);">Rate Master</td>
+                                        <td style="padding: 0.65rem 0.6rem; text-align: right; font-weight: 800; color: #38bdf8;">${currency}${Math.round(laborCharges).toLocaleString('en-IN')}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -5455,7 +5987,7 @@ function renderManualCalc(state) {
                     </div>
 
                     <!-- Right: Summary & Unit Price Card -->
-                    <div class="glass-panel" style="padding: 1.5rem; border-radius: var(--radius-lg, 12px); background: #111827; border: 1px solid #1f2937; display: flex; flex-direction: column; gap: 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.25);">
+                    <div class="glass-panel calc-unit-price-card" style="min-width: 0; padding: 1.5rem; border-radius: var(--radius-lg, 12px); background: #111827; border: 1px solid #1f2937; display: flex; flex-direction: column; gap: 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.25);">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f2937; padding-bottom: 0.6rem;">
                             <h3 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #ffffff; text-transform: uppercase; letter-spacing: 0.5px;">WINDOW W${g.cols} PRICE</h3>
                             <span style="font-size: 0.72rem; color: #10b981; font-weight: 700;">1 Piece Calculation</span>
@@ -5470,14 +6002,14 @@ function renderManualCalc(state) {
                             <span style="font-size: 0.82rem; font-weight: 700; color: #ffffff;">Labor Charges</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 <span style="font-size: 0.85rem; font-weight: 700; color: #94a3b8;">${currency}</span>
-                                <input type="number" step="50" min="0" value="${laborCharges}" onchange="window.updateGrid('laborCharge', this.value)" style="width: 84px; text-align: right; padding: 4px 8px; font-weight: 800; font-size: 0.95rem; border-radius: 5px; border: 1px solid #374151; background: #1f2937; color: #ffffff; outline: none;">
+                                <input autocomplete="new-password" type="number" step="50" min="0" value="${laborCharges}" onchange="window.updateGrid('laborCharge', this.value)" style="width: 84px; text-align: right; padding: 4px 8px; font-weight: 800; font-size: 0.95rem; border-radius: 5px; border: 1px solid #374151; background: #1f2937; color: #ffffff; outline: none;">
                             </div>
                         </div>
 
                         <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1f2937;">
-                            <span style="font-size: 0.82rem; font-weight: 700; color: #ffffff;">Margin / Profit %</span>
+                            <span style="font-size: 0.82rem; font-weight: 700; color: #ffffff;">Profit %</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
-                                <input type="number" step="1" min="0" max="100" value="${profitMarginPercent}" onchange="window.updateGrid('profitMarginPercent', this.value)" style="width: 64px; text-align: right; padding: 4px 8px; font-weight: 800; font-size: 0.95rem; border-radius: 5px; border: 1px solid #374151; background: #1f2937; color: #10b981; outline: none;">
+                                <input autocomplete="new-password" type="number" step="1" min="0" max="100" value="${profitMarginPercent}" onchange="window.updateGrid('profitMarginPercent', this.value)" style="width: 64px; text-align: right; padding: 4px 8px; font-weight: 800; font-size: 0.95rem; border-radius: 5px; border: 1px solid #374151; background: #1f2937; color: #10b981; outline: none;">
                                 <span style="font-size: 0.85rem; font-weight: 800; color: #94a3b8;">%</span>
                             </div>
                         </div>
@@ -5489,7 +6021,7 @@ function renderManualCalc(state) {
                                 ${currency}${Math.round(grandTotal).toLocaleString('en-IN')}
                             </div>
                             <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">
-                                ${currency} ${Math.round(grandTotal / areaSqFt).toLocaleString('en-IN')} / sq.ft
+                                ${areaSqFt > 0 && grandTotal > 0 ? `${currency} ${Math.round(grandTotal / areaSqFt).toLocaleString('en-IN')} / sq.ft` : `${currency} 0 / sq.ft`}
                             </div>
                         </div>
 
@@ -5751,11 +6283,19 @@ window.cycleStudioPartition = (idx) => {
 window.updateStudioPaneWidth = (idx, val) => {
     if (!Store.state.quoteStudio?.currentWindow) return;
     const cw = Store.state.quoteStudio.currentWindow;
-    let newVal = parseFloat(val) || 0;
-    if (newVal <= 0) newVal = 10;
-    cw.paneWidths[idx] = newVal;
-    // Independent Pane Widths (Audio 2): All column widths add up without resetting other panes
-    cw.totalW = parseFloat(cw.paneWidths.reduce((sum, w) => sum + (parseFloat(w) || 0), 0).toFixed(1));
+    const cols = cw.cols || 1;
+    const totalW = parseFloat(cw.totalW) || 0;
+    if (cols <= 1 || totalW <= 0) {
+        let newVal = parseFloat(val) || 0;
+        if (newVal <= 0) newVal = totalW || 10;
+        cw.paneWidths = [newVal];
+        cw.totalW = newVal;
+        Store.notify();
+        return;
+    }
+
+    cw.paneWidths = window.autoBalancePaneWidths(cw.paneWidths, idx, val, totalW, cw.unit);
+    // Lock Total Width: cw.totalW strictly preserved!
     Store.notify();
 };
 
@@ -6152,7 +6692,7 @@ export function renderQuotationStudio(state) {
             <div style="width: 100%; max-width: 1400px; margin: 0 auto; font-family: var(--font-main, sans-serif);">
                 <div class="glass-panel" style="padding: 1.5rem 1.75rem; background: var(--color-bg-card); border-radius: 12px; border: 1px solid var(--glass-border); box-shadow: 0 10px 40px rgba(0,0,0,0.25); width: 100%;">
                     
-                    <form onsubmit="window.proceedToQuotationCanvas(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <form autocomplete="off" onsubmit="window.proceedToQuotationCanvas(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                         
                         <!-- STEP 1: CUSTOMER DETAILS (5 MANDATORY FIELDS) -->
                         <div style="background: var(--color-bg-main); border: 1px solid var(--glass-border); border-radius: 10px; padding: 1.15rem 1.35rem;">
@@ -6162,26 +6702,26 @@ export function renderQuotationStudio(state) {
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-primary); margin-bottom: 4px;">
                                         Quotation Number <span style="font-weight: 500; font-size: 0.72rem; color: var(--color-text-muted);">(Editable Override)</span>
                                     </label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="text" 
                                         id="qs-quote-number" 
                                         value="${qs.quotationNumber || (Store.generateNextQuotationNumber ? Store.generateNextQuotationNumber(false) : 'Q-2026-001')}" 
                                         placeholder="e.g. Q-2026-001" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 38px; font-size: 0.92rem; font-weight: 700; padding: 6px 12px; color: #0284c7 !important; background: #ffffff !important; border-radius: 6px; font-family: monospace;"
+                                        style="width: 100%; height: 38px; font-size: 0.92rem; font-weight: 700; padding: 6px 12px; color: #0284c7 !important; background: var(--input-bg) !important; border-radius: 6px; font-family: monospace;"
                                     >
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-primary); margin-bottom: 4px;">
                                         Quotation Title <span style="font-weight: 500; font-size: 0.72rem; color: var(--color-text-muted);">(Editable Override)</span>
                                     </label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="text" 
                                         id="qs-quote-title" 
                                         value="${qs.quotationTitle || Store.state.settings?.quotationDefaults?.title || 'Quotation / Estimate'}" 
                                         placeholder="e.g. Quotation / Estimate" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 38px; font-size: 0.92rem; font-weight: 600; padding: 6px 12px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px;"
+                                        style="width: 100%; height: 38px; font-size: 0.92rem; font-weight: 600; padding: 6px 12px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px;"
                                     >
                                 </div>
                             </div>
@@ -6203,27 +6743,27 @@ export function renderQuotationStudio(state) {
                                         value="${cust.name || ''}" 
                                         placeholder="Full Name or Business Name" 
                                         class="glass-input" 
-                                        autocomplete="off"
+                                        autocomplete="new-password"
                                         onfocus="window.showQuoteCustDropdown(this.value)"
                                         oninput="window.handleQuoteCustInput(this.value)"
                                         onkeydown="window.handleQuoteCustKey(event)"
-                                        style="width: 100%; height: 44px; font-size: 0.95rem; font-weight: 600; padding: 10px 14px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                        style="width: 100%; height: 44px; font-size: 0.95rem; font-weight: 600; padding: 10px 14px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                     >
                                     <div 
                                         id="qs-cust-dropdown" 
-                                        style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; background: #ffffff; border: 1.5px solid #0284c7; border-radius: 6px; box-shadow: 0 12px 28px rgba(15,23,42,0.2); z-index: 1000; text-align: left;"
+                                        style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; background: var(--color-bg-surface); border: 1.5px solid #0284c7; border-radius: 6px; box-shadow: 0 12px 28px rgba(15,23,42,0.2); z-index: 1000; text-align: left;"
                                     ></div>
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-text-heading); margin-bottom: 5px;">5. Mobile Number *</label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="tel" 
                                         id="qs-cust-mobile" 
                                         required 
                                         value="${cust.mobile || ''}" 
                                         placeholder="10-digit mobile number" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 44px; font-size: 0.95rem; font-weight: 600; padding: 10px 14px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                        style="width: 100%; height: 44px; font-size: 0.95rem; font-weight: 600; padding: 10px 14px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                     >
                                 </div>
                             </div>
@@ -6232,38 +6772,38 @@ export function renderQuotationStudio(state) {
                             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
                                 <div>
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-text-heading); margin-bottom: 5px;">2. Place *</label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="text" 
                                         id="qs-cust-place" 
                                         required 
                                         value="${cust.place || ''}" 
                                         placeholder="Area / Locality" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                     >
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-text-heading); margin-bottom: 5px;">3. City *</label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="text" 
                                         id="qs-cust-city" 
                                         required 
                                         value="${cust.city || ''}" 
                                         placeholder="City / Town" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                     >
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--color-text-heading); margin-bottom: 5px;">4. Pincode *</label>
-                                    <input 
+                                    <input autocomplete="new-password" 
                                         type="text" 
                                         id="qs-cust-pin" 
                                         required 
                                         value="${cust.pincode || ''}" 
                                         placeholder="6-digit postal PIN" 
                                         class="glass-input" 
-                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: #0f172a !important; background: #ffffff !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                        style="width: 100%; height: 44px; font-size: 0.92rem; padding: 10px 14px; color: var(--color-text-main) !important; background: var(--input-bg) !important; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                                     >
                                 </div>
                             </div>
@@ -6308,7 +6848,7 @@ export function renderQuotationStudio(state) {
                                                 id="qs-mat-${cfg.key}" 
                                                 class="calc-mat-select glass-input"
                                                 onchange="if(Store.state.quoteStudio?.materials){ Store.state.quoteStudio.materials['${cfg.key}'] = this.value; }"
-                                                style="width: 100%; height: 42px; padding: 6px 8px; border: 1.5px solid #cbd5e1; background: #ffffff !important; color: #0f172a !important; border-radius: 6px; font-size: 0.82rem; font-weight: 600; outline: none; cursor: pointer;"
+                                                style="width: 100%; height: 42px; padding: 6px 8px; border: 1.5px solid var(--input-border); background: var(--input-bg) !important; color: var(--color-text-main) !important; border-radius: 6px; font-size: 0.82rem; font-weight: 600; outline: none; cursor: pointer;"
                                             >
                                                 <option value="none" ${selectedId === 'none' ? 'selected' : ''}>-- None (Not Included) --</option>
                                                 ${items.map(m => `
@@ -6361,8 +6901,9 @@ export function renderQuotationStudio(state) {
         }
         const found = catalog.find(m => m.id === selId || m.name === selId);
         if (found) return found;
-        return catalog.find(m => (m.category || '').toLowerCase() === catKey.toLowerCase()) ||
-               { id: defaultId, name: 'Standard ' + catKey, rate: 0, weightFactor: 0 };
+        const fallback = catalog.find(m => (m.category || '').toLowerCase() === catKey.toLowerCase());
+        if (fallback) return fallback;
+        return { id: 'none', name: 'None (Not Included)', rate: 0, weightFactor: 0, isNone: true };
     };
 
     const frameItem = getCatItem('frame', 'prof_box');
@@ -6565,8 +7106,8 @@ export function renderQuotationStudio(state) {
             </div>
 
             <div style="position: absolute; left: ${currentX}px; top: ${startY + drawH + 8}px; width: ${drawPaneW}px; text-align: center; z-index: 20;">
-                <div style="font-size: 0.65rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">W(${cw.unit})</div>
-                <input type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : '0.5'}" min="1" value="${cw.paneWidths?.[i] || 50}" onchange="window.updateStudioPaneWidth(${i}, this.value)" style="width: 68px; height: 28px; text-align: center; font-weight: 700; font-size: 0.95rem; color: #0f172a; border: 1.5px solid #cbd5e1; border-radius: 5px; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.06); outline: none; padding: 2px 2px; box-sizing: border-box; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
+                <div style="font-size: 0.65rem; color: var(--color-text-muted); font-weight: 700; margin-bottom: 2px;">W(${cw.unit})</div>
+                <input autocomplete="new-password" type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : (cw.unit === 'inch' || cw.unit === 'feet' ? '0.1' : '0.5')}" min="${cw.unit === 'mm' ? 10 : (cw.unit === 'inch' ? 0.5 : (cw.unit === 'feet' ? 0.1 : 1))}" max="${parseFloat((cw.totalW - ((cw.cols - 1) * (cw.unit === 'mm' ? 10 : (cw.unit === 'inch' ? 0.5 : (cw.unit === 'feet' ? 0.1 : 1))))).toFixed(1))}" value="${cw.paneWidths?.[i] || 50}" onchange="window.updateStudioPaneWidth(${i}, this.value)" onkeydown="if(event.key==='Enter'){ window.updateStudioPaneWidth(${i}, this.value); this.blur(); }" style="width: 68px; height: 28px; text-align: center; font-weight: 700; font-size: 0.95rem; color: var(--color-text-main); border: 1.5px solid var(--input-border); border-radius: 5px; background: var(--color-bg-surface); box-shadow: 0 1px 3px rgba(0,0,0,0.06); outline: none; padding: 2px 2px; box-sizing: border-box; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
             </div>
         `;
 
@@ -6585,12 +7126,12 @@ export function renderQuotationStudio(state) {
 
         return `
             <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
-                <label style="font-size: 0.72rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtmlAttr(label)}">${label}</label>
+                <label style="font-size: 0.72rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtmlAttr(label)}">${label}</label>
                 <select 
                     id="studio-mat-${catKey}" 
                     class="calc-mat-select" 
                     onchange="window.updateStudioGrid('mat_${catKey}', this.value)" 
-                    style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; cursor: pointer; text-overflow: ellipsis;"
+                    style="width: 100%; height: 32px; padding: 4px 6px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.78rem; font-weight: 600; color: var(--color-text-main); background: var(--color-bg-surface); outline: none; cursor: pointer; text-overflow: ellipsis;"
                 >
                     <option value="none" ${currentVal === 'none' ? 'selected' : ''}>-- None (Not Included) --</option>
                     ${items.map(m => `
@@ -6628,7 +7169,7 @@ export function renderQuotationStudio(state) {
 
                     <div style="border-left: 1px solid #334155; padding-left: 16px;">
                         <div style="font-size: 0.7rem; color: #94a3b8; font-weight: 700; text-transform: uppercase;">LOCATION</div>
-                        <div style="font-size: 0.88rem; font-weight: 600; color: #cbd5e1;">📍 ${cust.place || ''}, ${cust.city || ''} - ${cust.pincode || ''}</div>
+                        <div style="font-size: 0.88rem; font-weight: 600; color: var(--input-border);">📍 ${cust.place || ''}, ${cust.city || ''} - ${cust.pincode || ''}</div>
                     </div>
                 </div>
 
@@ -6649,30 +7190,30 @@ export function renderQuotationStudio(state) {
             </div>
 
             <!-- 2. TOP CONTROL BAR (MATCHING QUICK CALCULATION MODEL & 3-ROW LAYOUT) -->
-            <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: var(--color-bg-surface); border: 1px solid var(--input-border); border-radius: 8px; padding: 16px 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px;">
                 
                 <!-- Top Row: Status Dot on Left, Design Model & Unit Dropdown on TOP RIGHT -->
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px; flex-wrap: wrap; gap: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--glass-border); padding-bottom: 10px; flex-wrap: wrap; gap: 10px;">
                     
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
-                        <span style="font-size: 0.85rem; font-weight: 800; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Window Studio Estimator</span>
+                        <span style="font-size: 0.85rem; font-weight: 800; color: var(--color-text-heading); text-transform: uppercase; letter-spacing: 0.5px;">Window Studio Estimator</span>
                     </div>
 
                     <!-- TOP RIGHT: DESIGN MODEL & UNIT SELECT -->
                     <div style="display: flex; align-items: center; gap: 16px; margin-left: auto;">
                         <div style="text-align: right;">
-                            <div style="font-size: 0.68rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">DESIGN MODEL</div>
+                            <div style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">DESIGN MODEL</div>
                             <div style="font-size: 1.15rem; font-weight: 800; color: #0284c7; margin-top: 1px;">${generatedModelTitle}</div>
                         </div>
 
                         <!-- Unit Dropdown (Select) -->
-                        <div style="display: flex; align-items: center; gap: 6px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 4px 8px;">
-                            <span style="font-size: 0.72rem; color: #64748b; font-weight: 700;">UNIT:</span>
+                        <div style="display: flex; align-items: center; gap: 6px; background: var(--color-bg-card); border: 1.5px solid var(--input-border); border-radius: 6px; padding: 4px 8px;">
+                            <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">UNIT:</span>
                             <select 
                                 id="studio-unit-select" 
                                 onchange="window.toggleStudioUnit(this.value)" 
-                                style="border: none; background: transparent; font-size: 0.85rem; font-weight: 800; color: #0f172a; outline: none; cursor: pointer; text-transform: uppercase;"
+                                style="border: none; background: transparent; font-size: 0.85rem; font-weight: 800; color: var(--color-text-main); outline: none; cursor: pointer; text-transform: uppercase;"
                             >
                                 <option value="cm" ${cw.unit === 'cm' ? 'selected' : ''}>CM</option>
                                 <option value="mm" ${cw.unit === 'mm' ? 'selected' : ''}>MM</option>
@@ -6685,22 +7226,23 @@ export function renderQuotationStudio(state) {
 
                 </div>
 
-                <!-- Middle Row: 7 Material Columns Grid on a Single Sleek Row ('3. Panel' strictly) -->
-                <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: flex-end;">
+                <!-- Middle Row: 8 Material Columns Grid on a Single Sleek Row -->
+                <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; align-items: flex-end;">
                     ${renderStudioMatCol('frame', '1. Profile', ['profile', 'frame', 'aluminum_profile', 'al_profile'], qs.materials?.frame)}
                     ${renderStudioMatCol('pipe', '2. Pipe', ['pipe', 'tube'], qs.materials?.pipe)}
                     ${renderStudioMatCol('panel', '3. Panel', ['panel', 'sheet', 'glass', 'acp'], qs.materials?.panel)}
                     ${renderStudioMatCol('hinge', '4. Hinges', ['hinges', 'hinge', 'hardware'], qs.materials?.hinge)}
-                    ${renderStudioMatCol('lock', '5. Lock & Accessories', ['lock', 'lock & accessories', 'accessories'], qs.materials?.lock)}
-                    ${renderStudioMatCol('hook', '6. Hook & Rubber', ['hook', 'hook & rubber', 'rubber', 'handle'], qs.materials?.hook)}
-                    ${renderStudioMatCol('paint', '7. Paint', ['paint', 'coating'], qs.materials?.paint)}
+                    ${renderStudioMatCol('paint', '5. Paint', ['paint', 'coating'], qs.materials?.paint)}
+                    ${renderStudioMatCol('lock', '6. Lock & Accessories', ['lock', 'lock & accessories', 'accessories'], qs.materials?.lock)}
+                    ${renderStudioMatCol('hook', '7. Hook', ['hook'], qs.materials?.hook)}
+                    ${renderStudioMatCol('rubber', '8. Rubber', ['rubber'], qs.materials?.rubber)}
                 </div>
 
                 <!-- Bottom Row (Below Materials): Kalli Presets on Left + Search Bar on Right -->
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 8px; border-top: 1px dashed #e2e8f0;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 8px; border-top: 1px dashed var(--glass-border);">
                     
                     <!-- WINDOW PANES & CUSTOM KALLI TOOLBAR -->
-                    <div style="display: flex; align-items: stretch; border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; overflow: hidden; background: #262626; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                    <div class="calc-kalli-toolbar" style="display: flex; align-items: stretch; border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; overflow: hidden; background: #262626; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
                         <!-- Label: WINDOW PANES: -->
                         <div style="padding: 6px 14px; display: flex; align-items: center; background: rgba(255,255,255,0.06); color: #38bdf8; font-size: 0.84rem; font-weight: 800; letter-spacing: 0.5px; border-right: 1px solid rgba(255,255,255,0.18); text-transform: uppercase;">
                             WINDOW PANES:
@@ -6708,8 +7250,8 @@ export function renderQuotationStudio(state) {
 
                         <!-- Custom Kalli Input -->
                         <div style="display: flex; align-items: center; padding: 0 12px; border-right: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.18);">
-                            <span style="color: #e2e8f0; font-size: 0.82rem; font-weight: 600; margin-right: 8px;">Custom Kalli:</span>
-                            <input 
+                            <span style="color: var(--glass-border); font-size: 0.82rem; font-weight: 600; margin-right: 8px;">Custom Kalli:</span>
+                            <input autocomplete="new-password" 
                                 type="number" 
                                 class="hide-spin"
                                 min="1" 
@@ -6751,23 +7293,23 @@ export function renderQuotationStudio(state) {
                     <!-- Search Bar with Autocomplete Dropdown for Saved Files, Window Types & Models -->
                     <div style="flex: 1; max-width: 380px; min-width: 240px; margin-left: auto; position: relative;" id="calc-search-container">
                         <div style="position: relative; display: flex; align-items: center;">
-                            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: #64748b; pointer-events: none; z-index: 2;">🔍</span>
+                            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: var(--color-text-muted); pointer-events: none; z-index: 2;">🔍</span>
                             <input 
                                 type="text" 
                                 id="calc-search-bar" 
-                                autocomplete="off"
+                                autocomplete="new-password"
                                 placeholder="Search window presets, types, or dimensions (e.g. 150x140)..." 
                                 value="${window.calcSearchQuery || ''}"
                                 onfocus="window.openCalcSearchDropdown(this.value)"
                                 oninput="window.handleCalcSearchInput(this.value)"
                                 onkeydown="window.handleCalcSearchKey(event)"
-                                style="width: 100%; padding: 7px 32px 7px 32px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.84rem; outline: none; background: #ffffff !important; color: #0f172a !important; font-weight: 600; caret-color: #0284c7; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
+                                style="width: 100%; padding: 7px 32px 7px 32px; border: 1.5px solid var(--input-border); border-radius: 6px; font-size: 0.84rem; outline: none; background: var(--input-bg) !important; color: var(--color-text-main) !important; font-weight: 600; caret-color: #0284c7; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);"
                             >
                             <button 
                                 type="button"
                                 id="calc-search-clear-btn"
                                 onclick="window.clearCalcSearch()" 
-                                style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: #e2e8f0; border: none; color: #475569; width: 18px; height: 18px; border-radius: 50%; display: ${window.calcSearchQuery ? 'flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; font-weight: 700; line-height: 1; padding: 0;"
+                                style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: var(--glass-border); border: none; color: var(--color-text-muted); width: 18px; height: 18px; border-radius: 50%; display: ${window.calcSearchQuery ? 'flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; font-weight: 700; line-height: 1; padding: 0;"
                                 title="Clear search"
                             >×</button>
                         </div>
@@ -6775,7 +7317,7 @@ export function renderQuotationStudio(state) {
                         <!-- Floating Dropdown for Saved Files, Window Types, and Presets -->
                         <div 
                             id="calc-search-dropdown" 
-                            style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; width: 100%; max-height: 380px; overflow-y: auto; background: #ffffff; border: 1.5px solid #0284c7; border-radius: 8px; box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.25), 0 6px 14px -2px rgba(15, 23, 42, 0.12); z-index: 1000; text-align: left;"
+                            style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; width: 100%; max-height: 380px; overflow-y: auto; background: var(--color-bg-surface); border: 1.5px solid #0284c7; border-radius: 8px; box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.25), 0 6px 14px -2px rgba(15, 23, 42, 0.12); z-index: 1000; text-align: left;"
                         ></div>
                     </div>
 
@@ -6784,19 +7326,19 @@ export function renderQuotationStudio(state) {
             </div>
 
             <!-- 3. 2D INTERACTIVE MODEL CANVAS -->
-            <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative;">
+            <div style="background: var(--color-bg-surface); border: 1px solid var(--input-border); border-radius: 8px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative;">
                 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #10b981;"></span>
-                        <span style="font-size: 0.85rem; font-weight: 800; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Window W${itemNum} Interactive Canvas</span>
+                        <span style="font-size: 0.85rem; font-weight: 800; color: var(--color-text-heading); text-transform: uppercase; letter-spacing: 0.5px;">Window W${itemNum} Interactive Canvas</span>
                     </div>
-                    <div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">
+                    <div style="font-size: 0.78rem; color: var(--color-text-muted); font-weight: 600;">
                         Area: <strong>${areaSqFt.toFixed(2)} sq.ft</strong> (${(areaSqFt * 0.0929).toFixed(2)} m²) • Perimeter: <strong>${outerPerimeterFt.toFixed(2)} ft</strong>
                     </div>
                 </div>
 
-                <div style="position: relative; width: 100%; height: 380px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                <div id="studio-calc-cad-viewport" class="calc-cad-preview-sheet" style="position: relative; width: 100%; height: 380px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
                     
                     <!-- Top-Right Dedicated Reset Button -->
                     <button 
@@ -6807,13 +7349,13 @@ export function renderQuotationStudio(state) {
                             position: absolute; 
                             top: 14px; 
                             right: 16px; 
-                            background: #ffffff; 
-                            border: 1.5px solid #cbd5e1; 
+                            background: var(--color-bg-surface); 
+                            border: 1.5px solid var(--input-border); 
                             border-radius: 6px; 
                             padding: 5px 12px; 
                             font-size: 0.74rem; 
                             font-weight: 700; 
-                            color: #475569; 
+                            color: var(--color-text-muted); 
                             display: flex; 
                             align-items: center; 
                             gap: 5px; 
@@ -6823,7 +7365,7 @@ export function renderQuotationStudio(state) {
                             transition: all 0.15s ease;
                         "
                         onmouseover="this.style.borderColor='#ef4444'; this.style.color='#ef4444'; this.style.background='#fef2f2';"
-                        onmouseout="this.style.borderColor='#cbd5e1'; this.style.color='#475569'; this.style.background='#ffffff';"
+                        onmouseout="this.style.borderColor='var(--input-border)'; this.style.color='#475569'; this.style.background='#ffffff';"
                     >
                         <span style="font-size: 0.85rem; line-height: 1;">↺</span> Reset
                     </button>
@@ -6838,16 +7380,16 @@ export function renderQuotationStudio(state) {
                     </div>
 
                     <!-- Left Height Input Badge: Generous Width to prevent digit truncation -->
-                    <div style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; z-index: 30; background: white; padding: 6px 14px; min-width: 104px; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-                        <div style="font-size: 0.68rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">HEIGHT (${cw.unit})</div>
-                        <input type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : '0.5'}" min="1" value="${cw.totalH}" onchange="window.updateStudioGrid('totalH', this.value)" style="width: 96px; min-width: 96px; height: 34px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0f172a; border: 1.5px solid #0284c7; border-radius: 5px; background: #ffffff; outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
+                    <div style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; z-index: 30; background: var(--color-bg-surface); padding: 6px 14px; min-width: 104px; border-radius: 6px; border: 1px solid var(--input-border); box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 700; margin-bottom: 2px;">HEIGHT (${cw.unit})</div>
+                        <input autocomplete="new-password" type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : '0.5'}" min="1" value="${cw.totalH}" onchange="window.updateStudioGrid('totalH', this.value)" style="width: 96px; min-width: 96px; height: 34px; text-align: center; font-weight: 800; font-size: 1.15rem; color: var(--color-text-main); border: 1.5px solid #0284c7; border-radius: 5px; background: var(--color-bg-surface); outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
                     </div>
 
                     <!-- Bottom Width Badge: Generous Width to prevent digit truncation -->
-                    <div style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 30; background: white; padding: 6px 16px; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 700;">TOTAL W:</span>
-                        <input type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : '0.5'}" min="1" value="${cw.totalW}" onchange="window.updateStudioGrid('totalW', this.value)" style="width: 96px; min-width: 96px; height: 32px; text-align: center; font-weight: 800; font-size: 1.15rem; color: #0f172a; border: 1.5px solid #0284c7; border-radius: 5px; background: #ffffff; outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
-                        <span style="font-size: 0.75rem; font-weight: 700; color: #475569;">${cw.unit}</span>
+                    <div style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 30; background: var(--color-bg-surface); padding: 6px 16px; border-radius: 6px; border: 1px solid var(--input-border); box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+                        <span style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700;">Width (${cw.unit}):</span>
+                        <input autocomplete="new-password" type="number" class="hide-spin" step="${cw.unit === 'mm' ? '10' : '0.5'}" min="1" value="${cw.totalW}" onchange="window.updateStudioGrid('totalW', this.value)" style="width: 96px; min-width: 96px; height: 32px; text-align: center; font-weight: 800; font-size: 1.15rem; color: var(--color-text-main); border: 1.5px solid #0284c7; border-radius: 5px; background: var(--color-bg-surface); outline: none; padding: 2px 2px; box-sizing: border-box; overflow: visible; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; font-variant-numeric: tabular-nums;">
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted);">${cw.unit}</span>
                     </div>
 
                 </div>
@@ -6948,14 +7490,14 @@ export function renderQuotationStudio(state) {
                         <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-text-heading);">Labor Charges</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <span style="font-size: 0.85rem; font-weight: 700; color: var(--color-text-muted);">${currency}</span>
-                            <input type="number" step="50" min="0" value="${laborCharges}" onchange="window.updateStudioGrid('laborCharge', this.value)" style="width: 80px; text-align: right; padding: 4px 6px; font-weight: 800; font-size: 0.9rem; border-radius: 5px; border: 1px solid var(--glass-border); background: var(--color-bg-card); color: var(--color-text-main);">
+                            <input autocomplete="new-password" type="number" step="50" min="0" value="${laborCharges}" onchange="window.updateStudioGrid('laborCharge', this.value)" style="width: 80px; text-align: right; padding: 4px 6px; font-weight: 800; font-size: 0.9rem; border-radius: 5px; border: 1px solid var(--glass-border); background: var(--color-bg-card); color: var(--color-text-main);">
                         </div>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 1rem; background: var(--color-bg-main); border-radius: 8px; border: 1px solid var(--glass-border);">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-text-heading);">Margin / Profit %</span>
+                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-text-heading);">Profit %</span>
                         <div style="display: flex; align-items: center; gap: 6px;">
-                            <input type="number" step="1" min="0" max="100" value="${profitMarginPercent}" onchange="window.updateStudioGrid('profitMarginPercent', this.value)" style="width: 60px; text-align: right; padding: 4px 6px; font-weight: 800; font-size: 0.9rem; border-radius: 5px; border: 1px solid var(--glass-border); background: var(--color-bg-card); color: #10b981;">
+                            <input autocomplete="new-password" type="number" step="1" min="0" max="100" value="${profitMarginPercent}" onchange="window.updateStudioGrid('profitMarginPercent', this.value)" style="width: 60px; text-align: right; padding: 4px 6px; font-weight: 800; font-size: 0.9rem; border-radius: 5px; border: 1px solid var(--glass-border); background: var(--color-bg-card); color: #10b981;">
                             <span style="font-size: 0.85rem; font-weight: 800; color: var(--color-text-muted);">%</span>
                         </div>
                     </div>
@@ -6977,9 +7519,9 @@ export function renderQuotationStudio(state) {
 
             <!-- Live Saved Windows in this Quotation -->
             ${draftItems.length > 0 ? `
-                <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 12px 18px; margin-bottom: 0.75rem; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+                <div style="background: var(--color-bg-card); border: 1.5px solid var(--input-border); border-radius: 10px; padding: 12px 18px; margin-bottom: 0.75rem; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 0.8rem; font-weight: 800; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
+                        <span style="font-size: 0.8rem; font-weight: 800; color: var(--color-text-heading); text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
                             <span>📋</span> Saved Windows in this Quotation (${draftItems.length})
                         </span>
                         <span style="font-size: 0.82rem; font-weight: 800; color: #0284c7;">
@@ -6988,7 +7530,7 @@ export function renderQuotationStudio(state) {
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                         ${draftItems.map((it, idx) => `
-                            <div style="background: white; border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                            <div style="background: var(--color-bg-surface); border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700; color: var(--color-text-main); display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                                 <span style="background: #0284c7; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem;">W${idx + 1}</span>
                                 <span>${it.cols} Kalli (${it.width}×${it.height} ${it.unit})</span>
                                 <span style="background: #e0f2fe; color: #0369a1; padding: 1px 7px; border-radius: 4px;">${it.qty} pcs</span>
@@ -7006,7 +7548,7 @@ export function renderQuotationStudio(state) {
                 <div style="display: flex; align-items: center; gap: 1.25rem;">
                     <div style="display: flex; align-items: center; gap: 0.75rem; background: var(--color-bg-main); padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--glass-border);">
                         <label style="font-size: 0.85rem; font-weight: 800; color: var(--color-text-heading); text-transform: uppercase; letter-spacing: 0.5px;">Quantity:</label>
-                        <input 
+                        <input autocomplete="new-password" 
                             type="number" 
                             id="studio-item-qty" 
                             class="hide-spin"
@@ -8084,7 +8626,7 @@ export function renderDetailedCalculation(state) {
                         infoTooltip: 'Search verified clients, leads, and price calculation contacts'
                     }) : `
                         <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">Client Name *</label>
-                        <input type="text" value="${calc.customerName || ''}" oninput="window.updateStudioCalc('customerName', this.value)" class="glass-input" style="width: 100%;">
+                        <input autocomplete="new-password" type="text" value="${calc.customerName || ''}" oninput="window.updateStudioCalc('customerName', this.value)" class="glass-input" style="width: 100%;">
                     `}
                 </div>
 
@@ -8092,7 +8634,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Location / Site Address
                     </label>
-                    <input type="text" 
+                    <input autocomplete="new-password" type="text" 
                            id="calc-studio-location"
                            value="${calc.customerLocation || ''}" 
                            placeholder="e.g. Kozhikode, Kerala"
@@ -8105,7 +8647,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Phone Number
                     </label>
-                    <input type="text" 
+                    <input autocomplete="new-password" type="text" 
                            id="calc-studio-phone"
                            value="${calc.customerPhone || ''}" 
                            placeholder="e.g. 9846112233"
@@ -8121,7 +8663,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Product / Window Description
                     </label>
-                    <input type="text" 
+                    <input autocomplete="new-password" type="text" 
                            value="${calc.itemName || 'Window W1'}" 
                            placeholder="e.g. Window W1 - Master Bedroom"
                            oninput="window.updateStudioCalc('itemName', this.value)" 
@@ -8133,7 +8675,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Width (cm) <span style="color: var(--color-primary); font-size: 0.72rem;">(${(calc.width / 30.48).toFixed(1)} ft)</span>
                     </label>
-                    <input type="number" 
+                    <input autocomplete="new-password" type="number" 
                            value="${calc.width}" 
                            step="1"
                            min="30"
@@ -8147,7 +8689,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Height (cm) <span style="color: var(--color-primary); font-size: 0.72rem;">(${(calc.height / 30.48).toFixed(1)} ft)</span>
                     </label>
-                    <input type="number" 
+                    <input autocomplete="new-password" type="number" 
                            value="${calc.height}" 
                            step="1"
                            min="30"
@@ -8161,7 +8703,7 @@ export function renderDetailedCalculation(state) {
                     <label style="display: block; font-size: 0.78rem; color: var(--color-text-muted); margin-bottom: 0.35rem; font-weight: 500;">
                         Quantity (Units)
                     </label>
-                    <input type="number" 
+                    <input autocomplete="new-password" type="number" 
                            value="${calc.quantity || 1}" 
                            min="1"
                            max="100"
@@ -8212,11 +8754,11 @@ export function renderDetailedCalculation(state) {
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.6rem; padding: 0.6rem; background: var(--input-bg); border-radius: 6px; border: 1px solid var(--glass-border);">
                             <div>
                                 <label style="font-size: 0.7rem; color: var(--color-text-muted);">Columns</label>
-                                <input type="number" min="1" max="8" value="${calc.cols || 2}" oninput="window.updateStudioCalc('cols', this.value)" class="glass-input" style="width: 100%; padding: 4px; font-size: 0.8rem;">
+                                <input autocomplete="new-password" type="number" min="1" max="8" value="${calc.cols || 2}" oninput="window.updateStudioCalc('cols', this.value)" class="glass-input" style="width: 100%; padding: 4px; font-size: 0.8rem;">
                             </div>
                             <div>
                                 <label style="font-size: 0.7rem; color: var(--color-text-muted);">Rows</label>
-                                <input type="number" min="1" max="8" value="${calc.rows || 1}" oninput="window.updateStudioCalc('rows', this.value)" class="glass-input" style="width: 100%; padding: 4px; font-size: 0.8rem;">
+                                <input autocomplete="new-password" type="number" min="1" max="8" value="${calc.rows || 1}" oninput="window.updateStudioCalc('rows', this.value)" class="glass-input" style="width: 100%; padding: 4px; font-size: 0.8rem;">
                             </div>
                         </div>
                     ` : ''}
@@ -8445,7 +8987,7 @@ export function renderDetailedCalculation(state) {
                 
                 <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--input-bg); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--glass-border);">
                     <span style="font-size: 0.78rem; color: var(--color-text-muted);">Profit Margin:</span>
-                    <input type="number" 
+                    <input autocomplete="new-password" type="number" 
                            value="${calc.marginPct || 20}" 
                            min="0" 
                            max="100" 

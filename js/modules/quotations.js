@@ -1,3 +1,93 @@
+
+// Universal Helper to Aggregate & Format Materials Used for Custom Details Section
+window.getQuotationCustomDetailsText = function(quoteOrState) {
+    if (!quoteOrState) return '';
+    if (quoteOrState.customDetails && typeof quoteOrState.customDetails === 'string' && quoteOrState.customDetails.trim()) {
+        return quoteOrState.customDetails.trim();
+    }
+
+    const store = window.Store || Store;
+    const items = quoteOrState.items || [];
+    let lines = [];
+
+    // 1. Try to extract from calculateQuoteBOM if items exist
+    if (items.length > 0 && typeof window.calculateQuoteBOM === 'function') {
+        try {
+            const bom = window.calculateQuoteBOM(quoteOrState);
+            if (bom && bom.consolidated && bom.consolidated.length > 0) {
+                lines = bom.consolidated.map(c => {
+                    const desc = c.description || c.category || 'Component';
+                    const spec = c.spec ? ` (${c.spec})` : '';
+                    const qtyStr = c.quantity ? ` - ${c.quantity} ${c.unit || ''}`.trim() : '';
+                    return `• ${desc}${spec}${qtyStr}`;
+                });
+            }
+        } catch (e) {}
+    }
+
+    // 2. Also include explicit item descriptions or materials used in the quotation
+    if (items.length > 0) {
+        items.forEach((it) => {
+            if (it.desc && String(it.desc).trim()) {
+                const descLine = `• ${String(it.desc).trim()}`;
+                if (!lines.some(l => l.toLowerCase().includes(String(it.desc).trim().toLowerCase()))) {
+                    lines.push(descLine);
+                }
+            }
+            if (it.materials && typeof it.materials === 'object') {
+                Object.entries(it.materials).forEach(([k, v]) => {
+                    const matName = (v && typeof v === 'object') ? v.name : v;
+                    if (matName && String(matName).trim()) {
+                        const matLine = `• ${k}: ${String(matName).trim()}`;
+                        if (!lines.some(l => l.toLowerCase().includes(String(matName).trim().toLowerCase()))) {
+                            lines.push(matLine);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    // 3. Always include configured Default Description hardware/finish specs alongside dynamic materials used
+    const configuredDesc = store.state?.settings?.quotationDefaults?.defaultDescription;
+    const defaultSpecsText = (configuredDesc && /epoxy|locking|hinges/i.test(configuredDesc))
+        ? configuredDesc
+        : [
+            'Hinges & Stainless Steel (Stainless Steel Hinges)',
+            'Premium Quality Epoxy',
+            'Fully Locking System'
+        ].join('\n');
+    const defaultSpecLines = defaultSpecsText.split('\n').map(l => l.trim()).filter(Boolean);
+
+    defaultSpecLines.forEach(specLine => {
+        const alreadyIncluded = lines.some(l => l.toLowerCase().includes(specLine.toLowerCase()));
+        if (!alreadyIncluded) {
+            lines.push(`• ${specLine.replace(/^[•\-\*]\s*/, '')}`);
+        }
+    });
+
+    return lines.join('\n');
+};
+
+window.refreshQuoteCustomDetails = function() {
+    const textEl = document.getElementById('quote-custom-details-text');
+    if (textEl) {
+        const text = window.getQuotationCustomDetailsText(createQuoteState);
+        textEl.value = text;
+        createQuoteState.customDetails = text;
+        if (window.showStudioToast) window.showStudioToast('✓ Custom Details auto-populated from quotation items!');
+    }
+};
+
+window.updateQuoteCustomDetails = function(val) {
+    createQuoteState.customDetails = val;
+};
+
+window.updateUnifiedQuoteTerms = function(val) {
+    createQuoteState.termsText = val;
+    createQuoteState.termsRows = val.split('\n').map(l => l.trim()).filter(Boolean);
+};
+
 import { Store } from '../store.js';
 
 // --- HELPERS ---
@@ -79,52 +169,74 @@ let createQuoteState = {
 // --- ACTIONS ---
 
 window.initCreateQuotation = (forceStandard = false) => {
-    if (!forceStandard && typeof window.startQuotationStudio === 'function') {
-        return window.startQuotationStudio();
-    }
     const store = window.Store || Store;
-    const defId = store.generateNextQuotationNumber ? store.generateNextQuotationNumber(false) : ('Q-' + new Date().getFullYear() + '-001');
-    const defTitle = store.state?.settings?.quotationDefaults?.title || 'Quotation / Estimate';
-    const defTerms = store.state?.settings?.quotationDefaults?.termsRows ? [...store.state.settings.quotationDefaults.termsRows] : [
-        '1. Rates are valid for 15 days from the date of quotation.',
-        '2. 50% advance along with confirmed work order.',
-        '3. Delivery within 10-14 working days after advance and dimension approval.',
-        '4. Transport & installation extra as per actual site conditions.'
+    const defId = store.generateNextQuotationNumber ? store.generateNextQuotationNumber(false) : ('QT-' + String((store.state.quotations || []).length + 1).padStart(6, '0'));
+    const qDefaults = store.state?.settings?.quotationDefaults || {};
+    const defaultHardwareNotes = [
+        `Hinges & Hooks: ${qDefaults.hardwareHingesHooks || 'Stylo Steel'}`,
+        `Paint: ${qDefaults.hardwarePaint || 'Premium Quality Epoxy'}`,
+        `Lock: ${qDefaults.hardwareLock || 'Fully Locking System'}`
     ];
+    const baseTerms = (qDefaults.termsRows && qDefaults.termsRows.length > 0)
+        ? [...qDefaults.termsRows]
+        : [
+            'Rates are valid for 30 days from quotation date.',
+            '50% Advance with purchase order confirmation, balance before delivery.',
+            'Delivery timeline: 14 to 21 working days after site measurement sign-off.',
+            'Site installation and transport extra as quoted unless specifically included.',
+            'All structural steel products carry a 5-year anti-rust structural warranty.',
+            '7 Days Validity'
+        ];
+    if (!qDefaults._customTermsSaved && !baseTerms.some(t => /7\s*days\s*validity/i.test(String(t)))) {
+        baseTerms.push('7 Days Validity');
+    }
+    const defTerms = baseTerms
+        .map(t => String(t || '').trim())
+        .filter(Boolean)
+        .map((t, idx) => `${idx + 1}. ${t.replace(/^\d+[\.\)]\s*/, '')}`);
 
-    // Reset State
     createQuoteState = {
         id: defId,
-        title: defTitle,
+        title: qDefaults.title || 'Quotation / Estimate',
         customer: '',
         customerId: '',
         customerAddress: '',
+        billingAddress: '',
+        shippingAddress: '',
         customerPhone: '',
         date: new Date().toISOString().split('T')[0],
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        refNo: 'REF-' + Date.now().toString().slice(-4),
-        items: [{ id: Date.now(), name: '', description: '', qty: 1, uom: 'pcs', price: 0, discount: 0, tax: 0, total: 0 }],
+        dueDate: '',
+        refNo: '',
+        salesperson: '',
+        projectName: '',
+        subject: '',
+        customerNotes: 'Looking forward for your business.',
+        items: [{ id: Date.now(), name: '', desc: '', description: '', qty: 1, uom: 'pcs', rate: 0, price: 0, discount: 0, tax: 0, total: 0, image: '', drawingSvg: '' }],
         discountType: 'percentage',
         discountValue: 0,
+        shippingCharges: 0,
+        applyShippingTax: false,
+        shippingTaxRate: 18,
+        adjustmentLabel: 'Adjustment',
+        adjustment: 0,
         transport: 0,
         labour: 0,
-        roundOff: true,
+        roundOff: false,
         advancePayment: 0,
         balanceDue: 0,
         termsRows: [...defTerms],
+        attachments: [],
         printOptions: {
             showLogoHeader: true,
             showBankDetails: true
         }
     };
-    renderCreateView();
+
+    window.openUnifiedQuoteEditor('create', createQuoteState);
 };
 
 function renderCreateView() {
-    const main = document.getElementById('main-view');
-    if (!main) return;
-    main.innerHTML = '';
-    main.appendChild(renderCreateQuotationUI());
+    window.openUnifiedQuoteEditor('create', createQuoteState);
 }
 
 window.selectQuoteCustomer = (nameOrId) => {
@@ -351,6 +463,7 @@ window.saveQuotation = (andPrint = false) => {
         balanceDue: balanceDue,
         status: 'Draft',
         termsRows: quoteTerms,
+        customDetails: createQuoteState.customDetails || window.getQuotationCustomDetailsText(createQuoteState),
         printOptions: { ...createQuoteState.printOptions },
         items: createQuoteState.items.map(i => ({
             name: i.name,
@@ -466,7 +579,7 @@ function renderCreateQuotationUI() {
                         value: createQuoteState.customer,
                         placeholder: 'Please select a customer name',
                         infoTooltip: 'Search verified clients, leads, and price calculation contacts'
-                    }) : `<input type="text" value="${createQuoteState.customer}" oninput="window.selectQuoteCustomer(this.value)" class="glass-input" style="width: 100%;">`}
+                    }) : `<input autocomplete="new-password" type="text" value="${createQuoteState.customer}" oninput="window.selectQuoteCustomer(this.value)" class="glass-input" style="width: 100%;">`}
                     ${selectedCust ? `
                         <div style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--color-text-muted); display: flex; justify-content: space-between; background: var(--input-bg); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--glass-border);">
                             <span>Customer ID: <strong style="color: var(--color-primary);">${selectedCust.id}</strong></span>
@@ -476,7 +589,7 @@ function renderCreateQuotationUI() {
                 </div>
                 <div style="margin-bottom: 1rem;">
                     <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Address</label>
-                    <textarea onchange="window.updateQuoteGlobal('customerAddress', this.value)" 
+                    <textarea autocomplete="new-password" onchange="window.updateQuoteGlobal('customerAddress', this.value)" 
                         class="glass-input glass-dimmed-input" style="width: 100%; height: 65px; resize: none; padding: 0.55rem 0.75rem;" 
                         placeholder="Customer Address">${createQuoteState.customerAddress}</textarea>
                 </div>
@@ -499,7 +612,7 @@ function renderCreateQuotationUI() {
                         <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 600; margin-bottom: 0.4rem;">
                             Quotation Number * <span style="font-size: 0.75rem; color: var(--color-primary-light);">(Editable Override)</span>
                         </label>
-                        <input type="text" id="quote-number-input" value="${createQuoteState.id || ''}" 
+                        <input autocomplete="new-password" type="text" id="quote-number-input" value="${createQuoteState.id || ''}" 
                             onchange="window.updateQuoteGlobal('id', this.value)" 
                             class="glass-input glass-dimmed-input" 
                             style="width: 100%; padding: 0.55rem 0.75rem; font-weight: 700; color: var(--color-primary-light); font-family: monospace;" 
@@ -509,7 +622,7 @@ function renderCreateQuotationUI() {
                         <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 600; margin-bottom: 0.4rem;">
                             Quotation Title * <span style="font-size: 0.75rem; color: var(--color-primary-light);">(Editable Override)</span>
                         </label>
-                        <input type="text" id="quote-title-input" value="${createQuoteState.title || 'Quotation / Estimate'}" 
+                        <input autocomplete="new-password" type="text" id="quote-title-input" value="${createQuoteState.title || 'Quotation / Estimate'}" 
                             onchange="window.updateQuoteGlobal('title', this.value)" 
                             class="glass-input glass-dimmed-input" 
                             style="width: 100%; padding: 0.55rem 0.75rem; font-weight: 600;" 
@@ -520,16 +633,16 @@ function renderCreateQuotationUI() {
                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Date *</label>
-                        <input type="date" value="${createQuoteState.date}" onchange="window.updateQuoteGlobal('date', this.value)" class="glass-input glass-dimmed-input" style="width: 100%; padding: 0.55rem 0.75rem;">
+                        <input autocomplete="new-password" type="date" value="${createQuoteState.date}" onchange="window.updateQuoteGlobal('date', this.value)" class="glass-input glass-dimmed-input" style="width: 100%; padding: 0.55rem 0.75rem;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Valid Until</label>
-                        <input type="date" value="${createQuoteState.dueDate}" onchange="window.updateQuoteGlobal('dueDate', this.value)" class="glass-input glass-dimmed-input" style="width: 100%; padding: 0.55rem 0.75rem;">
+                        <input autocomplete="new-password" type="date" value="${createQuoteState.dueDate}" onchange="window.updateQuoteGlobal('dueDate', this.value)" class="glass-input glass-dimmed-input" style="width: 100%; padding: 0.55rem 0.75rem;">
                     </div>
                 </div>
                 <div style="margin-top: 1rem;">
                      <label style="display: block; font-size: 0.85rem; color: var(--color-text-muted); font-weight: 500; margin-bottom: 0.4rem;">Reference No.</label>
-                     <input type="text" value="${createQuoteState.refNo}" onchange="window.updateQuoteGlobal('refNo', this.value)" 
+                     <input autocomplete="new-password" type="text" value="${createQuoteState.refNo}" onchange="window.updateQuoteGlobal('refNo', this.value)" 
                         class="glass-input glass-dimmed-input" style="width: 100%; padding: 0.55rem 0.75rem;" placeholder="e.g. REF-1001">
                 </div>
             </div>
@@ -553,17 +666,17 @@ function renderCreateQuotationUI() {
                         <tr style="border-bottom: 1px solid var(--glass-border); vertical-align: middle;">
                             <td style="padding: 1rem; color: var(--color-text-muted);">${index + 1}</td>
                             <td style="padding: 1rem;">
-                                <input type="text" value="${item.name}" onchange="window.updateQuoteItem(${index}, 'name', this.value)" placeholder="New Item Name" 
+                                <input autocomplete="new-password" type="text" value="${item.name}" onchange="window.updateQuoteItem(${index}, 'name', this.value)" placeholder="New Item Name" 
                                     class="glass-input" style="width: 100%; background: transparent; border: none; padding: 0.2rem; color: var(--color-text-heading); font-weight: 600;">
-                                <input type="text" value="${item.description}" onchange="window.updateQuoteItem(${index}, 'description', this.value)" placeholder="Description (Optional)" 
+                                <input autocomplete="new-password" type="text" value="${item.description}" onchange="window.updateQuoteItem(${index}, 'description', this.value)" placeholder="Description (Optional)" 
                                     class="glass-input" style="width: 100%; background: transparent; border: none; padding: 0.2rem; font-size: 0.85rem; color: var(--color-text-muted);">
                             </td>
                             <td style="padding: 1rem;">
-                                <input type="number" value="${item.qty}" min="1" onchange="window.updateQuoteItem(${index}, 'qty', this.value)" 
+                                <input autocomplete="new-password" type="number" value="${item.qty}" min="1" onchange="window.updateQuoteItem(${index}, 'qty', this.value)" 
                                     class="glass-input glass-dimmed-input" style="width: 100%; padding: 6px; text-align: center;">
                             </td>
                             <td style="padding: 1rem;">
-                                <input type="number" value="${item.price}" min="0" onchange="window.updateQuoteItem(${index}, 'price', this.value)" 
+                                <input autocomplete="new-password" type="number" value="${item.price}" min="0" onchange="window.updateQuoteItem(${index}, 'price', this.value)" 
                                     class="glass-input glass-dimmed-input" style="width: 100%; padding: 6px; text-align: right;">
                             </td>
 
@@ -599,17 +712,17 @@ function renderCreateQuotationUI() {
                 </div>
                  <div style="display: flex; justify-content: space-between; padding: 0.6rem 0; align-items: center; border-bottom: 1px solid var(--glass-border);">
                     <span style="color: var(--color-text-muted);">Global Discount (%)</span>
-                    <input type="number" value="${createQuoteState.discountValue}" onchange="window.updateQuoteGlobal('discountValue', this.value)" 
+                    <input autocomplete="new-password" type="number" value="${createQuoteState.discountValue}" onchange="window.updateQuoteGlobal('discountValue', this.value)" 
                         class="glass-input glass-dimmed-input" style="width: 75px; padding: 5px; text-align: center;">
                 </div>
                  <div style="display: flex; justify-content: space-between; padding: 0.6rem 0; align-items: center; border-bottom: 1px solid var(--glass-border);">
                     <span style="color: var(--color-text-muted);">Transport Charges</span>
-                    <input type="number" value="${createQuoteState.transport}" onchange="window.updateQuoteGlobal('transport', this.value)" 
+                    <input autocomplete="new-password" type="number" value="${createQuoteState.transport}" onchange="window.updateQuoteGlobal('transport', this.value)" 
                         class="glass-input glass-dimmed-input" style="width: 95px; padding: 5px; text-align: right;">
                 </div>
                  <div style="display: flex; justify-content: space-between; padding: 0.6rem 0; align-items: center; border-bottom: 1px solid var(--glass-border);">
                     <span style="color: var(--color-text-muted);">Labour Charges</span>
-                    <input type="number" value="${createQuoteState.labour}" onchange="window.updateQuoteGlobal('labour', this.value)" 
+                    <input autocomplete="new-password" type="number" value="${createQuoteState.labour}" onchange="window.updateQuoteGlobal('labour', this.value)" 
                         class="glass-input glass-dimmed-input" style="width: 95px; padding: 5px; text-align: right;">
                 </div>
                  <div style="display: flex; justify-content: space-between; padding: 0.6rem 0; border-bottom: 1px solid var(--glass-border);">
@@ -627,7 +740,7 @@ function renderCreateQuotationUI() {
                 <!-- Advance Payment Input with Auto-Apply Indicator -->
                 <div style="display: flex; justify-content: space-between; padding: 0.75rem 0 0.25rem; align-items: center;">
                     <span style="font-weight: 600; color: var(--color-text-heading); font-size: 0.9rem;">Advance Payment</span>
-                    <input type="number" min="0" value="${createQuoteState.advancePayment || ''}" 
+                    <input autocomplete="new-password" type="number" min="0" value="${createQuoteState.advancePayment || ''}" 
                         onchange="window.updateQuoteGlobal('advancePayment', this.value)" 
                         placeholder="0"
                         class="glass-input glass-dimmed-input"
@@ -658,32 +771,43 @@ function renderCreateQuotationUI() {
             </div>
         </div>
 
-        <!-- Global Terms / Description Management with Inline Customization -->
-        <div class="glass-panel glass-form-card" style="padding: 1.5rem; margin-bottom: 2rem; border-radius: var(--radius-lg); color: var(--color-text-main);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;">
+        <!-- Mandatory Custom Details (Materials Used) Row / Section -->
+        <div class="glass-panel glass-form-card" style="padding: 1.5rem; margin-bottom: 1.75rem; border-radius: var(--radius-lg); color: var(--color-text-main);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem; flex-wrap: wrap; gap: 0.75rem;">
                 <div>
                     <h4 style="margin: 0; color: var(--color-text-heading); font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-                        <i data-lucide="file-text" style="color: var(--color-primary); width: 18px; height: 18px;"></i> Terms & Conditions / Description
+                        <i data-lucide="layers" style="color: #38bdf8; width: 18px; height: 18px;"></i> Custom Details (Materials Used)
+                        <span style="font-size: 0.72rem; color: #ef4444; font-weight: 700; text-transform: uppercase; background: rgba(239, 68, 68, 0.12); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(239, 68, 68, 0.3);">*Mandatory</span>
                     </h4>
-                    <span style="font-size: 0.8rem; color: var(--color-text-muted);">Pre-populated from Settings -> Quotations. Edit, append or remove bullet points below.</span>
+                    <span style="font-size: 0.8rem; color: var(--color-text-muted);">Displays all materials used in this quotation. Automatically compiled from items &amp; BOM. Configurable in Settings.</span>
                 </div>
-                <button type="button" class="btn btn-secondary" onclick="window.addQuoteTermRow()" style="padding: 0.35rem 0.85rem; font-size: 0.82rem; display: flex; align-items: center; gap: 5px;">
-                    <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Row
+                <button type="button" class="btn btn-secondary" onclick="window.refreshQuoteCustomDetails()" style="font-size: 0.8rem; padding: 0.35rem 0.75rem; display: flex; align-items: center; gap: 5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);">
+                    <i data-lucide="refresh-cw" style="width: 13px; height: 13px;"></i> Auto-Populate from Items
                 </button>
             </div>
-            <div id="quote-terms-list" style="display: flex; flex-direction: column; gap: 0.6rem;">
-                ${(createQuoteState.termsRows || []).map((term, tIdx) => {
-                    const cleanTerm = term.replace(/^(\d+[\.\)]\s*)/, '');
-                    return `
-                        <div style="display: flex; gap: 0.6rem; align-items: center;">
-                            <span style="width: 26px; text-align: center; font-size: 0.88rem; font-weight: 700; color: var(--color-primary);">${tIdx + 1}.</span>
-                            <input type="text" class="glass-input glass-dimmed-input" style="flex: 1; padding: 0.55rem 0.85rem; font-size: 0.88rem;" value="${cleanTerm.replace(/"/g, '&quot;')}" onchange="window.updateQuoteTermRow(${tIdx}, this.value)" placeholder="Enter condition or term specification">
-                            <button type="button" onclick="window.removeQuoteTermRow(${tIdx})" style="color: #ef4444; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s;" title="Delete row">
-                                <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
-                            </button>
-                        </div>
-                    `;
-                }).join('')}
+            <div>
+                <textarea autocomplete="new-password" id="quote-custom-details-text" rows="5" class="glass-input" 
+                          style="width: 100%; padding: 0.85rem 1rem; font-size: 0.88rem; line-height: 1.6; resize: vertical; background: var(--input-bg, rgba(0,0,0,0.3)); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: #f8fafc;"
+                          oninput="window.updateQuoteCustomDetails(this.value)"
+                          placeholder="List of materials used in this quotation...">${window.getQuotationCustomDetailsText(createQuoteState)}</textarea>
+            </div>
+        </div>
+
+        <!-- Single-Column Unified Terms & Conditions / Special Specifications -->
+        <div class="glass-panel glass-form-card" style="padding: 1.5rem; margin-bottom: 2rem; border-radius: var(--radius-lg); color: var(--color-text-main);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;">
+                <div>
+                    <h4 style="margin: 0; color: var(--color-text-heading); font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="file-text" style="color: var(--color-primary); width: 18px; height: 18px;"></i> Terms &amp; Conditions / Special Specifications
+                    </h4>
+                    <span style="font-size: 0.8rem; color: var(--color-text-muted);">Unified single-column terms &amp; conditions. Pre-populated from Settings. Type each condition on a new line.</span>
+                </div>
+            </div>
+            <div>
+                <textarea autocomplete="new-password" id="quote-terms-unified-text" rows="6" class="glass-input" 
+                          style="width: 100%; padding: 0.85rem 1rem; font-size: 0.88rem; line-height: 1.6; resize: vertical; background: var(--input-bg, rgba(0,0,0,0.3)); border: 1px solid var(--glass-border); border-radius: var(--radius-md, 8px); color: #f8fafc;"
+                          oninput="window.updateUnifiedQuoteTerms(this.value)"
+                          placeholder="Enter terms and conditions (one condition per line)...">${(createQuoteState.termsRows && createQuoteState.termsRows.length > 0) ? createQuoteState.termsRows.join('\n') : (Store && Store.state && Store.state.settings && Store.state.settings.quotationDefaults && Store.state.settings.quotationDefaults.termsRows ? Store.state.settings.quotationDefaults.termsRows.join('\n') : '')}</textarea>
             </div>
         </div>
 
@@ -745,15 +869,20 @@ export function renderQuotations(state) {
     container.style.flexDirection = 'column';
 
     container.innerHTML = `
-         <div style="padding: 2rem; border-bottom: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center;">
+         <div style="padding: 1.5rem 2rem 1.25rem; border-bottom: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div>
-                <h1 style="margin: 0; font-size: 2rem; display: flex; align-items: center; gap: 0.75rem;">
-                    <i data-lucide="file-text" style="color: var(--color-primary);"></i> Quotations
+                <div style="display: flex; align-items: center; margin-bottom: 0.85rem; width: 100%;">
+                    <button type="button" class="compact-back-btn" onclick="window.navigate('dashboard')" title="Back to Dashboard">
+                        <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+                    </button>
+                </div>
+                <h1 style="margin: 0; font-size: 1.85rem; display: flex; align-items: center; gap: 0.65rem; font-weight: 700; color: #f8fafc;">
+                    <i data-lucide="file-text" class="module-title-icon" style="width: 26px; height: 26px; color: var(--color-primary); flex-shrink: 0;"></i> Quotations
                 </h1>
-                <p style="color: var(--color-text-muted); margin-top: 0.5rem;">Manage and print client quotations.</p>
+                <p style="color: var(--color-text-muted); margin: 0.25rem 0 0; font-size: 0.88rem;">Manage, customize and print client quotations.</p>
             </div>
-             <button class="btn btn-primary" onclick="window.initCreateQuotation()">
-                <i data-lucide="plus"></i> Create Quotation
+             <button class="btn btn-primary" onclick="window.initCreateQuotation()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.6rem 1.35rem; font-weight: 600;">
+                <i data-lucide="plus" style="width: 16px; height: 16px;"></i> Create Quotation
             </button>
         </div>
 
@@ -885,7 +1014,7 @@ window.openQuoteCustomerModal = () => {
             </div>
 
             <div style="margin-bottom: 1rem; position: relative;">
-                <input type="text" id="quote-modal-cust-search" placeholder="Search by customer name, ID, phone or location..." 
+                <input autocomplete="new-password" type="text" id="quote-modal-cust-search" placeholder="Search by customer name, ID, phone or location..." 
                     class="glass-input" 
                     style="width: 100%; border-radius: 8px; padding: 0.65rem 1rem 0.65rem 2.5rem; font-size: 0.9rem;">
                 <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
@@ -1268,103 +1397,171 @@ window.openPrintQuotationModal = (quote) => {
     setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
 };
 
-window.convertToOrder = (quoteId, customer, amount) => {
-    if (confirm(`Convert quotation ${quoteId} to an active Production Order, Invoice, and generate Customer Tracking Portal credentials?`)) {
-        const store = window.Store || Store;
-        const dateStr = new Date().toISOString().split('T')[0];
+window.openConvertQuoteToOrderModal = (quoteId, customer, amount) => {
+    const store = window.Store || Store;
+    const quote = (store.state.quotations || []).find(q => q.id === quoteId) || {};
+    const custName = customer || quote.customer || 'Customer';
+    const quoteAmount = amount !== undefined ? amount : (quote.amount || 0);
 
-        // 1. Change Quote Status
-        const quote = (store.state.quotations || []).find(q => q.id === quoteId);
-        if (quote) quote.status = 'Approved';
+    let modal = document.getElementById('convertQuoteToOrderModal');
+    if (modal) modal.remove();
 
-        // 2. Resolve Customer Phone for Portal Credentials
-        let custPhone = quote?.phone || quote?.mobile || '';
-        if (!custPhone && store.state.customers) {
-            const foundCust = store.state.customers.find(c => c.name && c.name.toLowerCase() === (customer || '').toLowerCase());
-            if (foundCust) custPhone = foundCust.phone || foundCust.mobile;
+    modal = document.createElement('div');
+    modal.id = 'convertQuoteToOrderModal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 100060; padding: 1.5rem;';
+
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: var(--radius-lg, 12px); width: 100%; max-width: 480px; padding: 2rem; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.6); position: relative;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); border: 1.5px solid rgba(16, 185, 129, 0.35); display: inline-flex; align-items: center; justify-content: center; color: #10b981; margin-bottom: 1.25rem; box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);">
+                <i data-lucide="package-check" style="width: 26px; height: 26px;"></i>
+            </div>
+            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.35rem; font-weight: 700; color: #f8fafc;">Convert Quotation to Order?</h3>
+            <p style="margin: 0 0 1.25rem 0; font-size: 0.9rem; color: #94a3b8; line-height: 1.5;">
+                Are you sure you want to convert quotation <strong style="color: #38bdf8; font-family: monospace;">${quoteId}</strong> into an active Production Order?
+            </p>
+            <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.5rem; text-align: left; font-size: 0.85rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.35rem;">
+                    <span style="color: #94a3b8;">Quotation ID:</span>
+                    <strong style="color: #38bdf8; font-family: monospace;">${quoteId}</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.35rem;">
+                    <span style="color: #94a3b8;">Customer Name:</span>
+                    <strong style="color: #f8fafc;">${custName}</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: #94a3b8;">Total Value:</span>
+                    <strong style="color: #34d399;">₹${Number(quoteAmount).toLocaleString('en-IN')}</strong>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: center; gap: 0.85rem;">
+                <button type="button" class="btn btn-secondary" onclick="window.closeConvertQuoteToOrderModal()" style="padding: 0.65rem 1.35rem; font-size: 0.88rem;">
+                    Cancel
+                </button>
+                <button type="button" id="confirmConvertQuoteToOrderBtn" class="btn btn-primary" onclick="window.executeConvertToOrder('${quoteId}', '${custName.replace(/'/g, "\\'")}', ${quoteAmount})" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #fff; padding: 0.65rem 1.65rem; font-size: 0.88rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);">
+                    <i data-lucide="check" style="width: 16px; height: 16px;"></i> OK
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+
+    const handleKeydown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            window.executeConvertToOrder(quoteId, custName, quoteAmount);
+        } else if (e.key === 'Escape') {
+            window.closeConvertQuoteToOrderModal();
         }
-        if (!custPhone) custPhone = '9846' + Math.floor(100000 + Math.random() * 900000);
-        const cleanPhone = String(custPhone).replace(/[^0-9]/g, '');
+    };
+    modal._keyHandler = handleKeydown;
+    document.addEventListener('keydown', handleKeydown);
+};
 
-        // 3. Create Record in Dedicated Orders Module
-        if (!store.state.orders) store.state.orders = [];
-        const orderId = 'ORD-' + (7000 + store.state.orders.length + 1);
-        const orderItemsText = quote && quote.items ? quote.items.map(i => i.name || i.item || 'Custom Fabricated Unit').join(', ') : 'Order from Quote ' + quoteId;
-
-        const newOrder = {
-            id: orderId,
-            quoteId: quoteId,
-            customer: customer || 'Client',
-            customerMobile: cleanPhone,
-            customerAddress: quote?.address || 'Kerala, India',
-            items: orderItemsText,
-            amount: Number(amount) || (quote?.amount || 0),
-            advancePayment: quote?.advancePayment || 0,
-            balanceDue: (quote?.balanceDue !== undefined) ? quote.balanceDue : (Number(amount) || 0) - (quote?.advancePayment || 0),
-            date: dateStr,
-            dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            currentMilestone: 'Order Listed',
-            milestones: ['Order Listed', 'Drawing', 'Channel Making', 'Fabrication', 'Painting', 'Packing', 'Dispatched', 'Delivered'],
-            milestonesHistory: [
-                { stage: 'Order Listed', date: new Date().toLocaleString(), by: 'System (Quotation Conversion)' }
-            ],
-            assignedTechnician: 'Rajeesh Kumar',
-            drawingType: 'image',
-            drawingUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?q=80&w=2531&auto=format&fit=crop',
-            portalCredentials: {
-                username: customer || 'Client',
-                password: cleanPhone,
-                active: true,
-                generatedAt: new Date().toLocaleString(),
-                revokedAt: null
-            }
-        };
-        store.state.orders.unshift(newOrder);
-
-        // 4. Create Synchronized Production Order
-        if (!store.state.productionOrders) store.state.productionOrders = [];
-        store.state.productionOrders.unshift({
-            id: orderId,
-            client: customer,
-            items: orderItemsText,
-            date: dateStr,
-            status: 'Order Listed',
-            progress: 0,
-            drawing: true,
-            drawingUrl: newOrder.drawingUrl,
-            technician: 'Rajeesh Kumar',
-            amount: Number(amount) || 0
-        });
-
-        // 5. Create Sales Invoice
-        if (!store.state.sales) store.state.sales = [];
-        store.state.sales.unshift({
-            id: 'INV-' + new Date().getFullYear() + '-' + (1000 + store.state.sales.length + 1),
-            orderId: orderId,
-            customer: customer,
-            date: dateStr,
-            amount: Number(amount) || 0,
-            paidAmount: quote?.advancePayment || 0,
-            balance: quote?.balanceDue !== undefined ? quote.balanceDue : (Number(amount) || 0) - (quote?.advancePayment || 0),
-            items: orderItemsText,
-            status: (quote?.balanceDue === 0) ? 'Paid' : 'Pending',
-            dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            paymentType: quote?.advancePayment ? 'Advance' : 'Credit'
-        });
-
-        if (typeof store.saveState === 'function') store.saveState();
-        store.notify();
-
-        // 6. Auto-dispatch WhatsApp Notification Modal with Private Portal Link & Credentials
-        if (typeof window.dispatchOrderWhatsApp === 'function') {
-            window.dispatchOrderWhatsApp(orderId);
-        } else {
-            alert(`Order ${orderId} instantiated successfully! Credentials: Username: ${customer}, Password: ${cleanPhone}`);
-        }
+window.closeConvertQuoteToOrderModal = () => {
+    const modal = document.getElementById('convertQuoteToOrderModal');
+    if (modal) {
+        if (modal._keyHandler) document.removeEventListener('keydown', modal._keyHandler);
+        modal.remove();
     }
 };
 
+window.executeConvertToOrder = (quoteId, customer, amount) => {
+    window.closeConvertQuoteToOrderModal();
+    window.proceedWithConvertToOrder(quoteId, customer, amount);
+};
+
+window.convertToOrder = (quoteId, customer, amount) => {
+    window.openConvertQuoteToOrderModal(quoteId, customer, amount);
+};
+
+window.proceedWithConvertToOrder = (quoteId, customer, amount) => {
+    const store = window.Store || Store;
+    const dateStr = new Date().toISOString().split('T')[0];
+
+    // 1. Change Quote Status
+    const quote = (store.state.quotations || []).find(q => q.id === quoteId);
+    if (quote) quote.status = 'Approved';
+
+    // 2. Resolve Customer Phone
+    let custPhone = quote?.phone || quote?.mobile || '';
+    if (!custPhone && store.state.customers) {
+        const foundCust = store.state.customers.find(c => c.name && c.name.toLowerCase() === (customer || '').toLowerCase());
+        if (foundCust) custPhone = foundCust.phone || foundCust.mobile;
+    }
+    if (!custPhone) custPhone = '9846' + Math.floor(100000 + Math.random() * 900000);
+    const cleanPhone = String(custPhone).replace(/[^0-9]/g, '');
+
+    // 3. Create Record in Dedicated Orders Module
+    if (!store.state.orders) store.state.orders = [];
+    const orderId = 'ORD-' + (7000 + store.state.orders.length + 1);
+    const orderItemsText = quote && quote.items ? quote.items.map(i => i.name || i.item || 'Custom Fabricated Unit').join(', ') : 'Order from Quote ' + quoteId;
+
+    const newOrder = {
+        id: orderId,
+        quoteId: quoteId,
+        customer: customer || 'Client',
+        customerMobile: cleanPhone,
+        customerAddress: quote?.address || 'Kerala, India',
+        items: orderItemsText,
+        amount: Number(amount) || (quote?.amount || 0),
+        advancePayment: quote?.advancePayment || 0,
+        balanceDue: (quote?.balanceDue !== undefined) ? quote.balanceDue : (Number(amount) || 0) - (quote?.advancePayment || 0),
+        date: dateStr,
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        currentMilestone: 'Order Listed',
+        milestones: ['Order Listed', 'Drawing', 'Channel Making', 'Fabrication', 'Painting', 'Packing', 'Dispatched', 'Delivered'],
+        milestonesHistory: [
+            { stage: 'Order Listed', date: new Date().toLocaleString(), by: 'System (Quotation Conversion)' }
+        ],
+        assignedTechnician: 'Rajeesh Kumar',
+        drawingType: 'image',
+        drawingUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?q=80&w=2531&auto=format&fit=crop',
+        portalCredentials: {
+            username: customer || 'Client',
+            password: cleanPhone,
+            active: true,
+            generatedAt: new Date().toLocaleString(),
+            revokedAt: null
+        }
+    };
+    store.state.orders.unshift(newOrder);
+
+    // 4. Create Synchronized Production Order
+    if (!store.state.productionOrders) store.state.productionOrders = [];
+    store.state.productionOrders.unshift({
+        id: orderId,
+        client: customer || 'Client',
+        item: orderItemsText,
+        date: dateStr,
+        deliveryDate: newOrder.dueDate,
+        status: 'Order Listed',
+        progress: 1,
+        totalSteps: 8,
+        cost: Number(amount) || (quote?.amount || 0),
+        priority: 'Medium',
+        notes: `Converted from Quote ${quoteId}`
+    });
+
+    store.saveState();
+    store.notify();
+
+    if (window.showStudioToast) {
+        window.showStudioToast(`Quotation ${quoteId} converted to Order ${orderId}!`);
+    }
+
+    if (window.navigate) {
+        window.navigate('orders');
+    }
+};
+
+
 window.backToQuotations = () => {
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('quotations', {});
+    }
     const store = window.Store || Store;
     if (store) store.navigate('quotations');
 };
@@ -1376,506 +1573,1375 @@ window.backToQuotations = () => {
 // =========================================================================
 
 window._editingQuote = null;
+window._unifiedQuoteMode = 'edit'; // 'create' | 'edit' | 'clone'
+window._uqEditBilling = false;
+window._uqEditShipping = false;
+window._uqDragIndex = null;
 
-window.openEditQuotationModal = (quoteId, focusItemIndex = null) => {
-    const store = window.Store || Store;
-    const quote = (store.state.quotations || []).find(q => q.id === quoteId);
-    if (!quote) return alert('Quotation not found: ' + quoteId);
+// Helper: Escape HTML attribute safely
+function uqEsc(val) {
+    return String(val === undefined || val === null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
-    // Deep clone quote state for editing
-    window._editingQuote = JSON.parse(JSON.stringify(quote));
-    const eq = window._editingQuote;
-    eq._originalId = quote.id;
-    if (!eq.termsRows || eq.termsRows.length === 0) {
-        eq.termsRows = quote.termsRows ? [...quote.termsRows] : (store.state.settings?.quotationDefaults?.termsRows ? [...store.state.settings.quotationDefaults.termsRows] : [
-            '1. Rates are valid for 15 days from the date of quotation.',
-            '2. 50% advance along with confirmed work order.',
-            '3. Delivery within 10-14 working days after advance and dimension approval.',
-            '4. Transport & installation extra as per actual site conditions.'
-        ]);
+// Helper: Resolve formatted multi-line address from customer object
+function uqFormatCustomerAddress(cust) {
+    if (!cust) return '';
+    const line1 = [cust.street, cust.place].filter(Boolean).join(', ');
+    const line2 = [cust.district, cust.state, cust.pincode].filter(Boolean).join(', ');
+    if (line1 && line2) return `${line1}\n${line2}`;
+    return cust.address || line1 || line2 || '';
+}
+
+// Helper: Resolve dynamic item thumbnail HTML (Uploaded Image -> Calculation 2D SVG -> Auto-CAD SVG -> Placeholder)
+function uqGetItemThumbnailHtml(it) {
+    if (it && (it.image || it.imageUrl || it.thumbnail)) {
+        const imgSrc = it.image || it.imageUrl || it.thumbnail;
+        return `<img src="${imgSrc}" alt="Item" style="width: 100%; height: 100%; object-fit: contain; display: block;">`;
     }
+    if (it && it.drawingSvg && String(it.drawingSvg).includes('<svg')) {
+        return `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 2px; background: #ffffff; border-radius: 4px;">${it.drawingSvg}</div>`;
+    }
+    if (it && it.width && it.height && typeof window.generateWindowCadSvg === 'function') {
+        try {
+            const genSvg = window.generateWindowCadSvg(it, { isThumbnail: true, showDimensions: false, viewW: 120, viewH: 90 });
+            if (genSvg && genSvg.includes('<svg')) {
+                it.drawingSvg = genSvg;
+                return `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 2px; background: #ffffff; border-radius: 4px;">${genSvg}</div>`;
+            }
+        } catch (e) {}
+    }
+    return `<i data-lucide="image" style="width: 20px; height: 20px; color: var(--uq-muted); opacity: 0.65;"></i>`;
+}
 
-    // Ensure items format is uniform
-    if (!eq.items) eq.items = [];
-    eq.items.forEach((it, idx) => {
-        it.name = formatQuoteItemTitle(it, idx);
-        it.desc = it.desc || it.description || '';
-        it.qty = Number(it.pieces || it.qty || 1);
-        it.rate = Number(it.rate || it.price || 0);
-        it.discount = Number(it.discount || 0);
-        it.tax = Number(it.tax || 0);
-        it.total = Number(it.total || (it.qty * it.rate));
+// Helper: Gather Salespersons from HR staff + settings employees
+function uqGetSalespersonsList(store) {
+    const names = new Set();
+    const hrStaff = (store.state?.hr?.staff) || [];
+    const emps = (store.state?.employees) || [];
+    const user = store.state?.user;
+    if (user && user.name) names.add(user.name);
+    hrStaff.forEach(s => { if (s && s.name) names.add(s.name); });
+    emps.forEach(e => { if (e && e.name) names.add(e.name); });
+    return Array.from(names);
+}
+
+// Helper: Gather Catalog / Inventory items for quick item autocomplete
+function uqGetCatalogItems(store) {
+    const list = [];
+    const seen = new Set();
+    (store.state?.inventory || []).forEach(inv => {
+        if (!inv || !inv.name) return;
+        const key = inv.name.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        list.push({
+            name: inv.name,
+            desc: inv.category ? `Category: ${inv.category}` : '',
+            rate: Number(inv.price || inv.rate || 0),
+            tax: Number(inv.tax || 18),
+            image: inv.image || inv.imageUrl || inv.thumbnail || ''
+        });
+    });
+    (store.state?.materialCatalog || []).forEach(mat => {
+        if (!mat || !mat.name) return;
+        const key = mat.name.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        list.push({
+            name: mat.name,
+            desc: mat.category ? `${mat.category}${mat.spec ? ' • ' + mat.spec : ''}` : '',
+            rate: Number(mat.rate || mat.price || 0),
+            tax: 18,
+            image: mat.image || mat.imageUrl || ''
+        });
+    });
+    return list;
+}
+
+// Helper: Compute live totals for unified quote state
+function uqComputeTotals(eq) {
+    const items = eq.items || [];
+    let subTotal = 0;
+    let totalItemTax = 0;
+
+    items.forEach(it => {
+        const qty = parseFloat(it.qty) || 0;
+        const rate = parseFloat(it.rate) || 0;
+        const taxPct = parseFloat(it.tax) || 0;
+        const lineBase = qty * rate;
+        const lineTax = lineBase * (taxPct / 100);
+        it.total = lineBase;
+        it.taxAmount = lineTax;
+        subTotal += lineBase;
+        totalItemTax += lineTax;
     });
 
-    eq.advancePayment = Number(eq.advancePayment || 0);
-    eq.amount = Number(eq.amount || 0);
-    eq.balanceDue = Number(eq.balanceDue !== undefined ? eq.balanceDue : (eq.amount - eq.advancePayment));
+    const discountPct = parseFloat(eq.discountValue) || 0;
+    const discountAmt = subTotal * (discountPct / 100);
+    const shipping = parseFloat(eq.shippingCharges) || 0;
+    const shippingTaxRate = parseFloat(eq.shippingTaxRate) || 18;
+    const shippingTaxAmt = eq.applyShippingTax ? (shipping * (shippingTaxRate / 100)) : 0;
+    const adjustment = parseFloat(eq.adjustment) || 0;
 
-    // Remove existing edit modal if open
+    const grandTotal = Math.max(0, subTotal - discountAmt + totalItemTax + shipping + shippingTaxAmt + adjustment);
+
+    eq.subTotal = subTotal;
+    eq.discountAmount = discountAmt;
+    eq.totalTax = totalItemTax + shippingTaxAmt;
+    eq.shippingTaxAmount = shippingTaxAmt;
+    eq.amount = Math.round(grandTotal * 100) / 100;
+    eq.total = eq.amount;
+    eq.balanceDue = Math.max(0, eq.amount - (parseFloat(eq.advancePayment) || 0));
+
+    return {
+        subTotal,
+        discountAmt,
+        totalItemTax,
+        shipping,
+        shippingTaxAmt,
+        adjustment,
+        grandTotal: eq.amount
+    };
+}
+
+// UNIFIED FULL-SCREEN QUOTATION EDITOR (Create, Edit, Clone & Calculation-Generated Quotes)
+window.openUnifiedQuoteEditor = (mode = 'create', quoteData = null, focusItemIndex = null) => {
+    const store = window.Store || Store;
+    window._unifiedQuoteMode = mode;
+    window._uqEditBilling = false;
+    window._uqEditShipping = false;
+
+    const eq = JSON.parse(JSON.stringify(quoteData || {}));
+    const qDefaults = store.state?.settings?.quotationDefaults || {};
+
+    // Normalize ID & Metadata
+    eq.id = eq.id || (store.generateNextQuotationNumber ? store.generateNextQuotationNumber(false) : ('QT-' + String((store.state.quotations || []).length + 1).padStart(6, '0')));
+    if (typeof window.syncUrlRoute === 'function') {
+        if (mode === 'edit' && eq.id) {
+            window.syncUrlRoute('quotations', { view: 'edit', id: eq.id });
+        } else {
+            window.syncUrlRoute('quotations', { view: 'create' });
+        }
+    }
+    if (mode === 'edit') {
+        eq._originalId = eq._originalId || eq.id;
+    } else {
+        delete eq._originalId;
+    }
+    eq.title = eq.title || qDefaults.title || 'Quotation / Estimate';
+    eq.customer = eq.customer || '';
+    eq.customerId = eq.customerId || '';
+    eq.customerPhone = eq.customerPhone || '';
+
+    // Lookup matching customer to auto-populate billing/shipping address if missing
+    const matchedCust = (store.state.customers || []).find(c =>
+        (eq.customerId && c.id === eq.customerId) ||
+        (c.name && eq.customer && c.name.trim().toLowerCase() === eq.customer.trim().toLowerCase())
+    );
+    const fallbackAddr = eq.customerAddress || (matchedCust ? uqFormatCustomerAddress(matchedCust) : '');
+    eq.billingAddress = eq.billingAddress !== undefined && eq.billingAddress !== '' ? eq.billingAddress : fallbackAddr;
+    eq.shippingAddress = eq.shippingAddress !== undefined && eq.shippingAddress !== '' ? eq.shippingAddress : eq.billingAddress;
+    eq.customerAddress = eq.billingAddress;
+
+    eq.refNo = eq.refNo || '';
+    eq.date = eq.date || new Date().toISOString().split('T')[0];
+    eq.dueDate = eq.dueDate || '';
+    eq.salesperson = typeof eq.salesPerson === 'object' && eq.salesPerson !== null
+        ? (eq.salesPerson.name || '')
+        : (eq.salesperson || eq.salesPerson || '');
+    eq.projectName = eq.projectName || '';
+    eq.subject = eq.subject !== undefined ? eq.subject : (eq.description || '');
+    eq.customerNotes = eq.customerNotes !== undefined ? eq.customerNotes : 'Looking forward for your business.';
+
+    // Normalize Terms & Conditions
+    if (!eq.termsRows || eq.termsRows.length === 0) {
+        const defaultHardwareNotes = [
+            `Hinges & Hooks: ${qDefaults.hardwareHingesHooks || 'Stylo Steel'}`,
+            `Paint: ${qDefaults.hardwarePaint || 'Premium Quality Epoxy'}`,
+            `Lock: ${qDefaults.hardwareLock || 'Fully Locking System'}`
+        ];
+        eq.termsRows = qDefaults.termsRows
+            ? [...qDefaults.termsRows]
+            : [
+                '1. Rates are valid for 15 days from the date of quotation.',
+                '2. 50% advance along with confirmed work order.',
+                '3. Delivery within 10-14 working days after advance and dimension approval.',
+                '4. Transport & installation extra as per actual site conditions.',
+                ...defaultHardwareNotes
+            ];
+    }
+
+    // Normalize Custom Details (Mandatory Materials Used)
+    if (!eq.customDetails) {
+        eq.customDetails = window.getQuotationCustomDetailsText ? window.getQuotationCustomDetailsText(eq) : '';
+    }
+
+    // Normalize Items (preserving ALL Calculation 2D drawingSvg, BOM, and uploaded images!)
+    if (!Array.isArray(eq.items) || eq.items.length === 0) {
+        eq.items = [{ id: Date.now(), name: '', desc: '', description: '', qty: 1, rate: 0, price: 0, tax: 0, total: 0, image: '', drawingSvg: '' }];
+    } else {
+        eq.items = eq.items.map((it, idx) => {
+            const rawName = (it.name || it.modelTitle || '').trim();
+            const resolvedName = rawName ? formatQuoteItemTitle(it, idx) : '';
+            const qty = Number(it.pieces !== undefined ? it.pieces : (it.qty !== undefined ? it.qty : 1));
+            const rate = Number(it.rate !== undefined ? it.rate : (it.price !== undefined ? it.price : 0));
+            return {
+                ...it,
+                id: it.id || (Date.now() + idx),
+                name: resolvedName,
+                desc: it.desc || it.description || '',
+                qty: isNaN(qty) ? 1 : qty,
+                rate: isNaN(rate) ? 0 : rate,
+                price: isNaN(rate) ? 0 : rate,
+                tax: Number(it.tax || 0),
+                total: Number(it.total || (qty * rate)),
+                image: it.image || it.imageUrl || it.thumbnail || '',
+                drawingSvg: it.drawingSvg || ''
+            };
+        });
+    }
+
+    // Normalize Totals & Charges
+    eq.discountValue = Number(eq.discountValue || 0);
+    eq.shippingCharges = Number(eq.shippingCharges !== undefined ? eq.shippingCharges : (eq.transport || 0));
+    eq.applyShippingTax = Boolean(eq.applyShippingTax);
+    eq.shippingTaxRate = Number(eq.shippingTaxRate || 18);
+    eq.adjustmentLabel = eq.adjustmentLabel || 'Adjustment';
+    eq.adjustment = Number(eq.adjustment || 0);
+    eq.attachments = Array.isArray(eq.attachments) ? eq.attachments : [];
+
+    window._editingQuote = eq;
+    uqComputeTotals(eq);
+
+    // Mount Full-Screen Editor
     const existing = document.getElementById('edit-quotation-modal');
     if (existing) existing.remove();
 
     const modal = document.createElement('div');
     modal.id = 'edit-quotation-modal';
-    modal.className = 'modal-backdrop animate-fade-in';
-    modal.style.cssText = `
-        position: fixed; inset: 0; background: rgba(3, 7, 18, 0.88);
-        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-        display: flex; align-items: center; justify-content: center; z-index: 100020;
-        padding: 1.25rem; font-family: 'Inter', sans-serif;
-    `;
+    modal.className = 'edit-quotation-fullscreen uq-fullscreen animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 100020; display: flex; flex-direction: column; overflow: hidden;';
+
+    document.body.appendChild(modal);
+    window.renderUnifiedQuoteEditorContent(focusItemIndex);
+};
+
+window.renderUnifiedQuoteEditorContent = (focusItemIndex = null) => {
+    const modal = document.getElementById('edit-quotation-modal');
+    const eq = window._editingQuote;
+    if (!modal || !eq) return;
+
+    const store = window.Store || Store;
+    const mode = window._unifiedQuoteMode || 'edit';
+    const currency = store.state?.settings?.preferences?.currency || '₹';
+    const totals = uqComputeTotals(eq);
+    const salespersons = uqGetSalespersonsList(store);
+    if (eq.salesperson && !salespersons.includes(eq.salesperson)) {
+        salespersons.unshift(eq.salesperson);
+    }
+
+    const modeTitle = mode === 'create' ? 'New Quote' : mode === 'clone' ? 'Clone Quote' : 'Edit Quote';
+    const termsTextareaId = mode === 'create' ? 'quote-terms-unified-text' : 'edit-q-terms-textarea';
+    const customDetailsTextareaId = mode === 'create' ? 'quote-custom-details-text' : 'edit-q-custom-details-textarea';
 
     modal.innerHTML = `
-        <div style="background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; width: 100%; max-width: 960px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -15px rgba(0,0,0,0.85); color: #f8fafc;">
-            
-            <!-- Modal Header -->
-            <div style="padding: 1.25rem 1.75rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.7);">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(2, 132, 199, 0.2); border: 1px solid #0284c7; display: flex; align-items: center; justify-content: center; color: #38bdf8;">
-                        <i data-lucide="edit-3" style="width: 22px; height: 22px;"></i>
+        <!-- Top Sticky Header Bar -->
+        <div class="uq-topbar">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <button type="button" class="compact-back-btn" onclick="window.closeEditQuotationModal()" title="Back to Quotations" style="margin-bottom: 0 !important;">
+                    <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
+                </button>
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center; color: var(--uq-accent);">
+                        <i data-lucide="file-text" style="width: 18px; height: 18px;"></i>
                     </div>
-                    <div>
-                        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: #f8fafc;">Edit Quotation ${eq.id}</h2>
-                        <p style="margin: 2px 0 0 0; font-size: 0.8rem; color: #94a3b8;">Modify client details, item dimensions, quantities, or prices directly</p>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--uq-text);">${modeTitle}</h2>
+                        <span style="font-size: 0.72rem; padding: 2px 9px; border-radius: 9999px; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.3); color: var(--uq-accent); font-weight: 600; font-family: monospace;">${uqEsc(eq.id)}</span>
+                        <span style="font-size: 0.68rem; padding: 2px 8px; border-radius: 9999px; background: rgba(99, 102, 241, 0.12); color: #818cf8; font-weight: 600;">Full-Screen Studio</span>
                     </div>
                 </div>
-                <button type="button" onclick="window.closeEditQuotationModal()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 1.4rem; padding: 4px 8px; border-radius: 6px; line-height: 1;" onmouseover="this.style.color='#f8fafc'; this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.color='#94a3b8'; this.style.background='transparent'">✕</button>
             </div>
 
-            <!-- Modal Scrollable Content -->
-            <div style="flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;">
-                
-                <!-- Client & Meta Information Box -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
-                    <div style="font-size: 0.8rem; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.85rem; display: flex; align-items: center; gap: 6px;">
-                        <i data-lucide="user" style="width: 14px; height: 14px;"></i> Client & Quotation Meta
+            <div style="display: flex; align-items: center; gap: 0.65rem;">
+                <button type="button" class="btn btn-secondary" onclick="window.closeEditQuotationModal()" style="padding: 0.5rem 1.05rem; font-size: 0.84rem;">
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.saveUnifiedQuotation('Draft', false)" style="padding: 0.5rem 1.05rem; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save as Draft
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.saveUnifiedQuotation('Sent', true)" style="padding: 0.5rem 1.05rem; font-size: 0.84rem; border-color: rgba(59,130,246,0.4); color: var(--uq-accent); display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="printer" style="width: 14px; height: 14px;"></i> Save &amp; Print
+                </button>
+                <button type="button" class="btn btn-primary" onclick="window.saveUnifiedQuotation('Sent', false)" style="padding: 0.5rem 1.35rem; font-size: 0.85rem; font-weight: 600; background: #2563eb; border-color: #2563eb; color: #ffffff; display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="check" style="width: 15px; height: 15px;"></i> ${mode === 'create' ? 'Save Quote' : 'Save Changes'}
+                </button>
+            </div>
+        </div>
+
+        <!-- Scrollable Full-Screen Form Body -->
+        <div class="uq-scroll-body">
+            <form autocomplete="off" id="unified-quotation-form" onsubmit="event.preventDefault(); window.saveUnifiedQuotation('Sent', false);" class="uq-inner-wrap">
+
+                <!-- 1. CUSTOMER SECTION (Reference Top Tinted Band) -->
+                <div class="uq-customer-band">
+                    <div class="uq-field-row" style="margin-bottom: 0;">
+                        <label class="uq-field-label uq-req">Customer Name*</label>
+                        <div style="flex: 1; max-width: 560px; position: relative; z-index: 60;">
+                            ${window.UniversalCustomerSearch ? window.UniversalCustomerSearch.renderHTML({
+                                id: 'uq-customer-search',
+                                inputId: 'uq-customer-input',
+                                label: '',
+                                value: eq.customer || '',
+                                placeholder: 'Select or add a customer',
+                                infoTooltip: ''
+                            }) : `
+                                <input autocomplete="new-password" type="text" id="uq-customer-input" class="uq-field-input" value="${uqEsc(eq.customer)}" placeholder="Select or add a customer" oninput="window.uqUpdateField('customer', this.value)">
+                            `}
+                        </div>
                     </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 600;">Quotation Number</label>
-                            <input type="text" id="edit-q-id" value="${eq.id || ''}" oninput="window.updateEditQuoteMeta('id', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #38bdf8; font-weight: 700; font-family: monospace; font-size: 0.88rem;" />
+
+                    <!-- Side-by-Side BILLING ADDRESS & SHIPPING ADDRESS -->
+                    <div id="uq-address-blocks-wrap" class="uq-address-grid">
+                        ${window.uqRenderAddressBlocksHtml()}
+                    </div>
+                </div>
+
+                <!-- 2. QUOTE METADATA SECTION -->
+                <div class="uq-meta-section">
+                    <!-- Group 1: Quote#*, Reference#, Quote Date* & Expiry Date -->
+                    <div class="uq-field-row">
+                        <label class="uq-field-label uq-req" for="uq-quote-number">Quote#*</label>
+                        <div style="position: relative; width: 100%; max-width: 340px;">
+                            <input autocomplete="new-password" type="text" id="uq-quote-number" class="uq-field-input" value="${uqEsc(eq.id)}" oninput="window.uqUpdateField('id', this.value)" style="padding-right: 36px; font-weight: 600;">
+                            <button type="button" onclick="window.uqRegenerateQuoteNumber()" title="Auto-generate next Quote#" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--uq-accent); cursor: pointer; padding: 3px; display: inline-flex; align-items: center;">
+                                <i data-lucide="settings" style="width: 15px; height: 15px;"></i>
+                            </button>
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 600;">Quotation Title</label>
-                            <input type="text" id="edit-q-title" value="${eq.title || 'Quotation / Estimate'}" oninput="window.updateEditQuoteMeta('title', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                    </div>
+
+                    <div class="uq-field-row">
+                        <label class="uq-field-label" for="uq-reference-no">Reference#</label>
+                        <div style="width: 100%; max-width: 340px;">
+                            <input autocomplete="new-password" type="text" id="uq-reference-no" class="uq-field-input" value="${uqEsc(eq.refNo)}" oninput="window.uqUpdateField('refNo', this.value)" placeholder="">
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 500;">Customer Name</label>
-                            <input type="text" id="edit-q-customer" value="${eq.customer || ''}" oninput="window.updateEditQuoteMeta('customer', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                    </div>
+
+                    <div class="uq-field-row" style="gap: 1.25rem;">
+                        <label class="uq-field-label uq-req" for="uq-quote-date">Quote Date*</label>
+                        <div style="width: 100%; max-width: 340px;">
+                            <input autocomplete="new-password" type="date" id="uq-quote-date" class="uq-field-input" value="${uqEsc(eq.date)}" onchange="window.uqUpdateField('date', this.value)">
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 500;">Phone Number</label>
-                            <input type="text" id="edit-q-phone" value="${eq.customerPhone || ''}" oninput="window.updateEditQuoteMeta('customerPhone', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                        <label class="uq-field-label" for="uq-expiry-date" style="width: auto; margin-left: 1.25rem; min-width: 95px;">Expiry Date</label>
+                        <div style="width: 100%; max-width: 320px;">
+                            <input autocomplete="new-password" type="date" id="uq-expiry-date" class="uq-field-input" value="${uqEsc(eq.dueDate)}" onchange="window.uqUpdateField('dueDate', this.value)" placeholder="dd MMM yyyy">
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 500;">Quote Date</label>
-                            <input type="date" id="edit-q-date" value="${eq.date || ''}" oninput="window.updateEditQuoteMeta('date', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                    </div>
+
+                    <div class="uq-divider"></div>
+
+                    <!-- Group 2: Salesperson & Project Name -->
+                    <div class="uq-field-row">
+                        <label class="uq-field-label" for="uq-salesperson">Salesperson</label>
+                        <div style="width: 100%; max-width: 340px;">
+                            <select id="uq-salesperson" class="uq-field-input" onchange="window.uqHandleSalespersonChange(this)">
+                                <option value="">Select or Add Salesperson</option>
+                                ${salespersons.map(sp => `<option value="${uqEsc(sp)}" ${eq.salesperson === sp ? 'selected' : ''}>${uqEsc(sp)}</option>`).join('')}
+                                <option value="__ADD_NEW__">+ Add Custom Salesperson...</option>
+                            </select>
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 500;">Valid Until</label>
-                            <input type="text" id="edit-q-duedate" value="${eq.dueDate || eq.validity || '30 Days'}" oninput="window.updateEditQuoteMeta('dueDate', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                    </div>
+
+                    <div class="uq-field-row">
+                        <label class="uq-field-label" for="uq-project-name">Project Name</label>
+                        <div style="width: 100%; max-width: 340px;">
+                            <input autocomplete="new-password" type="text" id="uq-project-name" class="uq-field-input" value="${uqEsc(eq.projectName)}" oninput="window.uqUpdateField('projectName', this.value)" placeholder="Select a project">
                         </div>
-                        <div style="grid-column: 1 / -1;">
-                            <label style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; font-weight: 500;">Customer Address / Location</label>
-                            <input type="text" id="edit-q-address" value="${eq.customerAddress || ''}" oninput="window.updateEditQuoteMeta('customerAddress', this.value)" style="width: 100%; padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.88rem;" />
+                    </div>
+
+                    <div class="uq-divider"></div>
+
+                    <!-- Group 3: Subject -->
+                    <div class="uq-field-row" style="align-items: flex-start;">
+                        <label class="uq-field-label" for="uq-subject" style="padding-top: 0.5rem;">
+                            Subject
+                            <span title="Brief description of what this quotation covers" style="display: inline-flex; color: var(--uq-muted); cursor: help;">
+                                <i data-lucide="info" style="width: 14px; height: 14px;"></i>
+                            </span>
+                        </label>
+                        <div style="flex: 1; max-width: 560px;">
+                            <textarea autocomplete="new-password" id="uq-subject" rows="2" class="uq-field-input" oninput="window.uqUpdateField('subject', this.value)" placeholder="Let your customer know what this Quote is for" style="resize: vertical; min-height: 44px;">${uqEsc(eq.subject)}</textarea>
                         </div>
                     </div>
                 </div>
 
-                <!-- Quotation Items Box -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
-                        <div style="font-size: 0.8rem; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
-                            <i data-lucide="layers" style="width: 14px; height: 14px;"></i> Products / Window Items (${eq.items.length})
-                        </div>
-                        <button type="button" class="btn btn-secondary" onclick="window.addEditQuoteItem()" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; gap: 5px;">
-                            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Item
-                        </button>
-                    </div>
-
-                    <div style="overflow-x: auto;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.84rem;">
+                <!-- 3. ITEM DETAILS TABLE WITH LEFT-SIDE PICTURE THUMBNAIL -->
+                <div class="uq-items-wrap">
+                    <div style="overflow: visible;">
+                        <table class="uq-items-table">
                             <thead>
-                                <tr style="background: rgba(255, 255, 255, 0.04); color: #94a3b8; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-transform: uppercase; font-size: 0.72rem;">
-                                    <th style="padding: 8px 6px; text-align: center; width: 30px;">#</th>
-                                    <th style="padding: 8px 6px; text-align: center; width: 90px;">2D View</th>
-                                    <th style="padding: 8px; text-align: left; min-width: 200px;">Model Name & Dimensions</th>
-                                    <th style="padding: 8px; text-align: left; min-width: 160px;">Specs / Desc</th>
-                                    <th style="padding: 8px 4px; text-align: center; width: 60px;">Qty</th>
-                                    <th style="padding: 8px 4px; text-align: right; width: 95px;">Rate (₹)</th>
-                                    <th style="padding: 8px 6px; text-align: right; width: 100px;">Total (₹)</th>
-                                    <th style="padding: 8px 4px; text-align: center; width: 75px;">Actions</th>
+                                <tr>
+                                    <th style="width: 28px; padding: 0.65rem 4px;"></th>
+                                    <th style="text-align: left;">ITEM DETAILS</th>
+                                    <th style="width: 115px; text-align: right;">QUANTITY</th>
+                                    <th style="width: 130px; text-align: right;">RATE</th>
+                                    <th style="width: 165px; text-align: left;">TAX</th>
+                                    <th style="width: 130px; text-align: right;">AMOUNT</th>
+                                    <th style="width: 68px; text-align: center;"></th>
                                 </tr>
                             </thead>
-                            <tbody id="edit-q-items-tbody">
-                                <!-- Rendered dynamically by window.renderEditQuoteItems() -->
+                            <tbody id="uq-items-tbody">
+                                ${window.uqRenderItemRowsHtml()}
                             </tbody>
                         </table>
                     </div>
-                </div>
 
-                <!-- Terms & Conditions Management Box -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
-                        <div style="font-size: 0.8rem; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
-                            <i data-lucide="file-text" style="width: 14px; height: 14px;"></i> Terms & Conditions / Description
-                        </div>
-                        <button type="button" class="btn btn-secondary" onclick="window.addEditQuoteTermRow()" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; gap: 5px;">
-                            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Row
+                    <div style="margin-top: 0.9rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                        <button type="button" class="uq-add-line-btn" onclick="window.uqAddItemRow()">
+                            <i data-lucide="plus-circle" style="width: 15px; height: 15px; color: var(--uq-accent);"></i>
+                            <span>Add another line</span>
                         </button>
                     </div>
-                    <div id="edit-q-terms-tbody" style="display: flex; flex-direction: column; gap: 6px;">
-                        <!-- Rendered dynamically by window.renderEditQuoteTerms() -->
+                </div>
+
+                <!-- 4. CUSTOMER NOTES (LEFT) & TOTALS SUMMARY BOX (RIGHT) -->
+                <div class="uq-summary-split">
+                    <!-- Left: Customer Notes + Mandatory Custom Details -->
+                    <div style="display: flex; flex-direction: column; gap: 1.25rem; margin-top: 1.25rem;">
+                        <div>
+                            <label for="uq-customer-notes" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--uq-text); margin-bottom: 0.45rem;">Customer Notes</label>
+                            <textarea autocomplete="new-password" id="uq-customer-notes" rows="3" class="uq-field-input" oninput="window.uqUpdateField('customerNotes', this.value)" placeholder="Looking forward for your business." style="resize: vertical; min-height: 76px;">${uqEsc(eq.customerNotes)}</textarea>
+                        </div>
+
+                        <!-- Mandatory Custom Details (Materials Used) synced with Settings Template -->
+                        <div style="border: 1px solid var(--uq-border); border-radius: 8px; padding: 0.85rem 1rem; background: var(--uq-band-bg);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                <label for="${customDetailsTextareaId}" style="font-size: 0.8rem; font-weight: 600; color: var(--uq-text); display: inline-flex; align-items: center; gap: 6px;">
+                                    <i data-lucide="layers" style="width: 14px; height: 14px; color: var(--uq-accent);"></i>
+                                    Custom Details (Materials Used)
+                                    <span style="color: var(--uq-required); font-size: 0.72rem; font-weight: 700;">*Mandatory</span>
+                                </label>
+                                <button type="button" onclick="window.uqSyncCustomDetailsFromTemplate()" style="background: transparent; border: none; color: var(--uq-accent); font-size: 0.74rem; font-weight: 600; cursor: pointer;">Reset from Settings</button>
+                            </div>
+                            <textarea autocomplete="new-password" ${mode === 'create' ? 'id="quote-custom-details-text"' : 'id="edit-q-custom-details-textarea"'} rows="2" class="uq-field-input" oninput="window.uqUpdateField('customDetails', this.value)" placeholder="Frame, Pipe, Panel, Hinges, Paint, Lock specifications..." style="font-size: 0.81rem; resize: vertical;">${uqEsc(eq.customDetails || '')}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Right: Totals Summary Card (Reference Screenshot) -->
+                    <div class="uq-totals-box">
+                        <!-- Sub Total -->
+                        <div class="uq-total-row">
+                            <span style="font-weight: 600; color: var(--uq-text);">Sub Total</span>
+                            <span></span>
+                            <span id="uq-subtotal" style="text-align: right; font-weight: 600; font-family: monospace; font-size: 0.92rem;">${totals.subTotal.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Discount (%) -->
+                        <div class="uq-total-row">
+                            <span style="color: var(--uq-text);">Discount</span>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <input autocomplete="new-password" type="number" id="uq-discount-pct" min="0" max="100" step="any" class="uq-field-input" value="${eq.discountValue || 0}" oninput="window.uqUpdateSummaryField('discountValue', this.value)" style="width: 90px; text-align: right; padding: 0.4rem 0.6rem;">
+                                <span style="font-weight: 600; color: var(--uq-muted);">%</span>
+                            </div>
+                            <span id="uq-discount-amt" style="text-align: right; font-family: monospace; color: var(--uq-muted);">${totals.discountAmt > 0 ? '-' + totals.discountAmt.toFixed(2) : '0.00'}</span>
+                        </div>
+
+                        <!-- Line Tax Summary (shown live when item taxes > 0) -->
+                        <div id="uq-tax-summary-row" class="uq-total-row" style="display: ${totals.totalItemTax > 0 ? 'grid' : 'none'};">
+                            <span style="color: var(--uq-muted);">GST / Item Tax</span>
+                            <span></span>
+                            <span id="uq-tax-amt" style="text-align: right; font-family: monospace; color: var(--uq-muted);">${totals.totalItemTax.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Shipping Charges + Apply Tax on Shipping Charge -->
+                        <div class="uq-total-row" style="align-items: start;">
+                            <div style="display: flex; flex-direction: column; gap: 3px; padding-top: 4px;">
+                                <span style="color: var(--uq-text);">Shipping Charges</span>
+                                <button type="button" id="uq-shipping-tax-toggle" onclick="window.uqToggleShippingTax()" style="background: transparent; border: none; padding: 0; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--uq-accent); cursor: pointer; line-height: 1.3;">
+                                    ${eq.applyShippingTax ? '✓ Tax Applied on Shipping (' + (eq.shippingTaxRate || 18) + '%)' : 'Apply Tax on Shipping Charge'}
+                                </button>
+                                <div id="uq-shipping-tax-rate-wrap" style="display: ${eq.applyShippingTax ? 'flex' : 'none'}; align-items: center; gap: 4px; margin-top: 3px;">
+                                    <select id="uq-shipping-tax-rate" class="uq-field-input" onchange="window.uqUpdateSummaryField('shippingTaxRate', this.value)" style="padding: 2px 6px; font-size: 0.74rem; width: 92px;">
+                                        <option value="5" ${Number(eq.shippingTaxRate) === 5 ? 'selected' : ''}>GST 5%</option>
+                                        <option value="12" ${Number(eq.shippingTaxRate) === 12 ? 'selected' : ''}>GST 12%</option>
+                                        <option value="18" ${Number(eq.shippingTaxRate || 18) === 18 ? 'selected' : ''}>GST 18%</option>
+                                        <option value="28" ${Number(eq.shippingTaxRate) === 28 ? 'selected' : ''}>GST 28%</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <input autocomplete="new-password" type="number" id="uq-shipping-input" min="0" step="any" class="uq-field-input" value="${eq.shippingCharges || ''}" placeholder="0.00" oninput="window.uqUpdateSummaryField('shippingCharges', this.value)" style="width: 112px; text-align: right; padding: 0.4rem 0.6rem;">
+                                <span title="Freight, transport, or delivery handling charges" style="color: var(--uq-muted); display: inline-flex; cursor: help;">
+                                    <i data-lucide="help-circle" style="width: 14px; height: 14px;"></i>
+                                </span>
+                            </div>
+                            <div style="text-align: right; font-family: monospace; padding-top: 6px;">
+                                <div id="uq-shipping-amt" style="color: var(--uq-muted);">${totals.shipping.toFixed(2)}</div>
+                                <div id="uq-shipping-tax-amt" style="font-size: 0.72rem; color: var(--uq-accent); display: ${eq.applyShippingTax && totals.shippingTaxAmt > 0 ? 'block' : 'none'};">+${totals.shippingTaxAmt.toFixed(2)} tax</div>
+                            </div>
+                        </div>
+
+                        <!-- Adjustment (Editable dashed label + numeric value) -->
+                        <div class="uq-total-row">
+                            <div>
+                                <input autocomplete="new-password" type="text" id="uq-adjustment-label" class="uq-dashed-label-input" value="${uqEsc(eq.adjustmentLabel || 'Adjustment')}" oninput="window.uqUpdateField('adjustmentLabel', this.value)" placeholder="Adjustment">
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <input autocomplete="new-password" type="number" id="uq-adjustment-input" step="any" class="uq-field-input" value="${eq.adjustment || ''}" placeholder="0.00" oninput="window.uqUpdateSummaryField('adjustment', this.value)" style="width: 112px; text-align: right; padding: 0.4rem 0.6rem;">
+                                <span title="Add positive or negative round-off / custom adjustment" style="color: var(--uq-muted); display: inline-flex; cursor: help;">
+                                    <i data-lucide="help-circle" style="width: 14px; height: 14px;"></i>
+                                </span>
+                            </div>
+                            <span id="uq-adjustment-amt" style="text-align: right; font-family: monospace; color: var(--uq-muted);">${totals.adjustment.toFixed(2)}</span>
+                        </div>
+
+                        <!-- Bold Grand Total -->
+                        <div class="uq-total-row uq-grand">
+                            <span>Total ( ${currency} )</span>
+                            <span></span>
+                            <span id="uq-grand-total" style="text-align: right; font-family: monospace;">${totals.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Financial Totals & Advance Breakdown -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem; display: flex; justify-content: flex-end;">
-                    <div style="width: 320px; display: flex; flex-direction: column; gap: 8px; font-size: 0.88rem;">
-                        <div style="display: flex; justify-content: space-between; color: #94a3b8;">
-                            <span>Grand Total Amount:</span>
-                            <strong id="edit-q-grand-total" style="color: #38bdf8; font-size: 1.1rem;">₹${Number(eq.amount).toLocaleString()}</strong>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; color: #10b981; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
-                            <span style="font-weight: 500;">Advance Payment (₹):</span>
-                            <input type="number" min="0" id="edit-q-advance" value="${eq.advancePayment}" oninput="window.updateEditQuoteAdvance(this.value)" style="width: 110px; padding: 4px 8px; background: rgba(0,0,0,0.3); border: 1px solid #10b981; border-radius: 6px; color: #10b981; font-weight: 700; text-align: right; font-size: 0.95rem;" />
-                        </div>
-                        <div style="display: flex; justify-content: space-between; color: #f59e0b; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 8px; font-size: 1rem;">
-                            <span style="font-weight: 700;">Balance Due:</span>
-                            <strong id="edit-q-balance-due" style="font-weight: 800;">₹${Number(eq.balanceDue).toLocaleString()}</strong>
+                <!-- 5. BOTTOM ROW: SINGLE-COLUMN TERMS & CONDITIONS (LEFT) + ATTACH FILE(S) TO QUOTE (RIGHT) -->
+                <div class="uq-bottom-band">
+                    <div>
+                        <label for="${termsTextareaId}" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--uq-text); margin-bottom: 0.5rem;">Terms &amp; Conditions</label>
+                        <textarea autocomplete="new-password" ${mode === 'create' ? 'id="quote-terms-unified-text"' : 'id="edit-q-terms-textarea"'} rows="4" class="uq-field-input" oninput="window.uqUpdateTermsText(this.value)" placeholder="Enter the terms and conditions of your business to be displayed in your transaction" style="resize: vertical; min-height: 92px; line-height: 1.55;">${uqEsc((eq.termsRows || []).join('\n'))}</textarea>
+                    </div>
+
+                    <div class="uq-attach-col">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--uq-text); margin-bottom: 0.6rem;">Attach File(s) to Quote</label>
+                        <input type="file" id="uq-file-upload-input" multiple style="display: none;" onchange="window.uqHandleFileAttachments(this)">
+                        <button type="button" class="uq-upload-btn" onclick="document.getElementById('uq-file-upload-input').click()">
+                            <i data-lucide="upload" style="width: 15px; height: 15px;"></i>
+                            <span>Upload File</span>
+                            <i data-lucide="chevron-down" style="width: 13px; height: 13px; opacity: 0.7; margin-left: 2px;"></i>
+                        </button>
+                        <p style="margin: 0.55rem 0 0; font-size: 0.75rem; color: var(--uq-muted);">You can upload a maximum of 5 files, 5MB each</p>
+
+                        <div id="uq-attachments-list" style="display: flex; flex-direction: column; gap: 6px; margin-top: 0.75rem;">
+                            ${window.uqRenderAttachmentsListHtml()}
                         </div>
                     </div>
                 </div>
 
-            </div>
+                <!-- Hidden input for per-row item picture uploads -->
+                <input type="file" id="uq-row-image-upload" accept="image/*" style="display: none;" onchange="window.uqHandleRowImageSelected(this)">
+            </form>
+        </div>
 
-            <!-- Modal Footer -->
-            <div style="padding: 1.25rem 1.75rem; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; background: rgba(30, 41, 59, 0.7);">
-                <button type="button" class="btn btn-secondary" onclick="window.closeEditQuotationModal()" style="padding: 0.55rem 1.25rem;">
+        <!-- Sticky Bottom Save Action Bar -->
+        <div class="uq-bottom-savebar" style="padding: 0.85rem 2.25rem; background: var(--uq-card-bg); border-top: 1px solid var(--uq-border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 1rem; z-index: 20;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <button type="button" id="uq-bottom-save-btn" class="btn btn-primary" onclick="window.saveUnifiedQuotation('Sent', false)" style="padding: 0.55rem 1.65rem; font-size: 0.88rem; font-weight: 700; background: #2563eb; border-color: #2563eb; color: #ffffff; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);">
+                    <i data-lucide="check" style="width: 15px; height: 15px;"></i> ${mode === 'edit' ? 'Save Changes' : 'Save'}
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.saveUnifiedQuotation('Draft', false)" style="padding: 0.55rem 1.15rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save as Draft
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.saveUnifiedQuotation('Sent', true)" style="padding: 0.55rem 1.15rem; font-size: 0.85rem; border-color: rgba(59,130,246,0.4); color: var(--uq-accent); display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="printer" style="width: 14px; height: 14px;"></i> Save &amp; Print
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.closeEditQuotationModal()" style="padding: 0.55rem 1.15rem; font-size: 0.85rem;">
                     Cancel
                 </button>
-                <button type="button" class="btn btn-primary" onclick="window.saveEditedQuotation()" style="padding: 0.55rem 1.4rem; background: linear-gradient(135deg, #0284c7, #2563eb); border: none; font-weight: 600; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
-                    <i data-lucide="check" style="width: 16px; height: 16px;"></i> Save Changes
-                </button>
             </div>
-
+            <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; color: var(--uq-muted);">
+                <span>Total Amount:</span>
+                <strong id="uq-footer-total" style="font-size: 1.05rem; font-family: monospace; color: var(--uq-text);">${currency} ${totals.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            </div>
         </div>
     `;
 
-    document.body.appendChild(modal);
-    window.renderEditQuoteItems();
-    window.renderEditQuoteTerms();
-
-    if (focusItemIndex !== null && focusItemIndex !== undefined) {
-        setTimeout(() => {
-            const input = document.getElementById(`edit-q-item-name-${focusItemIndex}`);
-            if (input) {
-                input.focus();
-                input.select();
+    setTimeout(() => {
+        if (window.lucide) window.lucide.createIcons();
+        if (window.suppressBrowserAutofill) window.suppressBrowserAutofill(modal);
+        if (window.UniversalCustomerSearch) {
+            window.UniversalCustomerSearch.register('uq-customer-search', {
+                onSelect: (cust) => {
+                    window.uqSelectCustomerObj(cust);
+                },
+                onClear: () => {
+                    if (window._editingQuote) {
+                        window._editingQuote.customer = '';
+                        window._editingQuote.customerId = '';
+                    }
+                }
+            });
+            const inp = document.getElementById('uq-customer-input');
+            if (inp) {
+                inp.addEventListener('input', () => {
+                    if (window._editingQuote) window._editingQuote.customer = inp.value;
+                });
             }
-        }, 150);
-    }
-
-    setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
+        }
+        if (focusItemIndex !== null) {
+            const el = document.getElementById(`uq-item-name-${focusItemIndex}`);
+            if (el) el.focus();
+        }
+    }, 0);
 };
 
-window.renderEditQuoteItems = () => {
-    const tbody = document.getElementById('edit-q-items-tbody');
-    if (!tbody || !window._editingQuote) return;
+// Render side-by-side Billing & Shipping Address blocks with inline edit icons
+window.uqRenderAddressBlocksHtml = () => {
     const eq = window._editingQuote;
+    if (!eq) return '';
 
-    if (eq.items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 2rem; color: #94a3b8;">No items in this quotation. Click "+ Add Item" above.</td></tr>`;
-        return;
-    }
+    const billingHtml = window._uqEditBilling ? `
+        <textarea autocomplete="new-password" id="uq-billing-textarea" rows="3" class="uq-field-input" style="font-size: 0.82rem; margin-top: 4px;">${uqEsc(eq.billingAddress || '')}</textarea>
+        <div style="display: flex; gap: 6px; margin-top: 6px;">
+            <button type="button" class="btn btn-primary" onclick="window.uqSaveAddressEdit('billing')" style="padding: 3px 10px; font-size: 0.74rem;">Save</button>
+            <button type="button" class="btn btn-secondary" onclick="window.uqToggleAddressEdit('billing', false)" style="padding: 3px 10px; font-size: 0.74rem;">Cancel</button>
+        </div>
+    ` : `
+        <div class="uq-address-text">${eq.billingAddress ? uqEsc(eq.billingAddress) : '<span style="color: var(--uq-muted); font-style: italic;">No billing address set</span>'}</div>
+    `;
 
-    tbody.innerHTML = eq.items.map((it, idx) => {
-        const itemSvg = it.drawingSvg || (typeof window.generateWindowCadSvg === 'function' ? window.generateWindowCadSvg(it, { isThumbnail: true, showDimensions: true, viewW: 130, viewH: 95 }) : '');
-        return `
-        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
-            <td style="padding: 6px; text-align: center; color: #94a3b8; font-weight: 600;">${idx + 1}</td>
-            <td style="padding: 6px; text-align: center;">
-                <div style="width: 80px; height: 60px; margin: 0 auto; background: #ffffff; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.15);">
-                    ${itemSvg}
-                </div>
-            </td>
-            <td style="padding: 6px;">
-                <input type="text" id="edit-q-item-name-${idx}" value="${it.name || ''}" oninput="window.updateEditQuoteItemField(${idx}, 'name', this.value)" placeholder="e.g. Window W1 (50x140 cm)" style="width: 100%; padding: 4px 8px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; color: #f8fafc; font-size: 0.85rem; font-weight: 600;" />
-            </td>
-            <td style="padding: 6px;">
-                <input type="text" value="${it.desc || ''}" oninput="window.updateEditQuoteItemField(${idx}, 'desc', this.value)" placeholder="e.g. 1 Kalli (50×140 cm) - 4X2.5 Profile" style="width: 100%; padding: 4px 8px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; color: #cbd5e1; font-size: 0.8rem;" />
-            </td>
-            <td style="padding: 6px 4px;">
-                <input type="number" min="1" value="${it.qty || 1}" oninput="window.updateEditQuoteItemField(${idx}, 'qty', this.value)" style="width: 55px; padding: 4px 2px; text-align: center; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; color: #f8fafc; font-size: 0.85rem; font-weight: 600;" />
-            </td>
-            <td style="padding: 6px 4px;">
-                <input type="number" min="0" value="${it.rate || 0}" oninput="window.updateEditQuoteItemField(${idx}, 'rate', this.value)" style="width: 90px; padding: 4px 6px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; color: #f8fafc; font-size: 0.85rem; font-weight: 600;" />
-            </td>
-            <td style="padding: 6px; text-align: right; font-weight: 700; color: #34d399; font-size: 0.9rem;" id="edit-q-item-total-${idx}">
-                ₹${Number(it.total || ((it.qty || 1) * (it.rate || 0))).toLocaleString()}
-            </td>
-            <td style="padding: 6px 4px; text-align: center; white-space: nowrap;">
-                ${(it.width && it.height) ? `
-                    <button type="button" onclick="window.reopenQuoteItemInStudio('${eq.id}', ${idx})" title="Adjust 2D CAD in Studio Canvas" style="background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); color: #a5b4fc; padding: 3px 6px; border-radius: 4px; cursor: pointer; font-size: 0.72rem; margin-right: 3px; font-weight: 600;">
-                        📐 Studio
-                    </button>
-                ` : ''}
-                <button type="button" onclick="window.removeEditQuoteItem(${idx})" title="Remove item" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; padding: 3px 6px; border-radius: 4px; cursor: pointer; font-size: 0.72rem;">
-                    🗑️
+    const shippingHtml = window._uqEditShipping ? `
+        <textarea autocomplete="new-password" id="uq-shipping-textarea" rows="3" class="uq-field-input" style="font-size: 0.82rem; margin-top: 4px;">${uqEsc(eq.shippingAddress || '')}</textarea>
+        <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" onclick="window.uqSaveAddressEdit('shipping')" style="padding: 3px 10px; font-size: 0.74rem;">Save</button>
+            <button type="button" class="btn btn-secondary" onclick="window.uqCopyBillingToShipping()" style="padding: 3px 8px; font-size: 0.72rem;">Same as Billing</button>
+            <button type="button" class="btn btn-secondary" onclick="window.uqToggleAddressEdit('shipping', false)" style="padding: 3px 10px; font-size: 0.74rem;">Cancel</button>
+        </div>
+    ` : `
+        <div class="uq-address-text">${eq.shippingAddress ? uqEsc(eq.shippingAddress) : '<span style="color: var(--uq-muted); font-style: italic;">No shipping address set</span>'}</div>
+    `;
+
+    return `
+        <div>
+            <div class="uq-address-title">
+                <span>BILLING ADDRESS</span>
+                <button type="button" class="uq-address-edit-btn" onclick="window.uqToggleAddressEdit('billing', true)" title="Edit Billing Address">
+                    <i data-lucide="pencil" style="width: 12px; height: 12px;"></i>
                 </button>
-            </td>
-        </tr>
+            </div>
+            ${billingHtml}
+        </div>
+        <div>
+            <div class="uq-address-title">
+                <span>SHIPPING ADDRESS</span>
+                <button type="button" class="uq-address-edit-btn" onclick="window.uqToggleAddressEdit('shipping', true)" title="Edit Shipping Address">
+                    <i data-lucide="pencil" style="width: 12px; height: 12px;"></i>
+                </button>
+            </div>
+            ${shippingHtml}
+        </div>
+    `;
+};
+
+window.uqRefreshAddressBlocks = () => {
+    const wrap = document.getElementById('uq-address-blocks-wrap');
+    if (wrap) {
+        wrap.innerHTML = window.uqRenderAddressBlocksHtml();
+        if (window.lucide) window.lucide.createIcons();
+        if (window.suppressBrowserAutofill) window.suppressBrowserAutofill(wrap);
+    }
+};
+
+window.uqToggleAddressEdit = (which, editing) => {
+    if (which === 'billing') window._uqEditBilling = editing;
+    else window._uqEditShipping = editing;
+    window.uqRefreshAddressBlocks();
+};
+
+window.uqSaveAddressEdit = (which) => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    if (which === 'billing') {
+        const val = document.getElementById('uq-billing-textarea')?.value?.trim() || '';
+        eq.billingAddress = val;
+        eq.customerAddress = val;
+        if (!eq.shippingAddress) eq.shippingAddress = val;
+        window._uqEditBilling = false;
+    } else {
+        const val = document.getElementById('uq-shipping-textarea')?.value?.trim() || '';
+        eq.shippingAddress = val;
+        window._uqEditShipping = false;
+    }
+    window.uqRefreshAddressBlocks();
+};
+
+window.uqCopyBillingToShipping = () => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    const ta = document.getElementById('uq-shipping-textarea');
+    if (ta) ta.value = eq.billingAddress || '';
+};
+
+window.uqSelectCustomerObj = (cust) => {
+    const eq = window._editingQuote;
+    if (!eq || !cust) return;
+    eq.customer = cust.name || '';
+    eq.customerId = cust.id || '';
+    eq.customerPhone = cust.mobile || cust.phone || '';
+    const formattedAddr = uqFormatCustomerAddress(cust.raw || cust);
+    eq.billingAddress = formattedAddr;
+    eq.shippingAddress = formattedAddr;
+    eq.customerAddress = formattedAddr;
+    window._uqEditBilling = false;
+    window._uqEditShipping = false;
+    window.uqRefreshAddressBlocks();
+};
+
+window.uqUpdateField = (field, val) => {
+    if (!window._editingQuote) return;
+    window._editingQuote[field] = val;
+    if (field === 'subject') {
+        window._editingQuote.description = val;
+    }
+};
+
+window.uqUpdateTermsText = (val) => {
+    if (!window._editingQuote) return;
+    window._editingQuote.termsRows = String(val || '').split('\n');
+};
+
+window.uqSyncCustomDetailsFromTemplate = () => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    const fresh = window.getQuotationCustomDetailsText ? window.getQuotationCustomDetailsText({ ...eq, customDetails: '' }) : '';
+    eq.customDetails = fresh;
+    const ta = document.getElementById('quote-custom-details-text') || document.getElementById('edit-q-custom-details-textarea');
+    if (ta) ta.value = fresh;
+};
+
+window.uqRegenerateQuoteNumber = () => {
+    const store = window.Store || Store;
+    const nextNo = store.generateNextQuotationNumber ? store.generateNextQuotationNumber(false) : ('QT-' + String((store.state.quotations || []).length + 1).padStart(6, '0'));
+    if (window._editingQuote) window._editingQuote.id = nextNo;
+    const inp = document.getElementById('uq-quote-number');
+    if (inp) inp.value = nextNo;
+};
+
+window.uqHandleSalespersonChange = (sel) => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    if (sel.value === '__ADD_NEW__') {
+        const customName = prompt('Enter Salesperson Name:');
+        if (customName && customName.trim()) {
+            const clean = customName.trim();
+            eq.salesperson = clean;
+            const opt = document.createElement('option');
+            opt.value = clean;
+            opt.textContent = clean;
+            opt.selected = true;
+            sel.insertBefore(opt, sel.lastElementChild);
+        } else {
+            sel.value = eq.salesperson || '';
+        }
+    } else {
+        eq.salesperson = sel.value;
+    }
+};
+
+// Render ITEM DETAILS table rows with Left-Side Item Picture Thumbnail
+window.uqRenderItemRowsHtml = () => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.items) return '';
+
+    return eq.items.map((it, idx) => {
+        const lineAmt = (parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0);
+        const lineTax = lineAmt * ((parseFloat(it.tax) || 0) / 100);
+        const hasPicture = Boolean((it.image || it.imageUrl || it.thumbnail) || (it.drawingSvg && String(it.drawingSvg).includes('<svg')) || (it.width && it.height));
+
+        return `
+            <tr draggable="true"
+                ondragstart="window.uqOnRowDragStart(${idx}, event)"
+                ondragover="window.uqOnRowDragOver(event)"
+                ondrop="window.uqOnRowDrop(${idx}, event)"
+                data-row-idx="${idx}">
+                <!-- Left Drag Handle -->
+                <td style="padding: 0.65rem 4px; text-align: center; vertical-align: middle;">
+                    <span class="uq-drag-handle" title="Drag to reorder row">
+                        <i data-lucide="grip-vertical" style="width: 15px; height: 15px;"></i>
+                    </span>
+                </td>
+
+                <!-- ITEM DETAILS with Left-Side Item Picture Thumbnail -->
+                <td style="position: relative;">
+                    <div style="display: flex; align-items: flex-start; gap: 11px;">
+                        <div class="uq-item-thumb-box"
+                             onclick="window.uqOnThumbClick(${idx})"
+                             title="${hasPicture ? 'Click to preview or change item picture' : 'Click to upload item picture'}">
+                            ${uqGetItemThumbnailHtml(it)}
+                        </div>
+                        <div style="flex: 1; min-width: 0; position: relative;">
+                            <input autocomplete="new-password"
+                                   type="text"
+                                   id="uq-item-name-${idx}"
+                                   class="uq-cell-input"
+                                   value="${uqEsc(it.name || '')}"
+                                   placeholder="Type or click to select an item."
+                                   onfocus="window.uqOpenItemSuggest(${idx}, this.value)"
+                                   oninput="window.uqUpdateItemCell(${idx}, 'name', this.value); window.uqOpenItemSuggest(${idx}, this.value);"
+                                   onblur="setTimeout(() => window.uqCloseItemSuggest(${idx}), 180)"
+                                   style="font-weight: 500;">
+                            <div id="uq-item-suggest-${idx}" style="display: none;"></div>
+                            ${it.desc ? `
+                                <input autocomplete="new-password"
+                                       type="text"
+                                       class="uq-cell-input"
+                                       value="${uqEsc(it.desc)}"
+                                       oninput="window.uqUpdateItemCell(${idx}, 'desc', this.value)"
+                                       placeholder="Item specification / description..."
+                                       style="font-size: 0.76rem; color: var(--uq-muted); padding: 2px 0.55rem; margin-top: 2px;">
+                            ` : ''}
+                        </div>
+                    </div>
+                </td>
+
+                <!-- QUANTITY -->
+                <td>
+                    <input autocomplete="new-password"
+                           type="number"
+                           step="any"
+                           min="0"
+                           class="uq-cell-input"
+                           value="${it.qty !== undefined && it.qty !== '' ? it.qty : 1}"
+                           oninput="window.uqUpdateItemCell(${idx}, 'qty', this.value)"
+                           style="text-align: right; font-family: monospace;">
+                </td>
+
+                <!-- RATE -->
+                <td>
+                    <input autocomplete="new-password"
+                           type="number"
+                           step="any"
+                           min="0"
+                           class="uq-cell-input"
+                           value="${it.rate !== undefined && it.rate !== '' ? it.rate : 0}"
+                           oninput="window.uqUpdateItemCell(${idx}, 'rate', this.value)"
+                           style="text-align: right; font-family: monospace;">
+                </td>
+
+                <!-- TAX -->
+                <td>
+                    <select class="uq-cell-input" onchange="window.uqUpdateItemCell(${idx}, 'tax', this.value)" style="cursor: pointer;">
+                        <option value="0" ${Number(it.tax || 0) === 0 ? 'selected' : ''}>Select a Tax</option>
+                        <option value="5" ${Number(it.tax) === 5 ? 'selected' : ''}>GST 5%</option>
+                        <option value="12" ${Number(it.tax) === 12 ? 'selected' : ''}>GST 12%</option>
+                        <option value="18" ${Number(it.tax) === 18 ? 'selected' : ''}>GST 18%</option>
+                        <option value="28" ${Number(it.tax) === 28 ? 'selected' : ''}>GST 28%</option>
+                    </select>
+                </td>
+
+                <!-- AMOUNT -->
+                <td style="text-align: right; padding-top: 0.95rem;">
+                    <div id="uq-line-amt-${idx}" style="font-weight: 700; font-family: monospace; font-size: 0.9rem; color: var(--uq-text);">${lineAmt.toFixed(2)}</div>
+                    <div id="uq-line-tax-${idx}" style="font-size: 0.7rem; color: var(--uq-muted); font-family: monospace; display: ${lineTax > 0 ? 'block' : 'none'};">+${lineTax.toFixed(2)} tax</div>
+                </td>
+
+                <!-- Duplicate & Delete Icons -->
+                <td style="text-align: center; padding-top: 0.78rem; white-space: nowrap;">
+                    <button type="button" class="uq-row-icon-btn" onclick="window.uqDuplicateItemRow(${idx})" title="Duplicate line">
+                        <i data-lucide="copy-plus" style="width: 15px; height: 15px; color: var(--uq-accent);"></i>
+                    </button>
+                    <button type="button" class="uq-row-icon-btn uq-del" onclick="window.uqRemoveItemRow(${idx})" title="Delete line">
+                        <i data-lucide="x-circle" style="width: 15px; height: 15px; color: #f87171;"></i>
+                    </button>
+                </td>
+            </tr>
         `;
     }).join('');
-
-    setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
 };
 
-window.renderEditQuoteTerms = () => {
-    const container = document.getElementById('edit-q-terms-tbody');
-    if (!container || !window._editingQuote) return;
+window.uqRefreshItemsTable = () => {
+    const tbody = document.getElementById('uq-items-tbody');
+    if (tbody) {
+        tbody.innerHTML = window.uqRenderItemRowsHtml();
+        if (window.lucide) window.lucide.createIcons();
+        if (window.suppressBrowserAutofill) window.suppressBrowserAutofill(tbody);
+    }
+    window.uqRefreshSummaryDOM();
+};
+
+window.uqUpdateItemCell = (idx, field, val) => {
     const eq = window._editingQuote;
-    if (!eq.termsRows || eq.termsRows.length === 0) {
-        container.innerHTML = `<div style="text-align: center; padding: 1rem; color: #94a3b8; font-size: 0.82rem;">No terms specified. Click "+ Add Row" above to add terms & conditions.</div>`;
+    if (!eq || !eq.items || !eq.items[idx]) return;
+    const it = eq.items[idx];
+    if (field === 'qty' || field === 'rate' || field === 'tax') {
+        it[field] = parseFloat(val) || 0;
+        if (field === 'rate') it.price = it.rate;
+        if (field === 'qty') it.pieces = it.qty;
+    } else {
+        it[field] = val;
+        if (field === 'name') it.modelTitle = val;
+        if (field === 'desc') it.description = val;
+    }
+
+    const lineAmt = (parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0);
+    const lineTax = lineAmt * ((parseFloat(it.tax) || 0) / 100);
+    const amtEl = document.getElementById(`uq-line-amt-${idx}`);
+    const taxEl = document.getElementById(`uq-line-tax-${idx}`);
+    if (amtEl) amtEl.textContent = lineAmt.toFixed(2);
+    if (taxEl) {
+        taxEl.textContent = `+${lineTax.toFixed(2)} tax`;
+        taxEl.style.display = lineTax > 0 ? 'block' : 'none';
+    }
+    window.uqRefreshSummaryDOM();
+};
+
+window.uqOpenItemSuggest = (idx, query) => {
+    const box = document.getElementById(`uq-item-suggest-${idx}`);
+    if (!box) return;
+    const store = window.Store || Store;
+    const allItems = uqGetCatalogItems(store);
+    if (allItems.length === 0) {
+        box.style.display = 'none';
         return;
     }
-    container.innerHTML = eq.termsRows.map((term, idx) => `
-        <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 0.8rem; font-weight: 700; color: #38bdf8; width: 22px; text-align: right;">${idx + 1}.</span>
-            <input type="text" value="${escapeHtml(term)}" oninput="window.updateEditQuoteTermRow(${idx}, this.value)" placeholder="Enter quotation condition / note..." style="flex: 1; padding: 0.45rem 0.75rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.85rem;" />
-            <button type="button" onclick="window.removeEditQuoteTermRow(${idx})" title="Remove term" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(239, 68, 68, 0.35)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.2)'">✕</button>
+    const q = (query || '').toLowerCase().trim();
+    const matches = allItems.filter(it => !q || it.name.toLowerCase().includes(q) || (it.desc && it.desc.toLowerCase().includes(q))).slice(0, 8);
+    if (matches.length === 0) {
+        box.style.display = 'none';
+        return;
+    }
+    const currency = store.state?.settings?.preferences?.currency || '₹';
+    box.className = 'uq-item-suggest-dropdown';
+    box.style.display = 'block';
+    box.innerHTML = matches.map((m, mIdx) => `
+        <button type="button" class="uq-item-suggest-opt" onmousedown="event.preventDefault(); window.uqPickCatalogItem(${idx}, ${mIdx}, '${uqEsc(q)}')">
+            <span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${uqEsc(m.name)}</span>
+            <span style="font-family: monospace; color: var(--uq-muted); flex-shrink: 0;">${currency}${Number(m.rate || 0).toLocaleString('en-IN')}</span>
+        </button>
+    `).join('');
+};
+
+window.uqCloseItemSuggest = (idx) => {
+    const box = document.getElementById(`uq-item-suggest-${idx}`);
+    if (box) box.style.display = 'none';
+};
+
+window.uqPickCatalogItem = (idx, matchIdx, query) => {
+    const store = window.Store || Store;
+    const allItems = uqGetCatalogItems(store);
+    const q = (query || '').toLowerCase().trim();
+    const matches = allItems.filter(it => !q || it.name.toLowerCase().includes(q) || (it.desc && it.desc.toLowerCase().includes(q))).slice(0, 8);
+    const chosen = matches[matchIdx];
+    const eq = window._editingQuote;
+    if (!chosen || !eq || !eq.items[idx]) return;
+
+    const it = eq.items[idx];
+    it.name = chosen.name;
+    it.modelTitle = chosen.name;
+    if (chosen.desc && !it.desc) it.desc = chosen.desc;
+    it.rate = chosen.rate;
+    it.price = chosen.rate;
+    if (chosen.tax) it.tax = chosen.tax;
+    if (chosen.image && !it.image) it.image = chosen.image;
+
+    window.uqCloseItemSuggest(idx);
+    window.uqRefreshItemsTable();
+};
+
+window.uqAddItemRow = () => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    eq.items.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        name: '',
+        desc: '',
+        description: '',
+        qty: 1,
+        rate: 0,
+        price: 0,
+        tax: 0,
+        total: 0,
+        image: '',
+        drawingSvg: ''
+    });
+    window.uqRefreshItemsTable();
+    setTimeout(() => {
+        const inp = document.getElementById(`uq-item-name-${eq.items.length - 1}`);
+        if (inp) inp.focus();
+    }, 20);
+};
+
+window.uqDuplicateItemRow = (idx) => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.items[idx]) return;
+    const copy = JSON.parse(JSON.stringify(eq.items[idx]));
+    copy.id = Date.now() + Math.floor(Math.random() * 1000);
+    eq.items.splice(idx + 1, 0, copy);
+    window.uqRefreshItemsTable();
+};
+
+window.uqRemoveItemRow = (idx) => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.items) return;
+    if (eq.items.length <= 1) {
+        eq.items[0] = { id: Date.now(), name: '', desc: '', description: '', qty: 1, rate: 0, price: 0, tax: 0, total: 0, image: '', drawingSvg: '' };
+    } else {
+        eq.items.splice(idx, 1);
+    }
+    window.uqRefreshItemsTable();
+};
+
+// Drag & Drop Row Reordering
+window.uqOnRowDragStart = (idx, ev) => {
+    window._uqDragIndex = idx;
+    if (ev && ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+};
+window.uqOnRowDragOver = (ev) => {
+    if (ev && ev.preventDefault) ev.preventDefault();
+};
+window.uqOnRowDrop = (targetIdx, ev) => {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const fromIdx = window._uqDragIndex;
+    window._uqDragIndex = null;
+    const eq = window._editingQuote;
+    if (fromIdx === null || fromIdx === undefined || fromIdx === targetIdx || !eq || !eq.items) return;
+    const [moved] = eq.items.splice(fromIdx, 1);
+    eq.items.splice(targetIdx, 0, moved);
+    window.uqRefreshItemsTable();
+};
+
+// Item Picture Thumbnail Click: Upload or Preview/Replace Modal
+window._uqActiveImageRowIdx = null;
+window.uqOnThumbClick = (idx) => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.items[idx]) return;
+    const it = eq.items[idx];
+    window._uqActiveImageRowIdx = idx;
+
+    const hasPic = Boolean((it.image || it.imageUrl || it.thumbnail) || (it.drawingSvg && String(it.drawingSvg).includes('<svg')));
+    if (!hasPic) {
+        const fileInput = document.getElementById('uq-row-image-upload');
+        if (fileInput) {
+            fileInput.value = '';
+            fileInput.click();
+        }
+        return;
+    }
+
+    // Open crisp Item Picture Preview & Replace modal
+    const existing = document.getElementById('uq-thumb-preview-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'uq-thumb-preview-modal';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 100080; display: flex; align-items: center; justify-content: center; padding: 1.5rem;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border); border-radius: 12px; width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: 0 24px 50px rgba(0,0,0,0.6);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h4 style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--color-text-heading);">${uqEsc(it.name || 'Item Picture')}</h4>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('uq-thumb-preview-modal').remove()" style="padding: 3px 8px;">✕</button>
+            </div>
+            <div style="width: 100%; height: 280px; background: #ffffff; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center; padding: 12px; overflow: hidden; margin-bottom: 1rem;">
+                ${uqGetItemThumbnailHtml(it)}
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                ${it.image ? `<button type="button" class="btn btn-secondary" onclick="window.uqClearRowImage(${idx}); document.getElementById('uq-thumb-preview-modal').remove();" style="color: #ef4444;">Remove Uploaded Photo</button>` : '<span></span>'}
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="btn btn-primary" onclick="document.getElementById('uq-thumb-preview-modal').remove(); const fi = document.getElementById('uq-row-image-upload'); if(fi){fi.value=''; fi.click();}">Upload / Replace Image</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+};
+
+window.uqHandleRowImageSelected = (input) => {
+    const file = input && input.files && input.files[0];
+    const idx = window._uqActiveImageRowIdx;
+    const eq = window._editingQuote;
+    if (!file || idx === null || !eq || !eq.items[idx]) return;
+    if (file.size > 5 * 1024 * 1024) {
+        alert('Image must be 5MB or smaller.');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        eq.items[idx].image = ev.target.result;
+        window.uqRefreshItemsTable();
+    };
+    reader.readAsDataURL(file);
+};
+
+window.uqClearRowImage = (idx) => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.items[idx]) return;
+    eq.items[idx].image = '';
+    eq.items[idx].imageUrl = '';
+    eq.items[idx].thumbnail = '';
+    window.uqRefreshItemsTable();
+};
+
+// Totals Summary Live Updates
+window.uqUpdateSummaryField = (field, val) => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    eq[field] = parseFloat(val) || 0;
+    if (field === 'shippingCharges') eq.transport = eq.shippingCharges;
+    window.uqRefreshSummaryDOM();
+};
+
+window.uqToggleShippingTax = () => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    eq.applyShippingTax = !eq.applyShippingTax;
+    const toggleBtn = document.getElementById('uq-shipping-tax-toggle');
+    const rateWrap = document.getElementById('uq-shipping-tax-rate-wrap');
+    if (toggleBtn) {
+        toggleBtn.textContent = eq.applyShippingTax
+            ? `✓ Tax Applied on Shipping (${eq.shippingTaxRate || 18}%)`
+            : 'Apply Tax on Shipping Charge';
+    }
+    if (rateWrap) {
+        rateWrap.style.display = eq.applyShippingTax ? 'flex' : 'none';
+    }
+    window.uqRefreshSummaryDOM();
+};
+
+window.uqRefreshSummaryDOM = () => {
+    const eq = window._editingQuote;
+    if (!eq) return;
+    const t = uqComputeTotals(eq);
+
+    const subEl = document.getElementById('uq-subtotal');
+    const discEl = document.getElementById('uq-discount-amt');
+    const taxRow = document.getElementById('uq-tax-summary-row');
+    const taxEl = document.getElementById('uq-tax-amt');
+    const shipEl = document.getElementById('uq-shipping-amt');
+    const shipTaxEl = document.getElementById('uq-shipping-tax-amt');
+    const adjEl = document.getElementById('uq-adjustment-amt');
+    const grandEl = document.getElementById('uq-grand-total');
+    const toggleBtn = document.getElementById('uq-shipping-tax-toggle');
+
+    if (subEl) subEl.textContent = t.subTotal.toFixed(2);
+    if (discEl) discEl.textContent = t.discountAmt > 0 ? `-${t.discountAmt.toFixed(2)}` : '0.00';
+    if (taxRow) taxRow.style.display = t.totalItemTax > 0 ? 'grid' : 'none';
+    if (taxEl) taxEl.textContent = t.totalItemTax.toFixed(2);
+    if (shipEl) shipEl.textContent = t.shipping.toFixed(2);
+    if (shipTaxEl) {
+        shipTaxEl.textContent = `+${t.shippingTaxAmt.toFixed(2)} tax`;
+        shipTaxEl.style.display = eq.applyShippingTax && t.shippingTaxAmt > 0 ? 'block' : 'none';
+    }
+    if (toggleBtn && eq.applyShippingTax) {
+        toggleBtn.textContent = `✓ Tax Applied on Shipping (${eq.shippingTaxRate || 18}%)`;
+    }
+    if (adjEl) adjEl.textContent = t.adjustment.toFixed(2);
+    const formattedGrand = t.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (grandEl) grandEl.textContent = formattedGrand;
+    const footerTotalEl = document.getElementById('uq-footer-total');
+    if (footerTotalEl) {
+        const store = window.Store || Store;
+        const currency = store.state?.settings?.preferences?.currency || '₹';
+        footerTotalEl.textContent = `${currency} ${formattedGrand}`;
+    }
+};
+
+// Attachments Handling (Max 5 files, 5MB each)
+window.uqRenderAttachmentsListHtml = () => {
+    const eq = window._editingQuote;
+    const files = (eq && eq.attachments) || [];
+    if (files.length === 0) return '';
+    return files.map((f, i) => `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-radius: 6px; background: var(--uq-input-bg); border: 1px solid var(--uq-border); font-size: 0.78rem;">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                <i data-lucide="paperclip" style="width: 13px; height: 13px; color: var(--uq-accent); flex-shrink: 0;"></i>
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--uq-text);">${uqEsc(f.name || 'Attachment')}</span>
+                <span style="color: var(--uq-muted); font-size: 0.7rem; flex-shrink: 0;">${f.size ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : ''}</span>
+            </div>
+            <button type="button" onclick="window.uqRemoveAttachment(${i})" style="background: transparent; border: none; color: #ef4444; cursor: pointer; font-weight: 700; padding: 0 4px;">×</button>
         </div>
     `).join('');
 };
 
-window.addEditQuoteTermRow = () => {
+window.uqHandleFileAttachments = (input) => {
     const eq = window._editingQuote;
-    if (!eq) return;
-    if (!eq.termsRows) eq.termsRows = [];
-    const num = eq.termsRows.length + 1;
-    eq.termsRows.push(`${num}. Delivery and payment as agreed.`);
-    window.renderEditQuoteTerms();
-};
+    if (!eq || !input || !input.files) return;
+    if (!eq.attachments) eq.attachments = [];
 
-window.removeEditQuoteTermRow = (idx) => {
-    const eq = window._editingQuote;
-    if (!eq || !eq.termsRows) return;
-    eq.termsRows.splice(idx, 1);
-    window.renderEditQuoteTerms();
-};
-
-window.updateEditQuoteTermRow = (idx, text) => {
-    const eq = window._editingQuote;
-    if (!eq || !eq.termsRows) return;
-    eq.termsRows[idx] = text;
-};
-
-window.closeEditQuotationModal = () => {
-    const modal = document.getElementById('edit-quotation-modal');
-    if (modal) modal.remove();
-    window._editingQuote = null;
-};
-
-window.updateEditQuoteMeta = (field, val) => {
-    if (!window._editingQuote) return;
-    window._editingQuote[field] = val;
-};
-
-window.updateEditQuoteAdvance = (val) => {
-    if (!window._editingQuote) return;
-    window._editingQuote.advancePayment = Math.max(0, parseFloat(val) || 0);
-    window.recalcEditQuoteTotals();
-};
-
-window.updateEditQuoteItemField = (idx, field, val) => {
-    const eq = window._editingQuote;
-    if (!eq || !eq.items[idx]) return;
-    const it = eq.items[idx];
-
-    if (field === 'qty') it.qty = Math.max(1, parseInt(val) || 1);
-    else if (field === 'rate') it.rate = Math.max(0, parseFloat(val) || 0);
-    else it[field] = val;
-
-    // Recalculate line total simply as qty * rate (No discount/tax per instructions)
-    it.total = Math.round((it.qty || 1) * (it.rate || 0));
-
-    const totalEl = document.getElementById(`edit-q-item-total-${idx}`);
-    if (totalEl) totalEl.textContent = `₹${Number(it.total).toLocaleString()}`;
-
-    window.recalcEditQuoteTotals();
-};
-
-window.recalcEditQuoteTotals = () => {
-    const eq = window._editingQuote;
-    if (!eq) return;
-
-    let grand = 0;
-    (eq.items || []).forEach(it => {
-        grand += (Number(it.total) || 0);
-    });
-
-    eq.amount = grand;
-    eq.total = grand;
-    const adv = Number(eq.advancePayment) || 0;
-    eq.balanceDue = Math.max(0, grand - adv);
-
-    const grandEl = document.getElementById('edit-q-grand-total');
-    if (grandEl) grandEl.textContent = `₹${grand.toLocaleString()}`;
-
-    const balEl = document.getElementById('edit-q-balance-due');
-    if (balEl) balEl.textContent = `₹${eq.balanceDue.toLocaleString()}`;
-};
-
-window.addEditQuoteItem = () => {
-    const eq = window._editingQuote;
-    if (!eq) return;
-    const num = (eq.items.length + 1);
-    const newItem = {
-        name: `Window W${num} (50x140 cm)`,
-        desc: `1 Kalli (50×140 cm)`,
-        qty: 1,
-        pieces: 1,
-        rate: 2200,
-        price: 2200,
-        discount: 0,
-        tax: 0,
-        total: 2200,
-        cols: 1,
-        width: 50,
-        height: 140,
-        unit: 'cm'
-    };
-    eq.items.push(newItem);
-    window.renderEditQuoteItems();
-    window.recalcEditQuoteTotals();
-};
-
-window.removeEditQuoteItem = (idx) => {
-    const eq = window._editingQuote;
-    if (!eq) return;
-    if (eq.items.length <= 1) {
-        alert('A quotation must contain at least one item.');
-        return;
-    }
-    eq.items.splice(idx, 1);
-    window.renderEditQuoteItems();
-    window.recalcEditQuoteTotals();
-};
-
-window.reopenQuoteItemInStudio = (quoteId, itemIndex) => {
-    const eq = window._editingQuote;
-    if (!eq || !eq.items[itemIndex]) return;
-    const item = eq.items[itemIndex];
-    const store = window.Store || Store;
-
-    // Initialize or adapt Quote Studio state
-    if (!store.state.quoteStudio) {
-        store.state.quoteStudio = {
-            customer: {
-                name: eq.customer,
-                mobile: eq.customerPhone,
-                place: eq.customerAddress,
-                city: '',
-                pincode: ''
-            },
-            materials: {
-                frame: 'f1', pipe: 'p1', panel: 'pan1', hinge: 'h1', paint: 'pt1', hook: 'hk1', lock: 'lk1'
-            },
-            items: [],
-            currentWindow: null
+    const selected = Array.from(input.files);
+    for (const file of selected) {
+        if (eq.attachments.length >= 5) {
+            alert('You can upload a maximum of 5 files.');
+            break;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            alert(`"${file.name}" exceeds the 5MB limit.`);
+            continue;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            eq.attachments.push({
+                name: file.name,
+                size: file.size,
+                type: file.type,
+                dataUrl: ev.target.result,
+                uploadedAt: new Date().toISOString()
+            });
+            const listEl = document.getElementById('uq-attachments-list');
+            if (listEl) {
+                listEl.innerHTML = window.uqRenderAttachmentsListHtml();
+                if (window.lucide) window.lucide.createIcons();
+            }
         };
+        reader.readAsDataURL(file);
     }
+    input.value = '';
+};
 
-    const u = item.unit || 'cm';
-    store.state.quoteStudio.currentWindow = {
-        cols: item.cols || 1,
-        rows: 1,
-        unit: u,
-        totalW: item.width || 50,
-        totalH: item.height || 140,
-        paneWidths: [item.width || 50],
-        panePartitions: [0],
-        partitionPos: ['top'],
-        quantity: item.qty || 1,
-        laborCharge: 800,
-        profitMarginPercent: 15
-    };
-    store.state.quoteStudio.currentWindowSaved = false;
-
-    // Close modals
-    window.closeEditQuotationModal();
-    const printModal = document.getElementById('quote-print-modal');
-    if (printModal) printModal.remove();
-
-    // Switch to calculation/studio view
-    store.navigate('calculation');
-    if (window.showStudioToast) {
-        window.showStudioToast(`Loaded ${item.name} into Window Studio for 2D CAD editing!`);
+window.uqRemoveAttachment = (idx) => {
+    const eq = window._editingQuote;
+    if (!eq || !eq.attachments) return;
+    eq.attachments.splice(idx, 1);
+    const listEl = document.getElementById('uq-attachments-list');
+    if (listEl) {
+        listEl.innerHTML = window.uqRenderAttachmentsListHtml();
+        if (window.lucide) window.lucide.createIcons();
     }
 };
 
-window.saveEditedQuotation = () => {
+// Save Unified Quotation (handles Create, Edit, and Clone uniformly!)
+window.saveUnifiedQuotation = (statusOverride = null, andPrint = false) => {
     const eq = window._editingQuote;
     if (!eq) return;
+
+    const custInput = document.getElementById('uq-customer-input');
+    if (custInput && custInput.value.trim()) {
+        eq.customer = custInput.value.trim();
+    }
 
     if (!eq.customer || !eq.customer.trim()) {
-        alert('Customer name cannot be empty.');
+        alert('Please select or enter a Customer Name.');
+        if (custInput) custInput.focus();
         return;
     }
 
-    if (eq.items.length === 0) {
-        alert('Please keep at least one item in the quotation.');
+    const validItems = (eq.items || []).filter(it => (it.name && it.name.trim()) || (parseFloat(it.rate) > 0));
+    if (validItems.length === 0) {
+        alert('Please add at least one item in ITEM DETAILS.');
         return;
     }
 
     const store = window.Store || Store;
-    const qList = store.state.quotations || [];
-    const origId = eq._originalId || eq.id;
-    const idx = qList.findIndex(q => q.id === origId);
+    if (!store.state.quotations) store.state.quotations = [];
+    const qList = store.state.quotations;
+    const mode = window._unifiedQuoteMode || 'edit';
 
-    if (idx !== -1) {
+    // Recompute final totals
+    eq.items = validItems.map(it => ({
+        ...it,
+        qty: parseFloat(it.qty) || 1,
+        pieces: parseFloat(it.qty) || 1,
+        rate: parseFloat(it.rate) || 0,
+        price: parseFloat(it.rate) || 0,
+        tax: parseFloat(it.tax) || 0,
+        modelTitle: it.name
+    }));
+    uqComputeTotals(eq);
+
+    // Clean terms rows
+    eq.termsRows = (eq.termsRows || []).map(t => String(t).trim()).filter(Boolean);
+    eq.customerAddress = eq.billingAddress || eq.customerAddress || '';
+    eq.description = eq.subject || eq.description || `Quotation for ${eq.customer}`;
+    eq.salesPerson = { name: eq.salesperson || (store.state.user && store.state.user.name) || 'Admin', contact: '' };
+    eq.validity = eq.dueDate || eq.validity || '30 Days';
+    eq.transport = eq.shippingCharges || 0;
+    if (statusOverride) {
+        eq.status = statusOverride;
+    } else if (!eq.status) {
+        eq.status = 'Draft';
+    }
+
+    // Ensure customer exists in global Customers directory
+    if (typeof store.addCustomer === 'function') {
+        store.addCustomer({
+            id: eq.customerId || undefined,
+            name: eq.customer,
+            mobile: eq.customerPhone || '',
+            address: eq.billingAddress || ''
+        });
+    }
+
+    let savedQuote = null;
+
+    if (mode === 'create' || mode === 'clone') {
+        const cleanId = (eq.id || '').trim() || (store.generateNextQuotationNumber ? store.generateNextQuotationNumber(true) : ('QT-' + Date.now().toString().slice(-6)));
+        if (qList.some(q => q.id === cleanId)) {
+            alert(`Quotation number "${cleanId}" already exists. Please choose a unique Quote#.`);
+            return;
+        }
+        eq.id = cleanId;
+        if (store.generateNextQuotationNumber && eq.id === store.generateNextQuotationNumber(false)) {
+            store.generateNextQuotationNumber(true);
+        }
+        delete eq._originalId;
+        savedQuote = JSON.parse(JSON.stringify(eq));
+        qList.unshift(savedQuote);
+    } else {
+        const origId = eq._originalId || eq.id;
+        const idx = qList.findIndex(q => q.id === origId);
         const newId = (eq.id || origId).trim();
-        // Check uniqueness if ID was changed
         if (newId !== origId && qList.some(q => q.id === newId)) {
-            alert(`Quotation number "${newId}" already exists. Please choose a unique quotation number.`);
+            alert(`Quotation number "${newId}" already exists. Please choose a unique Quote#.`);
             return;
         }
         eq.id = newId;
-
-        // Clean up terms rows (strip blank rows)
-        if (eq.termsRows) {
-            eq.termsRows = eq.termsRows.filter(t => t && t.trim().length > 0);
-        }
-
-        // Sync pieces & price for compatibility with sales & orders
-        eq.items.forEach(it => {
-            it.pieces = it.qty;
-            it.price = it.rate;
-            it.modelTitle = it.name;
-        });
-
-        // Update in state
-        qList[idx] = { ...qList[idx], ...eq };
-        delete qList[idx]._originalId;
-        store.saveState();
-        store.notify();
-
-        // If print preview was open behind edit modal, re-render it with fresh values
-        const printModal = document.getElementById('quote-print-modal');
-        if (printModal) {
-            printModal.remove();
-            window.openPrintQuotationModal(qList[idx]);
-        }
-
-        window.closeEditQuotationModal();
-
-        if (window.showStudioToast) {
-            window.showStudioToast(`Quotation ${eq.id} updated successfully!`);
+        delete eq._originalId;
+        if (idx !== -1) {
+            qList[idx] = { ...qList[idx], ...JSON.parse(JSON.stringify(eq)) };
+            savedQuote = qList[idx];
         } else {
-            alert(`Quotation ${eq.id} updated successfully!`);
+            savedQuote = JSON.parse(JSON.stringify(eq));
+            qList.unshift(savedQuote);
+        }
+    }
+
+    store.saveState();
+    store.notify();
+    window.closeEditQuotationModal();
+
+    if (andPrint && savedQuote && typeof window.openPrintQuotationModal === 'function') {
+        window.openPrintQuotationModal(savedQuote);
+    } else {
+        const printModal = document.getElementById('quote-print-modal');
+        if (printModal && savedQuote) {
+            printModal.remove();
+            window.openPrintQuotationModal(savedQuote);
+        }
+        if (window.showStudioToast) {
+            window.showStudioToast(`Quotation ${savedQuote.id} saved successfully!`);
         }
     }
 };
+
+// Standardized Entry Points for Edit & Legacy Compatibility
+window.openEditQuotationModal = (quoteId, focusItemIndex = null) => {
+    const store = window.Store || Store;
+    const quote = (store.state.quotations || []).find(q => q.id === quoteId);
+    if (!quote) return alert('Quotation not found: ' + quoteId);
+
+    const mode = window._nextQuoteEditorMode || 'edit';
+    window._nextQuoteEditorMode = null;
+    window.openUnifiedQuoteEditor(mode, quote, focusItemIndex);
+};
+
+window.closeEditQuotationModal = () => {
+    const m = document.getElementById('edit-quotation-modal');
+    if (m) m.remove();
+    window._editingQuote = null;
+    window._nextQuoteEditorMode = null;
+};
+
+window.saveEditedQuotation = () => window.saveUnifiedQuotation(null, false);
+window.addEditQuoteItem = () => window.uqAddItemRow();
+window.addEditQuoteBlankItem = () => window.uqAddItemRow();
+window.removeEditQuoteItem = (idx) => window.uqRemoveItemRow(idx);
+window.updateEditQuoteItemField = (idx, field, val) => window.uqUpdateItemCell(idx, field, val);
+window.updateEditQuoteMeta = (field, val) => window.uqUpdateField(field, val);
+window.recalcEditQuoteTotals = () => window.uqRefreshSummaryDOM();
+window.recalculateEditQuoteTotals = () => window.uqRefreshSummaryDOM();
 
 // =========================================================================
 // --- CLONE, DELETE & 3-DOT MORE ACTIONS MENU ---
@@ -1891,36 +2957,29 @@ window.cloneQuotation = (quoteId) => {
     const existingMenu = document.getElementById('quote-action-dropdown');
     if (existingMenu) existingMenu.remove();
 
+    // Prepare in-memory clone ONLY — do NOT push to state.quotations or save yet
     const clone = JSON.parse(JSON.stringify(orig));
-    const newId = (typeof store.generateNextQuotationNumber === 'function') 
-        ? store.generateNextQuotationNumber(true) 
-        : ('QT-' + Date.now().toString().slice(-6));
-    
+    let newId = (typeof store.generateNextQuotationNumber === 'function')
+        ? store.generateNextQuotationNumber(false)
+        : ('QT-' + String(qList.length + 1).padStart(6, '0'));
+
+    if (qList.some(q => q.id === newId)) {
+        newId = 'QT-' + Date.now().toString().slice(-6);
+    }
+
     clone.id = newId;
+    delete clone._originalId;
     clone.title = orig.title || 'Quotation / Estimate';
     clone.date = new Date().toISOString().split('T')[0];
     clone.dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     clone.status = 'Draft';
     clone.refNo = orig.refNo ? `${orig.refNo}-CLONE` : `${orig.id}-CLONE`;
-    clone.description = (orig.description || `Custom steel windows quotation for ${orig.customer}`) + ' (Cloned)';
+    clone.subject = orig.subject !== undefined ? orig.subject : (orig.description || '');
     if (orig.termsRows) clone.termsRows = [...orig.termsRows];
 
-    qList.unshift(clone);
-    store.saveState();
-    store.notify();
-
-    if (window.showStudioToast) {
-        window.showStudioToast(`Quotation cloned successfully as ${newId}! Opening editor...`);
-    } else {
-        alert(`Quotation cloned successfully as ${newId}!`);
-    }
-
-    // Immediately redirect user session into the Edit Quotation view of the cloned record
-    setTimeout(() => {
-        if (typeof window.openEditQuotationModal === 'function') {
-            window.openEditQuotationModal(newId);
-        }
-    }, 100);
+    // Open full-screen Quotation form pre-filled for review & editing;
+    // persisted to Quotation List ONLY when user explicitly clicks 'Save'
+    window.openUnifiedQuoteEditor('clone', clone);
 };
 
 window.deleteQuotation = (quoteId) => {
@@ -1964,6 +3023,7 @@ window.toggleQuoteActionMenu = (quoteId, event) => {
 
     const menu = document.createElement('div');
     menu.id = 'quote-action-dropdown';
+    menu.className = 'action-container action-dropdown';
     menu.dataset.quoteId = quoteId;
     menu.style.cssText = `
         position: fixed;
@@ -2239,7 +3299,7 @@ window.renderPrintableQuotationHTML = (quote, copyType = 'ORIGINAL') => {
     const badgeText = copyLabels[copyType] || 'ORIGINAL FOR RECIPIENT';
 
     const custObj = (store.state.customers || []).find(c => c.name === quote.customer || c.id === quote.customerId) || {};
-    const custName = quote.customer || custObj.name || 'Subair Nechikkattu';
+    const custName = quote.customer || custObj.name || 'Customer';
     const custAddress = quote.customerLocation || quote.customerAddress || custObj.address || custObj.district || custObj.place || 'Kozhissery, Kakkanchery, Kerala';
     const custPhone = quote.customerPhone || custObj.mobile || custObj.phone || '8086888500';
     const custGstin = quote.customerGst || custObj.gstNumber || custObj.taxId || '-';
@@ -2439,28 +3499,100 @@ window.blobToBase64 = (blob) => {
     });
 };
 
-window.generateQuotePdfBlob = async (quote) => {
-    if (!quote) throw new Error('No quotation provided');
+// Universal Billing Document Lookup for Exact PDF Sharing (Sales, Quotation, Purchase, Credit Note, Debit Note)
+window.resolveDocumentRecordForShare = (docOrId, docType = 'Quotation') => {
+    const store = window.Store || Store;
+    const rawId = (typeof docOrId === 'object' && docOrId !== null) ? (docOrId.id || docOrId.docId || '') : String(docOrId || '');
+    const t = String(docType || '').toLowerCase();
+
+    let found = null;
+    let resolvedType = docType || 'Quotation';
+
+    const findInSales = () => {
+        const rec = (store.state.sales || []).find(s => s.id === rawId);
+        if (!rec) return null;
+        return rec.fullData ? { ...rec, ...rec.fullData, id: rec.id, customer: rec.customer || rec.fullData.customer?.name || rec.fullData.customer } : rec;
+    };
+    const findInQuotes = () => (store.state.quotations || []).find(q => q.id === rawId) || null;
+    const findInPurchases = () => (store.state.purchases || []).find(p => p.id === rawId) || null;
+    const findInCreditNotes = () => (store.state.salesReturns || []).find(r => r.id === rawId) || null;
+    const findInDebitNotes = () => (store.state.purchaseReturns || []).find(r => r.id === rawId || r.debitNoteId === rawId) || null;
+
+    if (t.includes('credit')) {
+        found = findInCreditNotes();
+        resolvedType = 'Credit Note';
+    } else if (t.includes('debit')) {
+        found = findInDebitNotes();
+        resolvedType = 'Debit Note';
+    } else if (t.includes('purchase')) {
+        found = findInPurchases();
+        resolvedType = 'Purchase Order';
+    } else if (t.includes('sales') || t.includes('invoice')) {
+        found = findInSales();
+        resolvedType = 'Sales Invoice';
+    } else if (t.includes('quot')) {
+        found = findInQuotes();
+        resolvedType = 'Quotation';
+    }
+
+    // Fallback search across collections if not found by explicit type
+    if (!found && rawId) {
+        if ((found = findInSales())) resolvedType = 'Sales Invoice';
+        else if ((found = findInQuotes())) resolvedType = 'Quotation';
+        else if ((found = findInPurchases())) resolvedType = 'Purchase Order';
+        else if ((found = findInCreditNotes())) resolvedType = 'Credit Note';
+        else if ((found = findInDebitNotes())) resolvedType = 'Debit Note';
+    }
+
+    const record = found
+        ? ((typeof docOrId === 'object' && docOrId !== null) ? { ...docOrId, ...found } : found)
+        : ((typeof docOrId === 'object' && docOrId !== null) ? docOrId : { id: rawId });
+
+    return { record, resolvedType };
+};
+
+// Universal Exact Document PDF Generator (Matches Each Module's Print Layout 1-for-1)
+window.generateDocumentPdfBlob = async (record, docType = 'Quotation') => {
+    if (!record) throw new Error('No document record provided');
     if (!window.html2pdf) throw new Error('html2pdf library is not loaded');
 
-    // Create temporary offscreen container for clean compilation
+    const t = String(docType || '').toLowerCase();
+    let docHtml = '';
+    let selector = '';
+
+    if (t.includes('credit') && typeof window.renderPrintableCreditNoteHTML === 'function') {
+        docHtml = window.renderPrintableCreditNoteHTML(record);
+        selector = '#printable-credit-note';
+    } else if (t.includes('debit') && typeof window.renderPrintableDebitNoteHTML === 'function') {
+        docHtml = window.renderPrintableDebitNoteHTML(record);
+        selector = '#printable-debit-note';
+    } else if (t.includes('purchase') && typeof window.renderPrintablePurchaseHTML === 'function') {
+        docHtml = window.renderPrintablePurchaseHTML(record);
+        selector = '#printable-purchase';
+    } else if ((t.includes('sales') || t.includes('invoice')) && typeof window.renderPrintableSalesInvoiceHTML === 'function') {
+        docHtml = window.renderPrintableSalesInvoiceHTML(record);
+        selector = '#printable-invoice';
+    } else {
+        docHtml = window.renderPrintableQuotationHTML(record, 'ORIGINAL');
+        selector = '#printable-quotation';
+    }
+
     const tempContainer = document.createElement('div');
     tempContainer.id = 'temp-pdf-render-box-' + Date.now();
     tempContainer.style.cssText = 'position: absolute; left: -9999px; top: -9999px; width: 860px; background: white;';
-    tempContainer.innerHTML = window.renderPrintableQuotationHTML(quote, 'ORIGINAL');
+    tempContainer.innerHTML = docHtml;
     document.body.appendChild(tempContainer);
 
     try {
-        const el = tempContainer.querySelector('#printable-quotation') || tempContainer;
-        
-        // 1. Pre-rasterize all SVGs and ensure all images are completely loaded
+        const el = (selector && tempContainer.querySelector(selector)) || tempContainer;
         if (window.ensureImagesLoaded) {
             await window.ensureImagesLoaded(el);
         }
 
-        // 2. Compile to high-fidelity PDF blob
-        const safeCust = (quote.customer || 'Customer').replace(/[^a-zA-Z0-9_\-]/g, '_');
-        const filename = window.formatDocPdfFilename('Invoice', quote.id, quote.customer);
+        const partyName = (typeof record.customer === 'object' && record.customer !== null)
+            ? (record.customer.name || 'Customer')
+            : (record.customer || record.vendor || 'Party');
+        const filename = window.formatDocPdfFilename(docType, record.id, partyName);
         const opt = {
             margin: [6, 6, 6, 6],
             filename: filename,
@@ -2474,6 +3606,10 @@ window.generateQuotePdfBlob = async (quote) => {
     } finally {
         tempContainer.remove();
     }
+};
+
+window.generateQuotePdfBlob = async (quote, docType = 'Quotation') => {
+    return window.generateDocumentPdfBlob(quote, docType);
 };
 
 window.downloadQuotePDFDirect = async (quoteId) => {
@@ -2542,48 +3678,57 @@ window.connectWhatsAppDevice = () => {
 // --- EXACT "SHARE ON WHATSAPP" MODAL CONTROLLER (Screenshot 2) ---
 // =========================================================================
 
-window.openShareOnWhatsAppModal = (quoteOrId, docType = 'Invoice') => {
+window.openShareOnWhatsAppModal = (quoteOrId, docType = 'Quotation') => {
     let existing = document.getElementById('gogst-whatsapp-share-modal');
     if (existing) existing.remove();
     let oldShare = document.getElementById('quote-share-modal');
     if (oldShare) oldShare.remove();
 
     const store = window.Store || Store;
-    let quote = null;
-    if (typeof quoteOrId === 'object' && quoteOrId !== null) {
-        quote = quoteOrId;
-    } else {
-        quote = (store.state.quotations || []).find(q => q.id === quoteOrId) || { id: quoteOrId };
-    }
+    const { record: quote, resolvedType } = window.resolveDocumentRecordForShare(quoteOrId, docType);
+    const activeDocType = resolvedType || docType || 'Quotation';
 
-    window._activeWhatsAppShareContext = { quote, docType };
+    window._activeWhatsAppShareContext = { quote, docType: activeDocType };
 
-    const custObj = (store.state.customers || []).find(c => c.name === quote.customer || c.id === quote.customerId) || {};
-    const custName = quote.customer || custObj.name || 'Subair Nechikkattu';
-    let rawPhone = quote.customerPhone || custObj.mobile || custObj.phone || '8086888500';
-    const cleanPhone = rawPhone.replace(/\D/g, '').replace(/^91/, '');
-    const phoneInputVal = cleanPhone || '8086888500';
+    const rawParty = (typeof quote.customer === 'object' && quote.customer !== null)
+        ? (quote.customer.name || '')
+        : (quote.customer || quote.vendor || '');
+    const custObj = (store.state.customers || []).find(c =>
+        (quote.customerId && c.id === quote.customerId) ||
+        (c.name && rawParty && c.name.toLowerCase() === rawParty.toLowerCase())
+    ) || {};
+    const custName = rawParty || custObj.name || 'Customer';
+    const rawPhone = (typeof quote.customer === 'object' && quote.customer?.phone)
+        || quote.customerPhone || quote.vendorPhone || custObj.mobile || custObj.phone || '';
+    const cleanPhone = String(rawPhone).replace(/\D/g, '').replace(/^91/, '');
+    const phoneInputVal = cleanPhone || '';
 
-    const docId = quote.id || '4';
-    const docDate = window.formatDocDate(quote.date);
-    const amountVal = Number(quote.amount || 308200).toFixed(2);
-    const filename = window.formatDocPdfFilename(docType, docId, custName);
+    const docId = quote.debitNoteId || quote.id || 'DOC-001';
+    const rawDate = quote.details?.date || quote.date || new Date().toISOString().split('T')[0];
+    const docDate = window.formatDocDate(rawDate);
+    const rawAmt = Number(quote.summary?.grandTotal ?? quote.creditAmount ?? quote.amount ?? 0);
+    const amountVal = rawAmt.toFixed(2);
+    const filename = window.formatDocPdfFilename(activeDocType, docId, custName);
     const directDocUrl = `${window.location.origin}/uploads/quotations/${filename}`;
+    const companyName = (store.state?.settings?.company?.name || 'Stylo Steel').toUpperCase();
 
-    const defaultMsg = 
+    const defaultMsg =
 `Dear ${custName},
 
-    Please view the details of the transaction below.
+Please view the details of your ${activeDocType} below.
 
-    Invoice No: ${docId}
-    Invoice Date: ${docDate}
-    Amount: ${amountVal}
+${activeDocType} No: ${docId}
+Date: ${docDate}
+Amount: ₹${Number(amountVal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
 
-    To view Document click
+To view Document click:
 ${directDocUrl}
 
-    Sincerely
-    STYLO STEEL`;
+Sincerely,
+${companyName}`;
+
+    // Keep docType synced with resolved activeDocType for button onclick handlers below
+    docType = activeDocType;
 
     const waSettings = store.state.settings?.whatsapp || {
         allowStaffSharing: true,
@@ -2622,14 +3767,14 @@ ${directDocUrl}
                             <option value="+1">+1</option>
                             <option value="+44">+44</option>
                         </select>
-                        <input type="tel" id="wa-share-phone-input" class="gogst-phone-input" value="${phoneInputVal}" placeholder="Enter 10-digit mobile number">
+                        <input autocomplete="new-password" type="tel" id="wa-share-phone-input" class="gogst-phone-input" value="${phoneInputVal}" placeholder="Enter 10-digit mobile number">
                     </div>
                 </div>
 
                 <!-- Row 2: Message* Textarea (Screenshot 2) -->
                 <div class="gogst-form-row">
                     <label class="gogst-form-label">Message*</label>
-                    <textarea id="wa-share-message-textarea" class="gogst-message-textarea" rows="10">${defaultMsg}</textarea>
+                    <textarea autocomplete="new-password" id="wa-share-message-textarea" class="gogst-message-textarea" rows="10">${defaultMsg}</textarea>
                 </div>
 
                 <!-- Row 3: Attachment Box with Red PDF Icon & Filename (Screenshot 2) -->
@@ -2746,12 +3891,16 @@ window.executeWhatsAppShare = async (docId, docType, filename) => {
 
     try {
         const store = window.Store || Store;
-        const quote = (store.state.quotations || []).find(q => q.id === docId) || window._activeWhatsAppShareContext?.quote || { id: docId };
+        const activeCtx = window._activeWhatsAppShareContext || {};
+        const effectiveType = docType || activeCtx.docType || 'Quotation';
+        const { record, resolvedType } = window.resolveDocumentRecordForShare(activeCtx.quote || docId, effectiveType);
 
-        // 1. Generate crystal-clear PDF blob with pre-rasterized 2D CAD technical drawings
+        // 1. Generate exact corresponding PDF blob matching the document's Print layout
         let pdfBlob = null;
-        if (window.generateQuotePdfBlob) {
-            pdfBlob = await window.generateQuotePdfBlob(quote);
+        if (window.generateDocumentPdfBlob) {
+            pdfBlob = await window.generateDocumentPdfBlob(record, resolvedType);
+        } else if (window.generateQuotePdfBlob) {
+            pdfBlob = await window.generateQuotePdfBlob(record, resolvedType);
         }
 
         // 2. Upload PDF to server to guarantee the direct document link resolves instantly
@@ -2799,9 +3948,10 @@ window.executeWhatsAppShare = async (docId, docType, filename) => {
             try {
                 const file = new File([pdfBlob], filename, { type: 'application/pdf' });
                 if (navigator.canShare({ files: [file] })) {
+                    const compName = (store.state?.settings?.company?.name || 'Stylo Steel').toUpperCase();
                     await navigator.share({
                         files: [file],
-                        title: `Invoice ${docId} - STYLO STEEL`,
+                        title: `${resolvedType} ${docId} - ${compName}`,
                         text: shareText
                     });
                     if (window.showStudioToast) window.showStudioToast('✓ Document shared successfully on WhatsApp!');
@@ -3837,3 +4987,42 @@ window.confirmDeleteQuotation = (quoteId) => {
 };
 
 
+
+window.exportQuoteBOMExcel = (quoteId) => {
+    const store = window.Store || Store;
+    const quote = (store.state.quotations || []).find(q => q.id === quoteId);
+    if (!quote) return alert('Quotation not found!');
+    const bomData = window.calculateQuoteBOM ? window.calculateQuoteBOM(quote) : null;
+    const co = store.state.settings?.company || { name: 'Stylo Steel', address: 'Calicut, Kerala' };
+
+    let csv = `"BOM Specification Sheet - ${co.name}"\n`;
+    csv += `"Quote ID: ${quote.id}","Customer: ${quote.customer || 'Customer'}","Date: ${quote.date || ''}"\n\n`;
+    csv += `"Category","Material / Spec","Unit / Size","Quantity","Unit Cost (₹)","Total Cost (₹)"\n`;
+
+    if (bomData && bomData.consolidated) {
+        bomData.consolidated.forEach(row => {
+            const cat = (row.category || 'Raw Materials').replace(/"/g, '""');
+            const desc = (row.description || '').replace(/"/g, '""');
+            const unit = (row.unit || 'm').replace(/"/g, '""');
+            const qty = row.quantity || 0;
+            const rate = row.unitCost || 0;
+            const tot = row.totalCost || 0;
+            csv += `"${cat}","${desc}","${unit}","${qty}","${rate}","${tot}"\n`;
+        });
+    }
+
+    const blob = new Blob([csv], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `BOM_${quote.id}_${(quote.customer || 'Customer').replace(/\s+/g, '_')}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 200);
+    if (window.showStudioToast) window.showStudioToast(`Exported BOM for ${quote.id} to Excel (.xlsx) successfully!`);
+};
+
+window.updateUnifiedTerms = (text) => {
+    if (!createQuoteState.termsRows) createQuoteState.termsRows = [];
+    createQuoteState.termsRows = (text || '').split('\n').map(l => l.trim()).filter(Boolean);
+};

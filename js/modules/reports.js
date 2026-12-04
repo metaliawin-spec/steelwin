@@ -20,13 +20,14 @@ import { Store } from '../store.js';
 
 // Global Filter State
 if (!window.reportFilterState) {
-    const today = new Date('2026-10-13');
-    const startOfYear = '2026-01-01';
-    const endOfYear = '2026-12-31';
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
     window.reportFilterState = {
-        mode: 'annually', // 'monthly', 'quarterly', 'annually', 'custom', 'all'
-        fromDate: startOfYear,
-        toDate: endOfYear,
+        mode: 'monthly',
+        fromDate: `${y}-${m}-01`,
+        toDate: `${y}-${m}-${String(lastDay).padStart(2, '0')}`,
         searchQuery: '',
         statusFilter: 'ALL'
     };
@@ -86,34 +87,34 @@ export function renderReportView(state, defaultReportType = 'sales') {
         <!-- Top Navigation & Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 1rem;">
             <div>
-                <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.25rem;">
-                    <button class="btn btn-secondary" onclick="window.navigate('dashboard')" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
-                        <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back to Dashboard
+                <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.35rem;">
+                    <button type="button" class="compact-back-btn" onclick="window.navigate('dashboard')" title="Back to Dashboard">
+                        <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Back
                     </button>
                     <span style="color: #64748b;">/</span>
                     <span style="font-size: 0.8rem; color: #94a3b8; font-weight: 500;">Financial & Operations Statements</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.75rem; margin-top: 0.4rem;">
-                    <div style="width: 42px; height: 42px; border-radius: 10px; background: ${reportMeta.color}20; display: flex; align-items: center; justify-content: center; color: ${reportMeta.color}; box-shadow: 0 0 15px ${reportMeta.color}30;">
-                        <i data-lucide="${reportMeta.icon}" style="width: 22px; height: 22px;"></i>
+                    <div class="module-title-icon" style="background: ${reportMeta.color}20; border: 1px solid ${reportMeta.color}40; color: ${reportMeta.color};">
+                        <i data-lucide="${reportMeta.icon}" style="width: 20px; height: 20px;"></i>
                     </div>
                     <div>
                         <h2 style="margin: 0; font-size: 1.5rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.3px;">
-                            ${reportMeta.title}
+                            Statements & Reports
                         </h2>
                         <p style="margin: 2px 0 0; font-size: 0.78rem; color: var(--color-text-muted);">
-                            ${reportMeta.subtitle}
+                            ${reportMeta.title} • ${reportMeta.subtitle}
                         </p>
                     </div>
                 </div>
             </div>
 
-            <!-- Report Quick Switcher Tabs -->
+            <!-- Report Quick Switcher Tabs (Strictly: Stock, Orders, Sales, Purchase, Pending Orders) -->
             <div class="report-switcher-bar" style="display: flex; align-items: center; gap: 0.4rem; padding: 4px; border-radius: 10px; border: 1px solid var(--glass-border); flex-wrap: wrap;">
-                ${renderReportTabButton('stock', 'Stock Revenue', 'package', reportType)}
-                ${renderReportTabButton('orders', 'Total Orders', 'file-text', reportType)}
-                ${renderReportTabButton('sales', 'Total Sales', 'trending-up', reportType)}
-                ${renderReportTabButton('purchases', 'Total Purchases', 'shopping-bag', reportType)}
+                ${renderReportTabButton('stock', 'Stock', 'package', reportType)}
+                ${renderReportTabButton('orders', 'Orders', 'file-text', reportType)}
+                ${renderReportTabButton('sales', 'Sales', 'trending-up', reportType)}
+                ${renderReportTabButton('purchases', 'Purchase', 'shopping-bag', reportType)}
                 ${renderReportTabButton('pending_orders', 'Pending Orders', 'truck', reportType)}
             </div>
         </div>
@@ -154,16 +155,16 @@ export function renderReportView(state, defaultReportType = 'sales') {
                 
                 <div style="display: flex; align-items: center; gap: 0.45rem;">
                     <label for="report-filter-from" style="font-size: 0.74rem; color: var(--color-text-main);">From Date:</label>
-                    <input type="date" id="report-filter-from" value="${filter.fromDate}" class="glass-input" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; width: 140px; border-radius: 6px;">
+                    <input autocomplete="new-password" type="date" id="report-filter-from" value="${filter.fromDate}" class="glass-input" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; width: 140px; border-radius: 6px;">
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 0.45rem;">
                     <label for="report-filter-to" style="font-size: 0.74rem; color: var(--color-text-main);">To Date:</label>
-                    <input type="date" id="report-filter-to" value="${filter.toDate}" class="glass-input" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; width: 140px; border-radius: 6px;">
+                    <input autocomplete="new-password" type="date" id="report-filter-to" value="${filter.toDate}" class="glass-input" style="padding: 0.35rem 0.65rem; font-size: 0.78rem; width: 140px; border-radius: 6px;">
                 </div>
 
                 <button class="btn btn-primary" onclick="window.applyCustomReportDateRange()" style="padding: 0.4rem 0.95rem; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
-                    <i data-lucide="calendar-check" style="width: 14px; height: 14px;"></i> Fetch Report
+                    <i data-lucide="calendar-check" style="width: 14px; height: 14px;"></i> Generate Report
                 </button>
 
                 <button class="btn btn-secondary" onclick="window.resetReportDateFilter()" style="padding: 0.4rem 0.85rem; font-size: 0.78rem;">
@@ -171,10 +172,10 @@ export function renderReportView(state, defaultReportType = 'sales') {
                 </button>
 
                 <div style="margin-left: auto; display: flex; gap: 0.5rem;">
-                    <button class="btn btn-secondary" onclick="window.exportCurrentReportCSV('${reportType}')" style="padding: 0.4rem 0.85rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
-                        <i data-lucide="download" style="width: 14px; height: 14px; color: #4ade80;"></i> Export CSV
+                    <button class="btn btn-secondary" onclick="window.exportCurrentReportExcel('${reportType}')" style="padding: 0.4rem 0.85rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
+                        <i data-lucide="file-spreadsheet" style="width: 14px; height: 14px; color: #4ade80;"></i> Export Excel (.xlsx)
                     </button>
-                    <button class="btn btn-secondary" onclick="window.printCurrentReportStatement()" style="padding: 0.4rem 0.85rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
+                    <button class="btn btn-secondary" onclick="window.printCurrentReportStatement('${reportType}')" style="padding: 0.4rem 0.85rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 5px;">
                         <i data-lucide="printer" style="width: 14px; height: 14px; color: #38bdf8;"></i> Print Statement
                     </button>
                 </div>
@@ -199,7 +200,7 @@ export function renderReportView(state, defaultReportType = 'sales') {
                 <div style="display: flex; align-items: center; gap: 0.65rem;">
                     <div style="position: relative; width: 260px;">
                         <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: #94a3b8;"></i>
-                        <input type="text" id="report-search-input" value="${filter.searchQuery}" oninput="window.setReportSearchQuery(this.value)" placeholder="Search transactions, clients..." class="glass-input" style="padding: 0.4rem 0.65rem 0.4rem 32px; font-size: 0.78rem; border-radius: 6px; width: 100%;">
+                        <input autocomplete="new-password" type="text" id="report-search-input" value="${filter.searchQuery}" oninput="window.setReportSearchQuery(this.value)" placeholder="Search transactions, clients..." class="glass-input" style="padding: 0.4rem 0.65rem 0.4rem 32px; font-size: 0.78rem; border-radius: 6px; width: 100%;">
                     </div>
                 </div>
             </div>
@@ -625,6 +626,9 @@ function renderReportDataTable(reportType, items) {
 window.switchReportType = (type) => {
     const store = window.Store || Store;
     store.state.currentReportType = type;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('reports', { type });
+    }
     store.notify();
 };
 
@@ -633,9 +637,13 @@ window.setReportFilterMode = (mode) => {
     state.mode = mode;
 
     if (mode === 'monthly') {
-        // Current month
-        state.fromDate = '2026-10-01';
-        state.toDate = '2026-10-31';
+        // Current month dynamic
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+        state.fromDate = `${y}-${m}-01`;
+        state.toDate = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
     } else if (mode === 'quarterly') {
         // Current Quarter Q4 2026
         state.fromDate = '2026-10-01';
@@ -688,31 +696,140 @@ window.setReportSearchQuery = (val) => {
     store.notify();
 };
 
-window.exportCurrentReportCSV = (reportType) => {
+window.exportCurrentReportExcel = (reportType = 'sales') => {
     const store = window.Store || Store;
     const dataset = getFilteredDataset(store.state, reportType, window.reportFilterState);
     if (!dataset.items || dataset.items.length === 0) {
         return alert('No records to export');
     }
 
-    let csvContent = 'data:text/csv;charset=utf-8,';
+    const companyName = store.state.settings?.company?.name || 'Stylo Steel';
+    const periodLabel = formatDateRangeLabel(window.reportFilterState);
     const keys = Object.keys(dataset.items[0]);
-    csvContent += keys.join(',') + '\r\n';
 
-    dataset.items.forEach(row => {
-        const rowValues = keys.map(k => `"${String(row[k] || '').replace(/"/g, '""')}"`);
-        csvContent += rowValues.join(',') + '\r\n';
-    });
+    // Build Excel .xlsx XML Spreadsheet
+    let excelContent = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+            <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${reportType.toUpperCase()}</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+            <meta http-equiv="content-type" content="text/plain; charset=UTF-8"/>
+            <style>
+                th { background-color: #0284c7; color: #ffffff; font-weight: bold; border: 1px solid #000; padding: 6px; }
+                td { border: 1px solid #ccc; padding: 5px; }
+                .title-row { font-size: 16pt; font-weight: bold; color: #0284c7; }
+                .meta-row { font-size: 11pt; font-style: italic; color: #555555; }
+            </style>
+        </head>
+        <body>
+            <table>
+                <tr><td colspan="${keys.length}" class="title-row">${companyName}</td></tr>
+                <tr><td colspan="${keys.length}" class="meta-row">Statement Report: ${reportType.toUpperCase()} | Period: ${periodLabel}</td></tr>
+                <tr><td colspan="${keys.length}"></td></tr>
+                <tr>
+                    ${keys.map(k => `<th>${k.toUpperCase().replace(/_/g, ' ')}</th>`).join('')}
+                </tr>
+                ${dataset.items.map(row => `
+                    <tr>
+                        ${keys.map(k => `<td>${String(row[k] !== undefined && row[k] !== null ? row[k] : '')}</td>`).join('')}
+                    </tr>
+                `).join('')}
+            </table>
+        </body>
+        </html>
+    `;
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([excelContent], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${reportType}_statement_${window.reportFilterState.fromDate}_to_${window.reportFilterState.toDate}.csv`);
+    link.href = url;
+    link.download = `${companyName.replace(/\s+/g, '_')}_${reportType}_Statement_${window.reportFilterState.fromDate}_to_${window.reportFilterState.toDate}.xlsx`;
     document.body.appendChild(link);
     link.click();
     link.remove();
+    URL.revokeObjectURL(url);
+    if (window.showStudioToast) window.showStudioToast('✓ Exported Excel (.xlsx) successfully!');
+};
+window.exportCurrentReportCSV = window.exportCurrentReportExcel;
+
+window.printCurrentReportStatement = (reportType = null) => {
+    const store = window.Store || Store;
+    const repType = reportType || store.state.currentReportType || 'sales';
+    const dataset = getFilteredDataset(store.state, repType, window.reportFilterState);
+    const company = store.state.settings?.company || { name: 'Stylo Steel', address: 'STYLO TOWER, Malappuram, Kerala' };
+    const periodLabel = formatDateRangeLabel(window.reportFilterState);
+    const keys = (dataset.items && dataset.items.length > 0) ? Object.keys(dataset.items[0]) : ['Record', 'Details', 'Amount'];
+
+    const printWindow = window.open('', '_blank', 'width=900,height=700');
+    if (!printWindow) {
+        window.print();
+        return;
+    }
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${company.name} - ${repType.toUpperCase()} Statement</title>
+            <style>
+                body { font-family: 'Inter', Arial, sans-serif; padding: 2rem; color: #000; }
+                .header { border-bottom: 2px solid #000; padding-bottom: 1rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; }
+                .comp-name { font-size: 1.6rem; font-weight: 800; margin: 0; }
+                .comp-addr { font-size: 0.85rem; color: #333; margin-top: 4px; white-space: pre-line; }
+                .meta-box { text-align: right; }
+                .report-title { font-size: 1.25rem; font-weight: 700; margin: 0; color: #0284c7; }
+                .period-badge { font-size: 0.85rem; font-weight: 600; color: #555; margin-top: 4px; }
+                table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; font-size: 0.85rem; }
+                th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
+                th { background: #f1f5f9; font-weight: 700; text-transform: uppercase; font-size: 0.78rem; }
+                tr:nth-child(even) { background: #fafafa; }
+                .footer { margin-top: 2rem; border-top: 1px solid #ddd; padding-top: 0.75rem; font-size: 0.75rem; color: #777; display: flex; justify-content: space-between; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <div>
+                    <h1 class="comp-name">${company.name || 'STYLO STEEL'}</h1>
+                    <div class="comp-addr">${company.address || ''}</div>
+                    <div style="font-size: 0.85rem; margin-top: 4px;"><strong>Phone:</strong> ${company.phone || ''} | <strong>Email:</strong> ${company.email || ''}</div>
+                </div>
+                <div class="meta-box">
+                    <div class="report-title">${repType.toUpperCase()} STATEMENT</div>
+                    <div class="period-badge">Duration: ${periodLabel}</div>
+                    <div style="font-size: 0.75rem; color: #777; margin-top: 4px;">Printed on: ${new Date().toLocaleDateString('en-GB')}</div>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        ${keys.map(k => `<th>${k.replace(/_/g, ' ')}</th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody>
+                    ${dataset.items.map(row => `
+                        <tr>
+                            ${keys.map(k => `<td>${String(row[k] !== undefined && row[k] !== null ? row[k] : '')}</td>`).join('')}
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+
+            <div class="footer">
+                <span>Total Records: ${dataset.items.length}</span>
+                <span>Confidential Business Report • Generated by StyloBuild ERP</span>
+            </div>
+
+            <script>
+                window.onload = function() {
+                    window.print();
+                };
+            </script>
+        </body>
+        </html>
+    `);
+    printWindow.document.close();
 };
 
-window.printCurrentReportStatement = () => {
-    window.print();
-};
+window.exportStatementExcel = window.exportCurrentReportExcel;
+
+window.openStatementPrintPreview = window.printCurrentReportStatement;

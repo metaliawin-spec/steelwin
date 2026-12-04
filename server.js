@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const zlib = require('zlib');
 
 let port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
@@ -399,27 +400,41 @@ function loadAdminCredentials() {
 function verifyAdminPassword(inputAdminId, inputPassword) {
     if (!inputPassword || typeof inputPassword !== 'string') return false;
     const creds = loadAdminCredentials();
-    const admin = creds.superAdmin;
+    const admin = creds && creds.superAdmin;
     if (!admin) return false;
 
-    // Check if inputAdminId matches (accepts empty or matching userId, username, email, 'admin', 'sb-9901')
+    // Validate strictly against the configured User Profile credentials in admin_credentials.json
     const normId = (inputAdminId || '').trim().toLowerCase();
+    const adminUserId = String(admin.userId || admin.id || '').trim().toLowerCase();
+    const adminUsername = String(admin.username || '').trim().toLowerCase();
+    const adminName = String(admin.name || '').trim().toLowerCase();
+    const adminEmail = String(admin.email || '').trim().toLowerCase();
+    const normDigits = normId.replace(/\D/g, '');
+    const phoneDigits = String(admin.phone || '').replace(/\D/g, '');
+    const matchesPhone = normDigits.length >= 7 && phoneDigits && (
+        phoneDigits === normDigits ||
+        (normDigits.length >= 10 && phoneDigits.length >= 10 && phoneDigits.slice(-10) === normDigits.slice(-10))
+    );
+
     const matchesId = !normId ||
-        normId === admin.userId.toLowerCase() ||
-        normId === (admin.username || '').toLowerCase() ||
-        normId === (admin.email || '').toLowerCase() ||
-        normId === 'admin' ||
-        normId === 'sb-9901';
+        (adminUserId && normId === adminUserId) ||
+        (adminUsername && normId === adminUsername) ||
+        (adminName && normId === adminName) ||
+        (adminEmail && normId === adminEmail) ||
+        matchesPhone;
 
     if (!matchesId) return false;
 
     try {
-        const testHash = crypto.pbkdf2Sync(inputPassword, admin.salt, 10000, 64, 'sha512').toString('hex');
-        if (crypto.timingSafeEqual(Buffer.from(testHash, 'hex'), Buffer.from(admin.passwordHash, 'hex'))) {
-            return true;
-        }
-        if (admin.fallbackHash && crypto.timingSafeEqual(Buffer.from(testHash, 'hex'), Buffer.from(admin.fallbackHash, 'hex'))) {
-            return true;
+        const iterationsList = [admin.iterations || 10000, 10000, 100000].filter((v, i, arr) => arr.indexOf(v) === i);
+        for (const iters of iterationsList) {
+            const testHash = crypto.pbkdf2Sync(inputPassword, admin.salt, iters, 64, 'sha512').toString('hex');
+            if (admin.passwordHash && crypto.timingSafeEqual(Buffer.from(testHash, 'hex'), Buffer.from(admin.passwordHash, 'hex'))) {
+                return true;
+            }
+            if (admin.fallbackHash && crypto.timingSafeEqual(Buffer.from(testHash, 'hex'), Buffer.from(admin.fallbackHash, 'hex'))) {
+                return true;
+            }
         }
     } catch (e) {
         console.error('Password hash comparison error:', e);
@@ -1352,9 +1367,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     // =========================================================================
-    // REST API ENDPOINTS: /api/admin (Protected Security Challenge & Reset Endpoints)
+    // REST API ENDPOINTS: /api/admin & /api/data-reset (Protected Security & Reset Endpoints)
     // =========================================================================
-    if (cleanUrl.startsWith('/api/admin')) {
+    if (cleanUrl.startsWith('/api/admin') || cleanUrl.startsWith('/api/data-reset')) {
         console.log(`[ADMIN SECURITY API ${req.method}] ${cleanUrl} (User: ${reqUser.userId}, Role: ${reqUser.role})`);
 
         // 1. POST /api/admin/verify-access (Page Entry Authentication Challenge)
@@ -1418,6 +1433,50 @@ const server = http.createServer(async (req, res) => {
                     role: 'Super Administrator'
                 }
             });
+        }
+
+        // 1b. POST /api/admin/change-password & POST /api/admin/sync-profile (Synchronize unified Super Admin profile & password hash)
+        if (req.method === 'POST' && (cleanUrl === '/api/admin/change-password' || cleanUrl === '/api/admin/sync-profile')) {
+            try {
+                const body = await parseBody(req);
+                const newPassword = (body && typeof body.newPassword === 'string' ? body.newPassword : '').trim();
+                const adminId = (body && typeof body.adminId === 'string' ? body.adminId : '').trim();
+                const username = (body && typeof body.username === 'string' ? body.username : '').trim();
+                const name = (body && typeof body.name === 'string' ? body.name : '').trim();
+                const email = (body && typeof body.email === 'string' ? body.email : '').trim();
+                const phone = (body && typeof body.phone === 'string' ? body.phone : '').trim();
+
+                if (cleanUrl === '/api/admin/change-password' && !newPassword) {
+                    return sendJson(res, 400, { success: false, message: 'New password is required.' });
+                }
+                const adminCreds = loadAdminCredentials() || {};
+                if (!adminCreds.superAdmin || typeof adminCreds.superAdmin !== 'object') {
+                    adminCreds.superAdmin = { userId: adminId || 'SB-9901', username: username || name || adminId || 'SB-9901', role: 'Super Admin' };
+                }
+                if (adminId) adminCreds.superAdmin.userId = adminId;
+                if (username || name) {
+                    adminCreds.superAdmin.username = username || name;
+                    adminCreds.superAdmin.name = name || username;
+                }
+                if (email) adminCreds.superAdmin.email = email;
+                if (phone) adminCreds.superAdmin.phone = phone;
+
+                if (newPassword) {
+                    const salt = crypto.randomBytes(16).toString('hex');
+                    const iterations = 10000;
+                    const newHash = crypto.pbkdf2Sync(newPassword, salt, iterations, 64, 'sha512').toString('hex');
+                    adminCreds.superAdmin.salt = salt;
+                    adminCreds.superAdmin.iterations = iterations;
+                    adminCreds.superAdmin.passwordHash = newHash;
+                    adminCreds.superAdmin.fallbackHash = newHash;
+                    delete adminCreds.superAdmin.defaultPasswordHint;
+                    adminCreds.superAdmin.lastPasswordChange = new Date().toISOString();
+                }
+                fs.writeFileSync(ADMIN_CREDENTIALS_FILE, JSON.stringify(adminCreds, null, 2), 'utf-8');
+                return sendJson(res, 200, { success: true, message: newPassword ? 'Password updated successfully.' : 'User profile credentials synchronized successfully.' });
+            } catch (err) {
+                return sendJson(res, 500, { success: false, message: err?.message || 'Failed to update admin credentials.' });
+            }
         }
 
         // 2. POST /api/admin/reset-configurations (Destructive Credential Re-Authentication)
@@ -1537,6 +1596,87 @@ const server = http.createServer(async (req, res) => {
             });
         }
 
+        // 2b. POST /api/data-reset & /api/admin/clear-data (Operational Database Records Purge)
+        if (req.method === 'POST' && (cleanUrl === '/api/data-reset' || cleanUrl === '/api/admin/clear-data')) {
+            try {
+                const body = await parseBody(req);
+                const targetModule = body.module || body.moduleId || 'all';
+
+                const writeEmptyArray = (filePath) => {
+                    try {
+                        const dir = path.dirname(filePath);
+                        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+                        fs.writeFileSync(filePath, JSON.stringify([], null, 2), 'utf-8');
+                    } catch (e) {
+                        console.error('Error writing empty array to ' + filePath, e);
+                    }
+                };
+
+                const clearedItems = [];
+
+                if (targetModule === 'customers_leads' || targetModule === 'all') {
+                    writeEmptyArray(LEADS_FILE);
+                    clearedItems.push('Customers & Leads');
+                }
+
+                if (targetModule === 'sales_credit_notes' || targetModule === 'all') {
+                    writeEmptyArray(SALES_RETURNS_FILE);
+                    clearedItems.push('Sales & Credit Notes');
+                }
+
+                if (targetModule === 'purchases_debit_notes_payments' || targetModule === 'all') {
+                    writeEmptyArray(PURCHASE_RETURNS_FILE);
+                    clearedItems.push('Purchases, Debit Notes & Payments');
+                }
+
+                if (targetModule === 'statements' || targetModule === 'all') {
+                    writeEmptyArray(CUSTOMER_LEDGER_FILE);
+                    clearedItems.push('Statements & Ledger');
+                }
+
+                if (targetModule === 'hr_team' || targetModule === 'all') {
+                    try {
+                        writeEmptyArray(EMPLOYEES_FILE);
+                        saveUsersData({});
+                        const pwdResetFile = path.join(__dirname, 'data', 'password_reset_requests.json');
+                        writeEmptyArray(pwdResetFile);
+                        try {
+                            const rbacData = loadRbacData();
+                            rbacData.userOverrides = {};
+                            rbacData.auditLogs = [];
+                            saveRbacData(rbacData);
+                        } catch (e) {}
+                        try {
+                            const adminCreds = loadAdminCredentials();
+                            adminCreds.provisionedUsers = {};
+                            fs.writeFileSync(ADMIN_CREDENTIALS_FILE, JSON.stringify(adminCreds, null, 2), 'utf-8');
+                        } catch (e) {}
+                        clearedItems.push('HR Staff Roster, Sessions & RBAC (Super Admin Preserved)');
+                    } catch (e) {
+                        console.error('Error resetting HR team files:', e);
+                    }
+                }
+
+                if (targetModule === 'dashboard' || targetModule === 'calculations_materials' || targetModule === 'quotations_orders' || targetModule === 'inventory_production' || targetModule === 'site_visits_services') {
+                    clearedItems.push(targetModule);
+                }
+
+                return sendJson(res, 200, {
+                    success: true,
+                    message: targetModule === 'all'
+                        ? 'All operational records successfully purged across all 10 modules.'
+                        : `Stored records for ${clearedItems.join(', ')} cleared successfully.`,
+                    cleared: clearedItems
+                });
+            } catch (err) {
+                console.error('Data reset error:', err);
+                return sendJson(res, 500, {
+                    success: false,
+                    message: 'Internal server error during data reset: ' + err.message
+                });
+            }
+        }
+
         // 3. GET /api/admin/pending-employees (Retrieve Unprovisioned Employees List)
         if (req.method === 'GET' && cleanUrl === '/api/admin/pending-employees') {
             const employees = loadEmployeesData();
@@ -1621,11 +1761,27 @@ const server = http.createServer(async (req, res) => {
             }
 
             // Update Employee Record
-            emp.status = 'provisioned';
+            if (body.employee && typeof body.employee === 'object') {
+                if (body.employee.name) emp.name = body.employee.name;
+                if (body.employee.role) emp.role = body.employee.role;
+                if (body.employee.phone !== undefined) emp.phone = body.employee.phone;
+                if (body.employee.email !== undefined) emp.email = body.employee.email;
+                if (body.employee.address !== undefined) {
+                    emp.address = body.employee.address;
+                    emp.place = body.employee.address;
+                }
+                if (body.employee.photo) emp.photo = body.employee.photo;
+            }
+            emp.status = 'Active';
             emp.provisioningStatus = 'provisioned';
+            emp.needsRoleSetup = false;
+            emp.isNewJoining = false;
+            emp.is_approved = true;
+            emp.permissionsConfigured = true;
             emp.hasLogin = true;
             emp.username = username;
             emp.permissions = permissions;
+            emp.rbacPermissions = permissions;
             emp.provisionedAt = new Date().toISOString();
             saveEmployeesData(employees);
 
@@ -1739,8 +1895,12 @@ const server = http.createServer(async (req, res) => {
                 // Requirement: Saving stores the record in the employees collection without granting system login access yet
                 status: 'pending_provisioning',
                 provisioningStatus: 'pending_provisioning',
+                needsRoleSetup: true,
+                isNewJoining: true,
+                permissionsConfigured: false,
                 hasLogin: false,
                 permissions: {},
+                rbacPermissions: {},
                 createdAt: new Date().toISOString()
             };
 
@@ -1754,6 +1914,59 @@ const server = http.createServer(async (req, res) => {
                 message: 'Employee onboarding profile saved successfully with pending provisioning status.',
                 employee: newEmployee
             });
+        }
+
+        // 3. PUT/PATCH /api/hr/employees/:id (Persist updated employee profile, active status & role permissions)
+        if ((req.method === 'PUT' || req.method === 'PATCH') && cleanUrl.startsWith('/api/hr/employees/')) {
+            const empId = decodeURIComponent(cleanUrl.slice('/api/hr/employees/'.length));
+            const body = await parseBody(req);
+            const employees = loadEmployeesData();
+            const idx = employees.findIndex(e => String(e.id) === String(empId));
+
+            const updates = {
+                updatedAt: new Date().toISOString()
+            };
+            if (body.name !== undefined) updates.name = String(body.name).trim();
+            if (body.role !== undefined) updates.role = String(body.role).trim();
+            if (body.phone !== undefined) updates.phone = String(body.phone).trim();
+            if (body.email !== undefined) updates.email = String(body.email).trim();
+            if (body.address !== undefined) {
+                updates.address = String(body.address).trim();
+                updates.place = String(body.address).trim();
+            }
+            if (body.place !== undefined && body.address === undefined) {
+                updates.place = String(body.place).trim();
+                updates.address = String(body.place).trim();
+            }
+            if (body.photo !== undefined) updates.photo = body.photo;
+            if (body.permissions !== undefined) updates.permissions = body.permissions;
+            if (body.rbacPermissions !== undefined) updates.rbacPermissions = body.rbacPermissions;
+            if (body.status !== undefined) updates.status = body.status;
+            if (body.provisioningStatus !== undefined) updates.provisioningStatus = body.provisioningStatus;
+            if (body.needsRoleSetup !== undefined) updates.needsRoleSetup = Boolean(body.needsRoleSetup);
+            if (body.isNewJoining !== undefined) updates.isNewJoining = Boolean(body.isNewJoining);
+            if (body.permissionsConfigured !== undefined) updates.permissionsConfigured = Boolean(body.permissionsConfigured);
+            if (body.hasLogin !== undefined) updates.hasLogin = Boolean(body.hasLogin);
+
+            if (idx !== -1) {
+                employees[idx] = { ...employees[idx], ...updates };
+                saveEmployeesData(employees);
+                return sendJson(res, 200, { success: true, employee: employees[idx] });
+            } else {
+                const created = { id: empId, ...updates };
+                employees.push(created);
+                saveEmployeesData(employees);
+                return sendJson(res, 200, { success: true, employee: created });
+            }
+        }
+
+        // 4. DELETE /api/hr/employees/:id (Permanently remove rejected/deleted employee)
+        if (req.method === 'DELETE' && cleanUrl.startsWith('/api/hr/employees/')) {
+            const empId = decodeURIComponent(cleanUrl.slice('/api/hr/employees/'.length));
+            const employees = loadEmployeesData();
+            const next = employees.filter(e => String(e.id) !== String(empId));
+            saveEmployeesData(next);
+            return sendJson(res, 200, { success: true, deletedId: empId, total: next.length });
         }
 
         return sendJson(res, 404, { success: false, message: 'HR endpoint not found.' });
@@ -1811,7 +2024,7 @@ const server = http.createServer(async (req, res) => {
                 });
             }
 
-            if (token !== 'RESET' && token !== 'admin123' && token !== 'SUPERADMIN') {
+            if (token !== 'RESET') {
                 return sendJson(res, 403, {
                     success: false,
                     message: 'Security authorization failed. You must confirm by typing RESET.'
@@ -2678,26 +2891,97 @@ const server = http.createServer(async (req, res) => {
     const extname = String(path.extname(filePath)).toLowerCase();
     const contentType = mimeTypes[extname] || 'application/octet-stream';
 
-    fs.readFile(filePath, (error, content) => {
-        if (error) {
-            if (error.code === 'ENOENT') {
+    fs.stat(filePath, (statErr, stats) => {
+        if (statErr) {
+            if (statErr.code === 'ENOENT') {
                 fs.readFile('./404.html', (err404, content404) => {
                     res.writeHead(404, { 'Content-Type': 'text/html' });
                     res.end(content404 || '<h1>404 Not Found</h1>', 'utf-8');
                 });
             } else {
                 res.writeHead(500, { 'Content-Type': 'text/plain' });
-                res.end('Server error: ' + error.code + '\n');
+                res.end('Server error: ' + statErr.code + '\n');
             }
-        } else {
-            res.writeHead(200, { 
-                'Content-Type': contentType,
-                'Cache-Control': 'no-cache, no-store, must-revalidate',
-                'Pragma': 'no-cache',
-                'Expires': '0'
-            });
-            res.end(content, 'utf-8');
+            return;
         }
+
+        const etag = `"${stats.size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`;
+        const isHtml = extname === '.html';
+        const cacheControl = isHtml ? 'no-cache' : 'public, max-age=3600, must-revalidate';
+
+        // Conditional GET handling (304 Not Modified)
+        if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, {
+                'ETag': etag,
+                'Cache-Control': cacheControl
+            });
+            return res.end();
+        }
+
+        fs.readFile(filePath, (error, content) => {
+            if (error) {
+                res.writeHead(500, { 'Content-Type': 'text/plain' });
+                return res.end('Server error: ' + error.code + '\n');
+            }
+
+            const acceptEncoding = req.headers['accept-encoding'] || '';
+            const compressibleTypes = ['.html', '.js', '.css', '.json', '.svg', '.txt'];
+
+            if (content.length > 512 && compressibleTypes.includes(extname)) {
+                if (acceptEncoding.includes('gzip')) {
+                    zlib.gzip(content, (gzErr, gzContent) => {
+                        if (!gzErr) {
+                            res.writeHead(200, {
+                                'Content-Type': contentType,
+                                'Content-Encoding': 'gzip',
+                                'Content-Length': gzContent.length,
+                                'ETag': etag,
+                                'Cache-Control': cacheControl
+                            });
+                            return res.end(gzContent);
+                        }
+                        res.writeHead(200, {
+                            'Content-Type': contentType,
+                            'Content-Length': content.length,
+                            'ETag': etag,
+                            'Cache-Control': cacheControl
+                        });
+                        res.end(content);
+                    });
+                    return;
+                } else if (acceptEncoding.includes('deflate')) {
+                    zlib.deflate(content, (dfErr, dfContent) => {
+                        if (!dfErr) {
+                            res.writeHead(200, {
+                                'Content-Type': contentType,
+                                'Content-Encoding': 'deflate',
+                                'Content-Length': dfContent.length,
+                                'ETag': etag,
+                                'Cache-Control': cacheControl
+                            });
+                            return res.end(dfContent);
+                        }
+                        res.writeHead(200, {
+                            'Content-Type': contentType,
+                            'Content-Length': content.length,
+                            'ETag': etag,
+                            'Cache-Control': cacheControl
+                        });
+                        res.end(content);
+                    });
+                    return;
+                }
+            }
+
+            // Normal uncompressed response
+            res.writeHead(200, {
+                'Content-Type': contentType,
+                'Content-Length': content.length,
+                'ETag': etag,
+                'Cache-Control': cacheControl
+            });
+            res.end(content);
+        });
     });
 });
 

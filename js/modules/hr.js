@@ -35,15 +35,15 @@ window.openResignStaffModal = (staffId) => {
             <div style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 500;">Effective Resignation Date *</label>
-                    <input type="date" id="resign-date" value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%; padding: 0.65rem; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;">
+                    <input autocomplete="new-password" type="date" id="resign-date" value="${new Date().toISOString().split('T')[0]}" class="glass-input" style="width: 100%; padding: 0.65rem; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 500;">Reason for Leaving</label>
-                    <textarea id="resign-reason" class="glass-input" style="width: 100%; height: 60px; resize: none; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0.5rem;" placeholder="e.g. Relocation / Personal reasons"></textarea>
+                    <textarea autocomplete="new-password" id="resign-reason" class="glass-input" style="width: 100%; height: 60px; resize: none; background: rgba(255,255,255,0.06); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0.5rem;" placeholder="e.g. Relocation / Personal reasons"></textarea>
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.82rem; color: #f87171; margin-bottom: 0.35rem; font-weight: 700;">Admin Authorization Passcode (SB-9901 / admin123) *</label>
-                    <input type="password" id="resign-admin-passcode" placeholder="Enter admin passcode" class="glass-input" style="width: 100%; padding: 0.65rem; background: rgba(239, 68, 68, 0.08); color: #f8fafc; border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 6px; font-weight: 700;">
+                    <label style="display: block; font-size: 0.82rem; color: #f87171; margin-bottom: 0.35rem; font-weight: 700;">Admin Password *</label>
+                    <input autocomplete="new-password" type="password" id="resign-admin-passcode" placeholder="Enter your User Profile password" class="glass-input" style="width: 100%; padding: 0.65rem; background: rgba(239, 68, 68, 0.08); color: #f8fafc; border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 6px; font-weight: 700;">
                 </div>
             </div>
 
@@ -59,11 +59,14 @@ window.openResignStaffModal = (staffId) => {
     if (window.lucide) window.lucide.createIcons();
 };
 
-window.confirmResignStaff = (staffId) => {
+window.confirmResignStaff = async (staffId) => {
     const store = window.Store || Store;
-    const passcode = document.getElementById('resign-admin-passcode')?.value.trim();
-    if (passcode !== 'admin123' && passcode !== 'SB-9901') {
-        return alert('❌ Invalid administrative passcode. Resignation authorization denied.');
+    const passcode = (document.getElementById('resign-admin-passcode')?.value || '').trim();
+    const authRes = (store && typeof store.verifyActiveUserPasswordOnly === 'function')
+        ? await store.verifyActiveUserPasswordOnly(passcode)
+        : { ok: false };
+    if (!authRes || !authRes.ok) {
+        return alert('❌ Invalid password. Please enter your configured User Profile password.');
     }
 
     const staff = (store.state.staff || []).find(s => s.id === staffId);
@@ -258,6 +261,9 @@ window.downloadAttendanceReportExcel = () => {
 
 window.switchHRTab = (tab) => {
     Store.state.hrTab = tab;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('hr', { tab });
+    }
     Store.notify();
 };
 
@@ -441,7 +447,7 @@ window.openLogOTModal = (staffId) => {
                 </button>
             </div>
 
-            <form onsubmit="window.saveLoggedOT(event, '${staff.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form autocomplete="off" onsubmit="window.saveLoggedOT(event, '${staff.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <div style="font-size: 0.72rem; color: #fbbf24; font-weight: 700;">APPROVED OVERTIME RATE</div>
@@ -455,7 +461,7 @@ window.openLogOTModal = (staffId) => {
 
                 <div>
                     <label style="display: block; font-size: 0.78rem; color: #cbd5e1; font-weight: 600; margin-bottom: 0.35rem;">Additional Overtime Hours</label>
-                    <input type="number" id="modalOtHours" step="0.5" min="0.5" max="16" value="2.0" required style="width: 100%; padding: 0.65rem 0.85rem; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.05); color: #f8fafc; font-size: 1rem; font-weight: 700;" oninput="document.getElementById('otEstimatedPay').innerText = '₹ ' + (Math.round((parseFloat(this.value)||0) * ${otRate})).toLocaleString();">
+                    <input autocomplete="new-password" type="number" id="modalOtHours" step="0.5" min="0.5" max="16" value="2.0" required style="width: 100%; padding: 0.65rem 0.85rem; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.05); color: #f8fafc; font-size: 1rem; font-weight: 700;" oninput="document.getElementById('otEstimatedPay').innerText = '₹ ' + (Math.round((parseFloat(this.value)||0) * ${otRate})).toLocaleString();">
                 </div>
 
                 <div>
@@ -981,7 +987,7 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
             </div>
 
             <!-- Onboarding Form -->
-            <form onsubmit="window.saveNewStaff(event)" id="hr-employee-form" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <form autocomplete="off" onsubmit="window.saveNewStaff(event)" id="hr-employee-form" style="display: flex; flex-direction: column; gap: 1.25rem;">
                 
                 <!-- 1. Photo / Avatar File Upload & Live Preview -->
                 <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 1.25rem; display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
@@ -1021,7 +1027,7 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
                             Full Name <span style="color: #f87171;">*</span>
                         </label>
-                        <input type="text" id="empName" name="name" required placeholder="e.g. John Doe" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 600;">
+                        <input autocomplete="new-password" type="text" id="empName" name="name" required placeholder="e.g. John Doe" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 600;">
                     </div>
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
@@ -1041,7 +1047,7 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
                         <div id="inline-custom-prof-box" style="display: none; margin-top: 0.65rem; background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.4); border-radius: 8px; padding: 0.65rem 0.75rem;">
                             <div style="font-size: 0.72rem; color: #38bdf8; font-weight: 700; margin-bottom: 0.35rem;">ADD CUSTOM PROFESSION</div>
                             <div style="display: flex; gap: 0.4rem;">
-                                <input type="text" id="inlineCustomProfessionInput" placeholder="e.g. CNC Router Specialist" class="glass-input" style="flex: 1; font-size: 0.82rem; padding: 0.4rem 0.6rem;">
+                                <input autocomplete="new-password" type="text" id="inlineCustomProfessionInput" placeholder="e.g. CNC Router Specialist" class="glass-input" style="flex: 1; font-size: 0.82rem; padding: 0.4rem 0.6rem;">
                                 <button type="button" class="btn btn-primary" onclick="window.saveInlineCustomProfession()" style="font-size: 0.76rem; padding: 0.4rem 0.75rem; white-space: nowrap;">
                                     Add & Select
                                 </button>
@@ -1060,22 +1066,22 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
                             Phone Number <span style="color: #f87171;">*</span>
                             <span style="font-size: 0.7rem; color: #38bdf8; font-weight: 400; margin-left: 4px;">(Last 4 digits used for Login)</span>
                         </label>
-                        <input type="tel" id="empPhone" name="phone" required placeholder="e.g. +91 9846 123 456" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+                        <input autocomplete="new-password" type="tel" id="empPhone" name="phone" required placeholder="e.g. +91 9846 123 456" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
                             Email Address <span style="color: #f87171;">*</span>
                         </label>
-                        <input type="email" id="empEmail" name="email" required placeholder="e.g. john.doe@stellobuild.com" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+                        <input autocomplete="new-password" type="email" id="empEmail" name="email" required placeholder="e.g. john.doe@stellobuild.com" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
                     </div>
                 </div>
 
-                <!-- 4. Location / Address -->
+                <!-- 4. Address -->
                 <div>
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
-                        Location / Address <span style="color: #f87171;">*</span>
+                    <label for="empAddress" style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
+                        Address <span style="color: #f87171;">*</span>
                     </label>
-                    <input type="text" id="empAddress" name="address" required placeholder="e.g. Industrial Estate Road, Kakkanad, Kochi, Kerala" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+                    <textarea autocomplete="new-password" id="empAddress" name="address" rows="4" required placeholder="e.g. Industrial Estate Road, Kakkanad, Kochi, Kerala" class="glass-input" style="width: 100%; min-height: 100px; padding: 0.7rem 0.85rem; font-size: 0.9rem; line-height: 1.45; resize: vertical;"></textarea>
                 </div>
 
                 <!-- 5. Monthly Salary, Assigned Shift, and Overtime Rate -->
@@ -1084,7 +1090,7 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
                             Monthly Salary (₹) <span style="color: #f87171;">*</span>
                         </label>
-                        <input type="number" id="empSalary" name="salary" min="5000" step="500" value="28000" required class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 700; color: #4ade80;">
+                        <input autocomplete="new-password" type="number" id="empSalary" name="salary" min="5000" step="500" value="28000" required class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 700; color: #4ade80;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
@@ -1102,7 +1108,7 @@ window.openAddStaffModal = window.openAddEmployeeModal = () => {
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
                             OT Rate (₹/hr) <span style="color: #f87171;">*</span>
                         </label>
-                        <input type="number" id="empOvertimeRate" name="overtimeRate" min="50" step="10" value="150" required class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 700; color: #fbbf24;">
+                        <input autocomplete="new-password" type="number" id="empOvertimeRate" name="overtimeRate" min="50" step="10" value="150" required class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; font-weight: 700; color: #fbbf24;">
                     </div>
                 </div>
 
@@ -1327,6 +1333,8 @@ window.saveNewStaff = async (e) => {
         reportingTime,
         overtimeRate,
         role,
+        needsRoleSetup: true,
+        isNewJoining: true,
         photo: photo && !photo.includes('data:image') && photo.length < 10 ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80' : photo
     };
 
@@ -1343,6 +1351,8 @@ window.saveNewStaff = async (e) => {
             ...employeeData,
             status: 'pending_provisioning',
             provisioningStatus: 'pending_provisioning',
+            needsRoleSetup: true,
+            isNewJoining: true,
             hasLogin: false,
             createdAt: new Date().toISOString()
         };
@@ -1415,8 +1425,8 @@ window.showOnboardingSuccessModal = (emp) => {
 };
 
 window.openEmployeeAccessProvisioning = (employeeId) => {
-    window.currentSettingsTab = 'roles';
-    window.rbacMode = 'employee_access';
+    window.currentSettingsTab = 'employees_rules';
+    window.expandedSettingsEmployeeId = employeeId || null;
     window.rbacSelectedEmployeeId = employeeId;
     if (window.navigate) {
         window.navigate('settings');
@@ -1860,7 +1870,7 @@ function renderSettingsView(state) {
                                     ${staff.isResigned || staff.status === 'Resigned' ? '<span style="font-size: 0.7rem; color: #f87171; font-weight: 700;">(Resigned)</span>' : ''}
                                 </td>
                                 <td style="padding: 1rem 0.5rem;">
-                                    <input type="number" value="${staff.monthlySalary || 0}" class="glass-panel" style="padding: 0.5rem; width: 120px; border: 1px solid var(--glass-border);" onchange="window.updateSalary('${staff.id}', this.value)">
+                                    <input autocomplete="new-password" type="number" value="${staff.monthlySalary || 0}" class="glass-panel" style="padding: 0.5rem; width: 120px; border: 1px solid var(--glass-border);" onchange="window.updateSalary('${staff.id}', this.value)">
                                 </td>
                                 <td style="padding: 1rem 0.5rem;">
                                     <label class="switch">

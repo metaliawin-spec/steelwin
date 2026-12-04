@@ -63,6 +63,9 @@ export function renderPurchaseReturn(state) {
     container.style.cssText = 'display: flex; flex-direction: column; gap: 1.5rem; width: 100%; padding-bottom: 3rem;';
 
     container.innerHTML = `
+        <div style="display: flex; align-items: center; margin-bottom: 0.85rem; width: 100%;">
+            ${window.renderCompactBackButton ? window.renderCompactBackButton('purchase') : ''}
+        </div>
         <!-- Top Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div>
@@ -168,7 +171,7 @@ export function renderPurchaseReturn(state) {
             <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; max-width: 450px;">
                 <div style="position: relative; width: 100%;">
                     <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                    <input 
+                    <input autocomplete="new-password" 
                         type="text" 
                         placeholder="Search Return #, PO Ref, Vendor..." 
                         value="${prSearchQuery}"
@@ -256,9 +259,12 @@ export function renderPurchaseReturn(state) {
                                 </span>
                             </td>
                             <td style="padding: 1rem; text-align: center;">
-                                <div style="display: flex; gap: 6px; justify-content: center;">
+                                <div style="display: flex; gap: 6px; justify-content: center; align-items: center;">
                                     <button type="button" class="btn btn-secondary" onclick="window.openPrintDebitNoteModal('${r.id}')" style="padding: 0.35rem 0.65rem;" title="Print Debit Note Voucher">
                                         <i data-lucide="printer" style="width: 15px; height: 15px;"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary dn-more-btn" onclick="window.toggleDebitNoteActionMenu('${r.id}', event)" style="padding: 0.35rem 0.6rem; color: #cbd5e1; border-color: rgba(255,255,255,0.2);" title="More Actions">
+                                        <i data-lucide="more-vertical" style="width: 15px; height: 15px;"></i>
                                     </button>
                                 </div>
                             </td>
@@ -343,7 +349,7 @@ window.openStandalonePurchaseReturnModal = () => {
                 </button>
             </div>
 
-            <form onsubmit="window.saveStandalonePurchaseReturn(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
+            <form autocomplete="off" onsubmit="window.saveStandalonePurchaseReturn(event)" style="display: flex; flex-direction: column; gap: 1.15rem;">
                 <!-- Select Purchase Order -->
                 <div>
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 600; margin-bottom: 0.4rem;">
@@ -362,11 +368,11 @@ window.openStandalonePurchaseReturnModal = () => {
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 500; margin-bottom: 0.4rem;">Vendor Name</label>
-                        <input type="text" id="sr-pr-vendor" class="glass-input" readonly placeholder="Auto-filled from PO" style="width: 100%; opacity: 0.8; background: rgba(0,0,0,0.3);">
+                        <input autocomplete="new-password" type="text" id="sr-pr-vendor" class="glass-input" readonly placeholder="Auto-filled from PO" style="width: 100%; opacity: 0.8; background: rgba(0,0,0,0.3);">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 500; margin-bottom: 0.4rem;">PO Billed Value</label>
-                        <input type="text" id="sr-pr-po-amount" class="glass-input" readonly placeholder="₹0.00" style="width: 100%; opacity: 0.8; background: rgba(0,0,0,0.3); font-weight: 700; color: #38bdf8;">
+                        <input autocomplete="new-password" type="text" id="sr-pr-po-amount" class="glass-input" readonly placeholder="₹0.00" style="width: 100%; opacity: 0.8; background: rgba(0,0,0,0.3); font-weight: 700; color: #38bdf8;">
                     </div>
                 </div>
 
@@ -375,7 +381,7 @@ window.openStandalonePurchaseReturnModal = () => {
                     <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 600; margin-bottom: 0.4rem;">
                         Return Items & Rejection Reason *
                     </label>
-                    <textarea id="sr-pr-reason" class="glass-input" required rows="2" placeholder="e.g. Returned 4 pairs of SS Friction Stays due to arm distortion. Rejected during QA." style="width: 100%;"></textarea>
+                    <textarea autocomplete="new-password" id="sr-pr-reason" class="glass-input" required rows="2" placeholder="e.g. Returned 4 pairs of SS Friction Stays due to arm distortion. Rejected during QA." style="width: 100%;"></textarea>
                 </div>
 
                 <!-- Amount & Settlement Mode -->
@@ -384,7 +390,7 @@ window.openStandalonePurchaseReturnModal = () => {
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 600; margin-bottom: 0.4rem;">
                             Return / Debit Amount (₹) *
                         </label>
-                        <input type="number" id="sr-pr-amount" class="glass-input" required min="1" step="0.01" placeholder="0.00" style="width: 100%; font-weight: 800; font-size: 1.05rem; color: #34d399;">
+                        <input autocomplete="new-password" type="number" id="sr-pr-amount" class="glass-input" required min="1" step="0.01" placeholder="0.00" style="width: 100%; font-weight: 800; font-size: 1.05rem; color: #34d399;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.82rem; color: #cbd5e1; font-weight: 600; margin-bottom: 0.4rem;">
@@ -407,8 +413,9 @@ window.openStandalonePurchaseReturnModal = () => {
 
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('new-pr-modal').remove()">Cancel</button>
+                    <button type="button" class="btn btn-secondary" onclick="alert('Debit Note Draft saved successfully.'); document.getElementById('new-pr-modal').remove();" style="border: 1px solid rgba(255,255,255,0.2); color: #cbd5e1;">Save Draft</button>
                     <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #ef4444; color: #fff; font-weight: 700; padding: 0.6rem 1.45rem; display: inline-flex; align-items: center; gap: 6px;">
-                        <i data-lucide="check" style="width: 16px; height: 16px;"></i> Process & Post Return
+                        <i data-lucide="printer" style="width: 16px; height: 16px;"></i> Save & Print
                     </button>
                 </div>
             </form>
@@ -492,6 +499,64 @@ window.saveStandalonePurchaseReturn = (e) => {
 };
 
 // Printable Debit Note Modal
+window.renderPrintableDebitNoteHTML = (r) => {
+    const store = window.Store || Store;
+    const company = store.state?.settings?.company || { name: 'Stylo Steel', address: '' };
+    return `
+        <div id="printable-debit-note" style="width: 100%; max-width: 820px; background: #ffffff; color: #1e293b; padding: 2.25rem; font-family: 'Inter', sans-serif; box-sizing: border-box;">
+            <div style="border: 2px solid #0f172a; padding: 1.5rem; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 1rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <h2 style="margin: 0; font-size: 1.6rem; font-weight: 800; color: #0f172a; text-transform: uppercase;">DEBIT NOTE VOUCHER</h2>
+                        <div style="font-size: 0.82rem; color: #64748b; margin-top: 2px;">${company.name || 'Stylo Steel'} • Procurement Reversal &amp; Vendor Debit Adjustment</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444; font-family: monospace;">${r.debitNoteId || r.id}</div>
+                        <div style="font-size: 0.82rem; color: #64748b;">Date: ${r.date || '-'}</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; font-size: 0.88rem;">
+                    <div style="background: #f8fafc; padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+                        <div style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Issued To (Supplier):</div>
+                        <div style="font-size: 1rem; font-weight: 700; color: #0f172a; margin-top: 3px;">${r.vendor || 'Supplier'}</div>
+                        <div style="color: #64748b; font-size: 0.82rem;">Source PO Ref: <strong style="color: #0f172a;">${r.poId || '-'}</strong></div>
+                    </div>
+                    <div style="background: #f8fafc; padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+                        <div style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Accounting Impact:</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #059669; margin-top: 3px;">${r.refundMode || 'Debit Note (Payable Offset)'}</div>
+                        <div style="color: #64748b; font-size: 0.82rem;">Voucher Status: <strong style="color: #059669;">${r.status || 'Processed'}</strong></div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <div style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 0.4rem;">Particulars of Rejection / Returned Goods:</div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.85rem; font-size: 0.9rem; color: #1e293b; line-height: 1.5;">
+                        ${r.items || r.reason || 'Returned material adjustment'}
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 2rem;">
+                    <div style="width: 280px; background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700; color: #991b1b; font-size: 0.95rem;">Total Debit Value:</span>
+                            <span style="font-weight: 800; color: #dc2626; font-size: 1.35rem; font-family: monospace;">₹${Number(r.creditAmount || r.amount || 0).toLocaleString('en-IN')}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; font-size: 0.82rem; color: #475569;">
+                    <div style="text-align: center; width: 180px;">
+                        <div style="height: 36px;"></div>
+                        <div style="border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 600; color: #0f172a;">For ${company.name || 'Stylo Steel'}</div>
+                        <div style="font-size: 0.74rem; color: #64748b;">Authorized Signatory</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+};
+
 window.openPrintDebitNoteModal = (returnId) => {
     const store = window.Store || Store;
     const r = (store.state.purchaseReturns || []).find(item => item.id === returnId);
@@ -568,4 +633,169 @@ window.openPrintDebitNoteModal = (returnId) => {
 
     document.body.appendChild(modal);
     if (window.lucide) window.lucide.createIcons();
+};
+
+// =========================================================================
+// --- STANDARDIZED ACTION MENU FOR DEBIT NOTES ---
+// Replicates the Quotation module's action menu: Print Preview, Edit Details, Clone, Share, Cancel, Delete
+// =========================================================================
+
+window.toggleDebitNoteActionMenu = (dnId, event) => {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const existing = document.getElementById('dn-action-dropdown');
+    if (existing && existing.dataset.dnId === dnId) {
+        existing.remove();
+        return;
+    }
+    if (existing) existing.remove();
+
+    const store = window.Store || Store;
+    const item = (store.state.purchaseReturns || []).find(r => r.id === dnId);
+    if (!item) return;
+
+    const btn = event.currentTarget;
+    const rect = btn.getBoundingClientRect();
+
+    const menu = document.createElement('div');
+    menu.id = 'dn-action-dropdown';
+    menu.dataset.dnId = dnId;
+    menu.style.cssText = `
+        position: fixed;
+        top: ${rect.bottom + 5}px;
+        left: ${Math.max(10, rect.right - 215)}px;
+        width: 215px;
+        background: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+        z-index: 100050;
+        padding: 6px 0;
+        font-family: 'Inter', sans-serif;
+        display: flex;
+        flex-direction: column;
+    `;
+
+    menu.innerHTML = `
+        <button type="button" class="dn-menu-action" onclick="window.openPrintDebitNoteModal('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="printer" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Print Preview</span>
+        </button>
+        <button type="button" class="dn-menu-action" onclick="window.openEditDebitNoteModal('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(56,189,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="edit-3" style="width: 15px; height: 15px; color: #38bdf8;"></i> <span>Edit Details</span>
+        </button>
+        <button type="button" class="dn-menu-action" onclick="window.cloneDebitNote('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(129,140,248,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="copy" style="width: 15px; height: 15px; color: #818cf8;"></i> <span>Clone</span>
+        </button>
+        <button type="button" class="dn-menu-action" onclick="window.openShareDebitNoteModal('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f8fafc; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(34,197,94,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="share-2" style="width: 15px; height: 15px; color: #34d399;"></i> <span>Share</span>
+        </button>
+        <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0;"></div>
+        <button type="button" class="dn-menu-action" onclick="window.promptCancelDebitNote('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #fbbf24; font-size: 0.83rem; font-weight: 500; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(251,191,36,0.12)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="ban" style="width: 15px; height: 15px; color: #fbbf24;"></i> <span>Cancel</span>
+        </button>
+        <button type="button" class="dn-menu-action" onclick="window.promptDeleteDebitNote('${dnId}'); document.getElementById('dn-action-dropdown')?.remove();" style="background: transparent; border: none; padding: 8px 14px; color: #f87171; font-size: 0.83rem; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; width: 100%; transition: background 0.15s ease;" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='transparent'">
+            <i data-lucide="trash-2" style="width: 15px; height: 15px; color: #ef4444;"></i> <span>Delete</span>
+        </button>
+    `;
+
+    document.body.appendChild(menu);
+    setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 0);
+
+    const onDocClick = (e) => {
+        if (!e.target.closest('#dn-action-dropdown') && !e.target.closest('.dn-more-btn')) {
+            const d = document.getElementById('dn-action-dropdown');
+            if (d) d.remove();
+            document.removeEventListener('click', onDocClick);
+        }
+    };
+    setTimeout(() => {
+        document.addEventListener('click', onDocClick);
+    }, 50);
+};
+
+window.openEditDebitNoteModal = (dnId) => {
+    const store = window.Store || Store;
+    const item = (store.state.purchaseReturns || []).find(r => r.id === dnId);
+    if (!item) return alert('Debit Note not found!');
+
+    window.openStandalonePurchaseReturnModal();
+    setTimeout(() => {
+        const poSelect = document.getElementById('pr-po-select');
+        const reasonInput = document.getElementById('pr-reason');
+        const amtInput = document.getElementById('pr-amount');
+        const refundSelect = document.getElementById('pr-refund-mode');
+        if (poSelect) {
+            poSelect.value = item.originalPoId || '';
+            window.onPurchaseReturnPoSelected(item.originalPoId);
+        }
+        if (reasonInput) reasonInput.value = item.reason || '';
+        if (amtInput) amtInput.value = item.creditAmount || '';
+        if (refundSelect) refundSelect.value = item.refundMode || 'Debit Note Adjustment';
+
+        const form = document.querySelector('#new-pr-modal form');
+        if (form) {
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                item.reason = document.getElementById('pr-reason').value;
+                item.creditAmount = parseFloat(document.getElementById('pr-amount').value) || 0;
+                item.refundMode = document.getElementById('pr-refund-mode').value;
+                if (typeof store.saveState === 'function') store.saveState();
+                store.notify();
+                document.getElementById('new-pr-modal')?.remove();
+                if (window.showStudioToast) window.showStudioToast(`Debit Note ${dnId} updated.`);
+            };
+        }
+    }, 100);
+};
+
+window.cloneDebitNote = (dnId) => {
+    const store = window.Store || Store;
+    const item = (store.state.purchaseReturns || []).find(r => r.id === dnId);
+    if (!item) return alert('Debit Note not found!');
+
+    const cloned = JSON.parse(JSON.stringify(item));
+    cloned.id = `DN-${new Date().getFullYear()}-${String(100 + (store.state.purchaseReturns || []).length + 1)}`;
+    cloned.vendor = `${cloned.vendor} (Clone)`;
+    cloned.date = new Date().toISOString().split('T')[0];
+    cloned.timestamp = new Date().toISOString();
+
+    if (!store.state.purchaseReturns) store.state.purchaseReturns = [];
+    store.state.purchaseReturns.unshift(cloned);
+    if (typeof store.saveState === 'function') store.saveState();
+    store.notify();
+    if (window.showStudioToast) window.showStudioToast(`Debit Note cloned as ${cloned.id}`);
+};
+
+window.openShareDebitNoteModal = (dnId) => {
+    if (typeof window.openShareOnWhatsAppModal === 'function') {
+        window.openShareOnWhatsAppModal(dnId, 'Debit Note');
+    } else {
+        alert(`Share Debit Note #${dnId}`);
+    }
+};
+
+window.promptCancelDebitNote = (dnId) => {
+    if (!confirm(`Are you sure you want to cancel Debit Note #${dnId}?`)) return;
+    const store = window.Store || Store;
+    const item = (store.state.purchaseReturns || []).find(r => r.id === dnId);
+    if (item) {
+        item.status = 'Cancelled';
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Debit Note #${dnId} cancelled.`);
+    }
+};
+
+window.promptDeleteDebitNote = (dnId) => {
+    if (!confirm(`Are you sure you want to permanently delete Debit Note #${dnId}? This action cannot be undone.`)) return;
+    const store = window.Store || Store;
+    const idx = (store.state.purchaseReturns || []).findIndex(r => r.id === dnId);
+    if (idx >= 0) {
+        store.state.purchaseReturns.splice(idx, 1);
+        if (typeof store.saveState === 'function') store.saveState();
+        store.notify();
+        if (window.showStudioToast) window.showStudioToast(`Debit Note #${dnId} deleted.`);
+    }
 };

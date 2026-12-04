@@ -4,23 +4,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WINPRO – Windows Calculation & Quotation System</title>
+    <title>WINDOOR </title>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
+    <link rel="preload" as="style"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap"
-        rel="stylesheet">
+        onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap"
+            rel="stylesheet">
+    </noscript>
 
-    <!-- Icons & Document Export Libraries -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Icons & Document Export Libraries (Non-blocking Deferred Loading) -->
+    <script defer src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script>
         // Graceful fallback if CDN icons/libraries fail to load offline
         if (typeof window.lucide === 'undefined') {
-            window.lucide = { createIcons: function () {} };
+            window.lucide = { createIcons: function () { } };
         }
     </script>
 
@@ -28,15 +33,19 @@
     <script>
         (function () {
             try {
+                if (localStorage.getItem('winpro_theme_taskpad_v1')) {
+                    localStorage.removeItem('winpro_theme_taskpad_v1');
+                    localStorage.removeItem('winpro_theme');
+                }
                 const savedTheme = localStorage.getItem('winpro_theme') || 'dark';
                 document.documentElement.setAttribute('data-theme', savedTheme);
-            } catch (e) {}
+            } catch (e) { }
         })();
     </script>
 
     <!-- Styles -->
-    <link rel="stylesheet" href="css/variables.css">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/variables.css?v=20261124">
+    <link rel="stylesheet" href="css/style.css?v=20261204c">
     <style>
         /* Globally eliminate spin stepper arrows from all number inputs */
         input::-webkit-outer-spin-button,
@@ -47,7 +56,9 @@
             margin: 0 !important;
             display: none !important;
         }
-        input[type="number"], .hide-spin {
+
+        input[type="number"],
+        .hide-spin {
             -moz-appearance: textfield !important;
             appearance: textfield !important;
         }
@@ -57,22 +68,57 @@
 
 <body>
     <div id="app">
+        <!-- Responsive Tablet/Mobile Top Navigation Bar (Hidden on PC >= 1025px) -->
+        <header id="mobile-topbar" class="mobile-topbar" aria-label="Mobile Navigation">
+            <button type="button" id="mobile-menu-toggle-btn" class="mobile-menu-btn"
+                onclick="if(window.toggleMobileSidebar)window.toggleMobileSidebar();" aria-label="Open Navigation Menu"
+                aria-expanded="false">
+                <i data-lucide="menu" style="width: 22px; height: 22px;"></i>
+            </button>
+            <div class="mobile-topbar-brand"
+                onclick="if(window.navigate)window.navigate('dashboard');else window.location.hash='#dashboard';">
+                <div id="mobile-topbar-logo" class="mobile-topbar-logo">
+                    <i data-lucide="shield-check" style="color: white; width: 17px; height: 17px;"></i>
+                </div>
+                <span id="mobile-topbar-title" class="mobile-topbar-title">Stylo Steel</span>
+            </div>
+            <span id="mobile-topbar-view-badge" class="mobile-topbar-view-badge">Dashboard</span>
+        </header>
+
+        <!-- Mobile/Tablet Sidebar Backdrop Overlay -->
+        <div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop"
+            onclick="if(window.closeMobileSidebar)window.closeMobileSidebar();"></div>
+
         <!-- Sidebar -->
         <aside class="sidebar glass-panel" id="sidebar">
-            <div onclick="if(window.navigate)window.navigate('dashboard');else window.location.hash='#dashboard';" style="padding: 0.5rem 0 1.25rem 0; display: flex; align-items: center; gap: 0.75rem; cursor: pointer;" title="Back to Admin Dashboard">
-                <div style="width: 36px; height: 36px; background: var(--brand-gradient); border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 14px var(--color-primary-glow); flex-shrink: 0;">
+            <div id="sidebar-brand-header"
+                onclick="if(window.navigate)window.navigate('dashboard');else window.location.hash='#dashboard'; if(window.closeMobileSidebar)window.closeMobileSidebar();"
+                style="padding: 0.5rem 0 1.25rem 0; display: flex; align-items: center; gap: 0.75rem; cursor: pointer;"
+                title="Back to Admin Dashboard">
+                <div id="sidebar-logo-container"
+                    style="width: 36px; height: 36px; background: var(--brand-gradient); border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 14px var(--color-primary-glow); flex-shrink: 0; overflow: hidden;">
                     <i data-lucide="shield-check" style="color: white; width: 22px; height: 22px;"></i>
                 </div>
-                <div>
-                    <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: 0.5px; margin: 0; line-height: 1.2;">StyloBuild</h2>
-                    <p style="font-size: 0.68rem; color: var(--color-text-muted); margin: 0; line-height: 1.2;">Stronger Homes, Together Tomorrow.</p>
+                <div style="min-width: 0; flex: 1;">
+                    <h2 id="sidebar-company-name"
+                        style="font-size: 1.15rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: 0.5px; margin: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        Stylo Steel</h2>
+                    <p id="sidebar-company-subtitle"
+                        style="font-size: 0.68rem; color: var(--color-text-muted); margin: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        Windows & Doors</p>
                 </div>
+                <button type="button" id="sidebar-mobile-close-btn" class="sidebar-mobile-close-btn"
+                    onclick="event.stopPropagation(); if(window.closeMobileSidebar)window.closeMobileSidebar();"
+                    aria-label="Close Navigation Menu">
+                    <i data-lucide="x" style="width: 18px; height: 18px;"></i>
+                </button>
             </div>
 
             <nav id="main-nav" style="display: flex; flex-direction: column; gap: 0.4rem;"></nav>
 
             <div id="sidebar-footer" style="margin-top: auto; padding-top: 0.85rem;">
-                <div style="font-size: 0.65rem; color: #64748b; margin-top: 0.75rem; text-align: center; border-top: 1px solid var(--glass-border); padding-top: 0.5rem;">
+                <div
+                    style="font-size: 0.65rem; color: #64748b; margin-top: 0.75rem; text-align: center; border-top: 1px solid var(--glass-border); padding-top: 0.5rem;">
                     STELLO BUILD BMS v2.8.0
                 </div>
             </div>
@@ -83,7 +129,7 @@
     </div>
 
     <!-- Application Logic (Standalone bundle works with both http:// and direct file:// double-click) -->
-    <script src="js/bundle.js" onerror="handleBundleError()"></script>
+    <script defer src="js/bundle.js?v=20261204c" onerror="handleBundleError()"></script>
 
     <!-- Error Logging & Icon Initialization -->
     <script>

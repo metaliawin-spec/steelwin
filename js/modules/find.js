@@ -141,8 +141,8 @@ export function renderFindModule(state) {
                     </div>
                     <div>
                         <h1 style="margin: 0; font-size: 1.5rem; color: #f8fafc; font-weight: 800; letter-spacing: -0.3px;">Find &amp; Fabrication Studio</h1>
-                        <p style="margin: 3px 0 0; color: #94a3b8; font-size: 0.84rem;">
-                            AI Image-to-CAD (DXF) matching, technical blueprint viewer &amp; 2D panel cut list optimization engine
+                        <p style="margin: 3px 0 0; color: #38bdf8; font-size: 0.84rem; font-weight: 600;">
+                            Find DXF | 2D Panel Cutlist Optimization
                         </p>
                     </div>
                 </div>
@@ -257,35 +257,35 @@ function renderFindDxfTabHTML() {
                     </div>
 
                     <!-- Upload Button & Sample Selector -->
-                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                        <!-- Upload File Input -->
-                        <label class="btn btn-primary" style="
-                            padding: 0.55rem 1.25rem; font-size: 0.84rem; font-weight: 700;
-                            background: linear-gradient(135deg, #0284c7, #2563eb);
-                            color: white; border: 1px solid #38bdf8; border-radius: 8px; cursor: pointer;
-                            display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
-                        ">
-                            <i data-lucide="upload-cloud" style="width: 16px; height: 16px;"></i>
-                            <span>Upload Reference Photo</span>
+                    <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                        <!-- Clean Square Upload Box -->
+                        <label style="
+                            width: 110px; height: 75px; border: 2px dashed #0284c7; border-radius: 8px;
+                            background: rgba(2, 132, 199, 0.08); color: #38bdf8; cursor: pointer;
+                            display: flex; flex-direction: column; align-items: center; justify-content: center;
+                            gap: 4px; transition: all 0.2s; text-align: center; font-size: 0.72rem; font-weight: 700;
+                        " title="Click to upload reference image">
+                            <i data-lucide="upload-cloud" style="width: 20px; height: 20px;"></i>
+                            <span>Upload Image</span>
                             <input type="file" id="dxfReferenceImageUpload" accept="image/*" onchange="window.handleDxfReferenceImageUpload(event)" style="display: none;">
                         </label>
 
-                        <!-- Sample Profile Picker -->
-                        <div style="display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
-                            <span style="font-size: 0.72rem; color: #94a3b8;">Sample:</span>
-                            <select onchange="window.selectDxfProfileFromSample(this.value)" class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; border: none; background: transparent; color: #f8fafc;">
-                                ${library.map(item => `
-                                    <option value="${item.id}" ${item.id === dxf.id ? 'selected' : ''}>
-                                        ${item.code} — ${item.name}
-                                    </option>
-                                `).join('')}
-                            </select>
-                        </div>
+                        <!-- Upload DXF File Option -->
+                        <label style="
+                            width: 110px; height: 75px; border: 2px dashed #10b981; border-radius: 8px;
+                            background: rgba(16, 185, 129, 0.08); color: #34d399; cursor: pointer;
+                            display: flex; flex-direction: column; align-items: center; justify-content: center;
+                            gap: 4px; transition: all 0.2s; text-align: center; font-size: 0.72rem; font-weight: 700;
+                        " title="Load local .dxf file from computer">
+                            <i data-lucide="file-code" style="width: 20px; height: 20px;"></i>
+                            <span>Upload DXF</span>
+                            <input type="file" id="dxfLocalFileUpload" accept=".dxf" onchange="window.handleLocalDxfFileUpload(event)" style="display: none;">
+                        </label>
 
-                        <!-- Open All Library -->
-                        <button type="button" class="btn btn-secondary" onclick="window.openDxfLibraryModal()" style="padding: 0.55rem 0.95rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 5px;">
-                            <i data-lucide="folder" style="width: 14px; height: 14px; color: #38bdf8;"></i>
-                            <span>All DXF Profiles (${library.length})</span>
+                        <!-- All DXF Profiles Library -->
+                        <button type="button" class="btn btn-secondary" onclick="window.openDxfLibraryModal()" style="padding: 0.65rem 1rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px; height: 75px;">
+                            <i data-lucide="folder" style="width: 16px; height: 16px; color: #38bdf8;"></i>
+                            <span>Browse DXF Library (${library.length})</span>
                         </button>
                     </div>
                 </div>
@@ -420,8 +420,8 @@ function renderFindDxfTabHTML() {
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem;">
                         <span>AutoCAD Release 12 / 2000 Compatible ASCII DXF</span>
                         <div style="display: flex; gap: 8px;">
-                            <button type="button" class="btn btn-secondary" onclick="window.copyDxfContentToClipboard()" style="padding: 2px 8px; font-size: 0.72rem;">
-                                Copy Raw DXF Text
+                            <button type="button" class="btn btn-primary" onclick="window.openExportToCADModal()" style="padding: 4px 12px; font-size: 0.76rem; font-weight: 700; background: linear-gradient(135deg, #a855f7, #7c3aed); border: 1px solid #c084fc; color: white; display: inline-flex; align-items: center; gap: 5px;">
+                                <i data-lucide="external-link" style="width: 13px; height: 13px;"></i> Export To
                             </button>
                             <button type="button" class="btn btn-secondary" onclick="window.exportDxfAsSVG()" style="padding: 2px 8px; font-size: 0.72rem; color: #38bdf8;">
                                 Export as SVG
@@ -787,7 +787,7 @@ function renderCuttingListTabHTML() {
                         ${s.sheets.map((sheet, idx) => `
                             <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.65rem; font-size: 0.78rem;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                    <input type="text" value="${sheet.label}" onchange="window.updateStockSheet(${sheet.id}, 'label', this.value)" 
+                                    <input autocomplete="new-password" type="text" value="${sheet.label}" onchange="window.updateStockSheet(${sheet.id}, 'label', this.value)" 
                                            style="background: transparent; border: none; color: #f8fafc; font-weight: 700; font-size: 0.78rem; width: 70%;">
                                     ${s.sheets.length > 1 ? `
                                         <button type="button" onclick="window.removeStockSheetRow(${sheet.id})" style="background: transparent; border: none; color: #f87171; cursor: pointer; padding: 0 4px;">✕</button>
@@ -796,15 +796,15 @@ function renderCuttingListTabHTML() {
                                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;">
                                     <div>
                                         <span style="font-size: 0.66rem; color: #94a3b8;">Length (mm)</span>
-                                        <input type="number" value="${sheet.length}" onchange="window.updateStockSheet(${sheet.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                        <input autocomplete="new-password" type="number" value="${sheet.length}" onchange="window.updateStockSheet(${sheet.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
                                     </div>
                                     <div>
                                         <span style="font-size: 0.66rem; color: #94a3b8;">Width (mm)</span>
-                                        <input type="number" value="${sheet.width}" onchange="window.updateStockSheet(${sheet.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                        <input autocomplete="new-password" type="number" value="${sheet.width}" onchange="window.updateStockSheet(${sheet.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
                                     </div>
                                     <div>
                                         <span style="font-size: 0.66rem; color: #94a3b8;">Qty</span>
-                                        <input type="number" value="${sheet.qty}" onchange="window.updateStockSheet(${sheet.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
+                                        <input autocomplete="new-password" type="number" value="${sheet.qty}" onchange="window.updateStockSheet(${sheet.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.78rem; width: 100%;">
                                     </div>
                                 </div>
                             </div>
@@ -850,16 +850,16 @@ function renderCuttingListTabHTML() {
                                 ${s.parts.map(part => `
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
                                         <td style="padding: 4px 6px;">
-                                            <input type="text" value="${part.label}" onchange="window.updateCutPart(${part.id}, 'label', this.value)" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                            <input autocomplete="new-password" type="text" value="${part.label}" onchange="window.updateCutPart(${part.id}, 'label', this.value)" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
                                         </td>
                                         <td style="padding: 4px 6px;">
-                                            <input type="number" value="${part.length}" onchange="window.updateCutPart(${part.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                            <input autocomplete="new-password" type="number" value="${part.length}" onchange="window.updateCutPart(${part.id}, 'length', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
                                         </td>
                                         <td style="padding: 4px 6px;">
-                                            <input type="number" value="${part.width}" onchange="window.updateCutPart(${part.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                            <input autocomplete="new-password" type="number" value="${part.width}" onchange="window.updateCutPart(${part.id}, 'width', parseFloat(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
                                         </td>
                                         <td style="padding: 4px 6px;">
-                                            <input type="number" value="${part.qty}" onchange="window.updateCutPart(${part.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
+                                            <input autocomplete="new-password" type="number" value="${part.qty}" onchange="window.updateCutPart(${part.id}, 'qty', parseInt(this.value))" class="glass-input" style="padding: 3px 6px; font-size: 0.76rem; width: 100%;">
                                         </td>
                                         <td style="padding: 4px 6px; text-align: center;">
                                             <input type="checkbox" ${part.canRotate ? 'checked' : ''} onchange="window.updateCutPart(${part.id}, 'canRotate', this.checked)">
@@ -887,7 +887,7 @@ function renderCuttingListTabHTML() {
                             <label style="font-size: 0.74rem; font-weight: 600; color: #cbd5e1;">Saw Blade Kerf (mm)</label>
                             <span style="font-size: 0.72rem; color: #f59e0b; font-weight: 700;">${s.settings.kerf} mm</span>
                         </div>
-                        <input type="number" min="0" max="15" step="0.5" value="${s.settings.kerf}" 
+                        <input autocomplete="new-password" type="number" min="0" max="15" step="0.5" value="${s.settings.kerf}" 
                                onchange="cutOptimizerState.settings.kerf = parseFloat(this.value) || 0; window.runCutOptimization();"
                                class="glass-input" style="width: 100%; padding: 4px 8px; font-size: 0.8rem; margin-top: 3px;">
                         <span style="font-size: 0.66rem; color: #94a3b8;">Kerf accounts for blade cut waste between pieces</span>
@@ -896,7 +896,7 @@ function renderCuttingListTabHTML() {
                     <!-- Edge Trim -->
                     <div>
                         <label style="display: block; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; margin-bottom: 2px;">Perimeter Margin Trim (mm)</label>
-                        <input type="number" min="0" max="50" value="${s.settings.trim}" 
+                        <input autocomplete="new-password" type="number" min="0" max="50" value="${s.settings.trim}" 
                                onchange="cutOptimizerState.settings.trim = parseFloat(this.value) || 0; window.runCutOptimization();"
                                class="glass-input" style="width: 100%; padding: 4px 8px; font-size: 0.8rem;">
                     </div>
@@ -1524,7 +1524,216 @@ export function renderItemStickerHTML(stickerData) {
 }
 
 /**
- * Open Item Sticker Preview & Thermal Print Modal (100mm x 50mm)
+ * Helper to Extract / Generate All Distinct Items for an Order
+ */
+window.getOrderItemsList = function(order) {
+    if (!order) return [{ name: 'Custom Fabricated Unit', size: '1800 mm × 1200 mm', qty: 1 }];
+    const store = window.Store || Store;
+    let list = [];
+
+    // 1. Look up quote items if order has quoteId
+    if (order.quoteId && store.state && store.state.quotations) {
+        const q = store.state.quotations.find(quote => quote.id === order.quoteId);
+        if (q && q.items && q.items.length > 0) {
+            list = q.items.map((it, idx) => {
+                let sz = '1800 mm × 1200 mm';
+                const itText = (it.name || '') + ' ' + (it.desc || '') + ' ' + (it.title || '');
+                const m = itText.match(/\d+\s*(?:mm|cm)?\s*[xX×]\s*\d+\s*(?:mm|cm)?/);
+                if (m) sz = m[0];
+                else if (it.dimensions) sz = `${it.dimensions.w || 1500} mm × ${it.dimensions.h || 1400} mm`;
+
+                return {
+                    name: it.title || it.name || it.item || `Window Unit W${idx + 1}`,
+                    size: sz,
+                    qty: Number(it.pieces || it.qty || 1)
+                };
+            });
+        }
+    }
+
+    // 2. If no quote items, parse comma / newline separated string from order.items
+    if (list.length === 0 && order.items) {
+        const raw = String(order.items);
+        const parts = raw.split(/[,;\n]+/).map(p => p.trim()).filter(Boolean);
+        if (parts.length > 1) {
+            list = parts.map((part, idx) => {
+                let sz = '1800 mm × 1200 mm';
+                const m = part.match(/\d+\s*(?:mm|cm)?\s*[xX×]\s*\d+\s*(?:mm|cm)?/);
+                if (m) sz = m[0];
+                return {
+                    name: part.replace(/\(.*?\)/g, '').trim() || `Unit #${idx + 1}`,
+                    size: sz,
+                    qty: 1
+                };
+            });
+        }
+    }
+
+    // 3. Fallback to single item representation
+    if (list.length === 0) {
+        let extractedSize = '1800 mm × 1200 mm';
+        if (order.items && order.items.includes('x')) {
+            const match = order.items.match(/\d+\s*(?:mm)?\s*[xX×]\s*\d+\s*(?:mm)?/);
+            if (match) extractedSize = match[0];
+        } else if (order.dimensions) {
+            extractedSize = `${order.dimensions.w || 1500} mm × ${order.dimensions.h || 1400} mm`;
+        }
+        list.push({
+            name: order.items || 'Sliding Window',
+            size: extractedSize,
+            qty: 1
+        });
+    }
+
+    return list;
+};
+
+// Global active sticker modal state
+window._activeStickerState = null;
+
+/**
+ * Build Strict A4 8-Sticker Sheet HTML (2 Equal Columns × 4 Rows per A4 Page)
+ * Used identically by Preview Modal, Print (iframe), and Download PDF (html2pdf)
+ */
+window.buildA4StickerCellHTML = function(sticker, slotNumber) {
+    const store = window.Store || Store;
+    const companyName = (store.state?.settings?.company?.name || 'STYLO STEEL').toUpperCase();
+    const companySub = store.state?.settings?.company?.subtitle || 'Windows & Doors';
+
+    if (!sticker) {
+        return `
+            <div class="a4-sticker-slot a4-sticker-empty" style="
+                border: 1px dashed #cbd5e1;
+                border-radius: 4px;
+                background: #fafafa;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #cbd5e1;
+                font-size: 10px;
+                font-family: 'Inter', Arial, sans-serif;
+                height: 100%;
+                width: 100%;
+                box-sizing: border-box;
+            ">
+                Slot #${slotNumber}
+            </div>
+        `;
+    }
+
+    return `
+        <div class="a4-sticker-slot item-production-sticker" style="
+            border: 1.5px solid #0f172a;
+            border-radius: 4px;
+            background: #ffffff;
+            color: #0f172a;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            width: 100%;
+            box-sizing: border-box;
+            font-family: 'Inter', Arial, sans-serif;
+            overflow: hidden;
+        ">
+            <!-- Top Brand & Order ID Bar -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #0f172a; padding-bottom: 4px; gap: 6px;">
+                <div style="min-width: 0;">
+                    <div style="font-size: 11px; font-weight: 900; letter-spacing: 0.4px; color: #0f172a; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${companyName}</div>
+                    <div style="font-size: 8px; font-weight: 600; color: #475569; line-height: 1.1;">${companySub}</div>
+                </div>
+                <div style="text-align: right; flex-shrink: 0;">
+                    <div style="font-size: 10px; font-weight: 800; color: #0284c7; font-family: monospace; line-height: 1.1;">${sticker.orderId}</div>
+                    <div style="font-size: 8px; font-weight: 700; color: #334155;">Unit ${sticker.unitLabel || ('#' + slotNumber)}</div>
+                </div>
+            </div>
+
+            <!-- Center Item Title & Dimensions -->
+            <div style="padding: 5px 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 3px;">
+                <div style="font-size: 12px; font-weight: 800; color: #0f172a; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
+                    ${sticker.item || 'Window Unit'}
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1px solid #bae6fd; padding: 2px 6px; border-radius: 3px; width: fit-content;">
+                    <span>SIZE:</span>
+                    <span style="font-family: monospace;">${sticker.size || '1800 mm × 1200 mm'}</span>
+                </div>
+            </div>
+
+            <!-- Bottom Client, Date & Barcode Strip -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 4px; gap: 6px; font-size: 9px;">
+                <div style="min-width: 0; flex: 1;">
+                    <div style="color: #64748b; font-size: 7.5px; text-transform: uppercase; font-weight: 700;">Client</div>
+                    <div style="font-weight: 800; color: #0f172a; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${sticker.customer || 'Customer'}</div>
+                </div>
+                <div style="text-align: right; flex-shrink: 0;">
+                    <div style="font-size: 8px; color: #475569; font-weight: 600;">${sticker.date || ''}</div>
+                    <div style="font-family: monospace; font-size: 10px; font-weight: 900; letter-spacing: -0.5px; color: #0f172a; line-height: 1;">|| ||| || |||</div>
+                </div>
+            </div>
+        </div>
+    `;
+};
+
+window.buildA4StickerPagesHTML = function(state, forPrint = false) {
+    if (!state) return '';
+    const rawItems = state.items && state.items.length > 0
+        ? state.items
+        : [{ name: 'Sliding Window', size: '1800 mm × 1200 mm', qty: 1 }];
+
+    // Expand items into sticker entries (respecting item qty or filling 8 slots if enabled)
+    let stickers = [];
+    rawItems.forEach((it) => {
+        const count = Math.max(1, parseInt(it.qty, 10) || 1);
+        for (let q = 0; q < count; q++) {
+            stickers.push({
+                orderId: state.orderId,
+                customer: state.customer,
+                date: state.date,
+                item: it.name,
+                size: it.size
+            });
+        }
+    });
+
+    if (state.fillEightSlots && stickers.length > 0 && stickers.length < 8) {
+        const base = [...stickers];
+        while (stickers.length < 8) {
+            stickers.push({ ...base[stickers.length % base.length] });
+        }
+    }
+
+    const totalStickers = stickers.length;
+    stickers = stickers.map((s, idx) => ({ ...s, unitLabel: `#${idx + 1} of ${totalStickers}` }));
+
+    const perPage = 8;
+    const totalPages = Math.max(1, Math.ceil(stickers.length / perPage));
+    const pagesHtml = [];
+
+    for (let p = 0; p < totalPages; p++) {
+        const pageSlice = stickers.slice(p * perPage, (p + 1) * perPage);
+        while (pageSlice.length < 8) {
+            pageSlice.push(null);
+        }
+
+        const pageStyle = forPrint
+            ? 'width: 210mm; height: 296mm; padding: 8mm; box-sizing: border-box; background: #ffffff; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6mm; page-break-after: always; break-after: page;'
+            : 'width: 100%; max-width: 540px; aspect-ratio: 210 / 297; padding: 14px; box-sizing: border-box; background: #ffffff; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; margin: 0 auto;';
+
+        pagesHtml.push(`
+            ${!forPrint && totalPages > 1 ? `<div style="text-align: center; font-size: 0.72rem; font-weight: 700; color: #94a3b8; margin: ${p > 0 ? '14px' : '0'} 0 6px;">A4 Page ${p + 1} of ${totalPages}</div>` : ''}
+            <div class="a4-sticker-sheet-page" style="${pageStyle}">
+                ${pageSlice.map((st, sIdx) => window.buildA4StickerCellHTML(st, p * perPage + sIdx + 1)).join('')}
+            </div>
+        `);
+    }
+
+    return pagesHtml.join('');
+};
+
+/**
+ * Open Item Sticker Preview & A4 8-Sticker Print Modal (2 Columns × 4 Rows per A4 Page)
+ * Supports Multi-Item Navigation, Live Fine-Tune, and Exactly 4 Action Buttons
  */
 window.openItemStickerModal = (orderId) => {
     const existing = document.getElementById('item-sticker-modal');
@@ -1537,91 +1746,118 @@ window.openItemStickerModal = (orderId) => {
         items: '3-Kalli Sliding Window'
     };
 
-    // Extract size or use standard window size
-    let extractedSize = '1800 mm × 1200 mm';
-    if (order.items && order.items.includes('x')) {
-        const match = order.items.match(/\d+\s*(?:mm)?\s*[xX×]\s*\d+\s*(?:mm)?/);
-        if (match) extractedSize = match[0];
-    } else if (order.dimensions) {
-        extractedSize = `${order.dimensions.w || 1500} mm × ${order.dimensions.h || 1400} mm`;
-    }
+    const items = window.getOrderItemsList(order);
+    window._activeStickerState = {
+        orderId: order.id,
+        customer: order.customer || 'Customer',
+        date: order.date || new Date().toLocaleDateString('en-GB'),
+        items: items,
+        currentIndex: 0,
+        isSheetView: true,
+        fillEightSlots: items.length === 1 && (Number(items[0]?.qty) || 1) === 1
+    };
+
+    const curItem = items[0] || { name: 'Sliding Window', size: '1800 mm × 1200 mm' };
 
     const modal = document.createElement('div');
     modal.id = 'item-sticker-modal';
     modal.className = 'modal-backdrop animate-fade-in';
     modal.style.cssText = `
-        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        position: fixed; inset: 0; width: 100%; height: 100%;
         background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
         display: flex; align-items: center; justify-content: center; z-index: 100092; padding: 1rem;
     `;
 
     modal.innerHTML = `
         <div class="glass-panel" style="
-            width: 540px; max-width: 95vw;
+            width: 780px; max-width: 96vw; max-height: 94vh;
             background: #090e17; border: 1.5px solid rgba(56, 189, 248, 0.4);
-            border-radius: var(--radius-lg, 16px); padding: 1.5rem;
-            display: flex; flex-direction: column; gap: 1rem;
-            box-shadow: 0 25px 70px rgba(0,0,0,0.9);
+            border-radius: var(--radius-lg, 16px); padding: 1.35rem 1.5rem;
+            display: flex; flex-direction: column; gap: 0.85rem;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.9); overflow: hidden;
         ">
             <!-- Header -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
-                <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.7rem; flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
                     <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(56, 189, 248, 0.16); display: flex; align-items: center; justify-content: center; color: #38bdf8;">
                         <i data-lucide="tag" style="width: 20px; height: 20px;"></i>
                     </div>
                     <div>
-                        <h3 style="margin: 0; font-size: 1.15rem; color: #f8fafc; font-weight: 700;">Item Sticker Printing</h3>
-                        <span style="font-size: 0.7rem; color: #4ade80;">Strict 100mm (Width) × 50mm (Height) Layout</span>
+                        <h3 style="margin: 0; font-size: 1.15rem; color: #f8fafc; font-weight: 700;">Print Sticker — A4 Sheet (8 Stickers / Page)</h3>
+                        <span style="font-size: 0.72rem; color: #4ade80; font-weight: 600;">Standard A4 Portrait Layout • 2 Columns × 4 Rows</span>
                     </div>
                 </div>
-                <button type="button" onclick="document.getElementById('item-sticker-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;">
-                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
-                </button>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #cbd5e1; cursor: pointer; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                        <input type="checkbox" id="stickerFillEightToggle" ${window._activeStickerState.fillEightSlots ? 'checked' : ''} onchange="window.toggleStickerFillEight(this.checked)">
+                        <span>Fill all 8 slots</span>
+                    </label>
+                    <button type="button" onclick="document.getElementById('item-sticker-modal')?.remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px;" title="Close Modal">
+                        <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                    </button>
+                </div>
             </div>
 
-            <!-- Live Sticker 100mm x 50mm Preview -->
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);">
-                <div id="itemStickerPreviewHost">
-                    ${renderItemStickerHTML({
-                        customer: order.customer,
-                        item: order.items || '3-Kalli Sliding Window',
-                        size: extractedSize,
-                        orderId: order.id,
-                        date: order.date
-                    })}
+            <!-- Multi-Item Navigation Bar (Visible when order contains 2+ items) -->
+            ${items.length > 1 ? `
+                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; flex-shrink: 0;">
+                    <button type="button" class="btn btn-secondary" onclick="window.navigateStickerItem(-1)" style="padding: 4px 10px; font-size: 0.78rem; display: flex; align-items: center; gap: 4px;">
+                        <i data-lucide="chevron-left" style="width: 14px; height: 14px;"></i> Prev
+                    </button>
+                    <div style="text-align: center;">
+                        <span id="stickerItemCounterBadge" style="font-weight: 700; color: #38bdf8;">Item 1 of ${items.length}</span>
+                        <div id="stickerItemSubtitle" style="font-size: 0.72rem; color: #94a3b8; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            ${curItem.name}
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-secondary" onclick="window.navigateStickerItem(1)" style="padding: 4px 10px; font-size: 0.78rem; display: flex; align-items: center; gap: 4px;">
+                        Next <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
+                    </button>
+                </div>
+            ` : ''}
+
+            <!-- Live A4 8-Sticker Sheet Preview Host -->
+            <div id="itemStickerPreviewScrollContainer" 
+                 onwheel="window.handleStickerWheelScroll(event)"
+                 style="flex: 1; min-height: 260px; max-height: 56vh; overflow-y: auto; background: rgba(0,0,0,0.45); padding: 1.15rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; align-items: center;">
+                <div id="itemStickerPreviewHost" style="width: 100%;">
+                    ${window.renderStickerSheetPreviewHTML(window._activeStickerState)}
                 </div>
             </div>
 
             <!-- Fine-Tune Inputs -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; font-size: 0.78rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; font-size: 0.78rem; flex-shrink: 0;">
                 <div>
                     <label style="color: #94a3b8; font-size: 0.7rem; display: block; margin-bottom: 2px;">Item Name</label>
-                    <input type="text" id="stickerItemNameInput" value="${order.items || 'Sliding Window'}" 
-                           oninput="window.updateStickerPreviewLive('${order.id}', '${order.customer}', this.value, document.getElementById('stickerSizeInput').value)"
-                           class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; width: 100%;">
+                    <input autocomplete="new-password" type="text" id="stickerItemNameInput" value="${(curItem.name || '').replace(/"/g, '&quot;')}" 
+                           oninput="window.updateCurrentStickerItemLive('name', this.value)"
+                           class="glass-input" style="padding: 6px 10px; font-size: 0.8rem; width: 100%; border-radius: 6px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.12);">
                 </div>
                 <div>
                     <label style="color: #94a3b8; font-size: 0.7rem; display: block; margin-bottom: 2px;">Size (W × H)</label>
-                    <input type="text" id="stickerSizeInput" value="${extractedSize}" 
-                           oninput="window.updateStickerPreviewLive('${order.id}', '${order.customer}', document.getElementById('stickerItemNameInput').value, this.value)"
-                           class="glass-input" style="padding: 4px 8px; font-size: 0.78rem; width: 100%;">
+                    <input autocomplete="new-password" type="text" id="stickerSizeInput" value="${(curItem.size || '').replace(/"/g, '&quot;')}" 
+                           oninput="window.updateCurrentStickerItemLive('size', this.value)"
+                           class="glass-input" style="padding: 6px 10px; font-size: 0.8rem; width: 100%; border-radius: 6px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.12);">
                 </div>
             </div>
 
-            <!-- Footer Actions -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.85rem;">
-                <button type="button" class="btn btn-secondary" onclick="document.getElementById('item-sticker-modal').remove()">
+            <!-- Footer Actions (EXACTLY 4 CLEAN BUTTONS: Close, Preview, Download PDF, Print) -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.85rem; flex-shrink: 0;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('item-sticker-modal')?.remove()" style="padding: 0.5rem 1.15rem; font-size: 0.82rem;">
                     Close
                 </button>
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" class="btn btn-secondary" onclick="window.downloadItemStickerPDF('${order.id}')" style="font-size: 0.8rem; padding: 0.55rem 1rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
-                        <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF (100x50mm)
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button type="button" id="toggleStickerPreviewBtn" class="btn btn-secondary" onclick="window.toggleStickerSheetPreview('${order.id}')" style="font-size: 0.82rem; padding: 0.5rem 0.95rem; color: #a855f7; border-color: rgba(168, 85, 247, 0.4); display: inline-flex; align-items: center; gap: 5px;" title="Toggle A4 8-Sticker Sheet / Single Sticker Zoom">
+                        <i data-lucide="eye" style="width: 14px; height: 14px;"></i> Single Zoom
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="window.downloadItemStickerPDF('${order.id}')" style="font-size: 0.82rem; padding: 0.5rem 0.95rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 5px;">
+                        <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF
                     </button>
                     <button type="button" class="btn btn-primary" onclick="window.printItemStickerDirectly()" style="
-                        font-size: 0.82rem; font-weight: 700; padding: 0.55rem 1.35rem;
-                        background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid #38bdf8;
+                        font-size: 0.82rem; font-weight: 600; padding: 0.5rem 1.25rem;
+                        background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid #38bdf8; display: inline-flex; align-items: center; gap: 5px;
                     ">
-                        <i data-lucide="printer" style="width: 15px; height: 15px;"></i> Print Thermal Sticker
+                        <i data-lucide="printer" style="width: 14px; height: 14px;"></i> Print
                     </button>
                 </div>
             </div>
@@ -1632,39 +1868,352 @@ window.openItemStickerModal = (orderId) => {
     if (window.lucide) window.lucide.createIcons();
 };
 
-window.updateStickerPreviewLive = (orderId, custName, item, size) => {
+window.toggleStickerFillEight = function(checked) {
+    const state = window._activeStickerState;
+    if (!state) return;
+    state.fillEightSlots = Boolean(checked);
+    window.renderActiveStickerItem();
+};
+
+/**
+ * Multi-Item Navigation Handler (Next / Prev)
+ */
+window.navigateStickerItem = function(direction) {
+    const state = window._activeStickerState;
+    if (!state || !state.items || state.items.length <= 1) return;
+
+    let newIndex = state.currentIndex + direction;
+    if (newIndex < 0) newIndex = 0;
+    if (newIndex >= state.items.length) newIndex = state.items.length - 1;
+    if (newIndex === state.currentIndex) return;
+
+    state.currentIndex = newIndex;
+    window.renderActiveStickerItem();
+};
+
+/**
+ * Smooth Wheel Scroll Navigation Across Stickers (in Single Zoom mode)
+ */
+window.handleStickerWheelScroll = function(event) {
+    const state = window._activeStickerState;
+    if (!state || state.isSheetView || !state.items || state.items.length <= 1) return;
+
+    if (Math.abs(event.deltaY) > 30 || Math.abs(event.deltaX) > 30) {
+        event.preventDefault();
+        const dir = (event.deltaY > 0 || event.deltaX > 0) ? 1 : -1;
+        window.navigateStickerItem(dir);
+    }
+};
+
+/**
+ * Render Current Active Item in Preview Host & Update Inputs
+ */
+window.renderActiveStickerItem = function() {
+    const state = window._activeStickerState;
+    if (!state) return;
+    const item = state.items[state.currentIndex] || { name: 'Sliding Window', size: '1800 mm × 1200 mm' };
+
+    const badge = document.getElementById('stickerItemCounterBadge');
+    if (badge) badge.innerText = `Item ${state.currentIndex + 1} of ${state.items.length}`;
+    const sub = document.getElementById('stickerItemSubtitle');
+    if (sub) sub.innerText = item.name;
+
+    const nameInp = document.getElementById('stickerItemNameInput');
+    if (nameInp) nameInp.value = item.name;
+    const sizeInp = document.getElementById('stickerSizeInput');
+    if (sizeInp) sizeInp.value = item.size;
+
     const host = document.getElementById('itemStickerPreviewHost');
     if (host) {
-        host.innerHTML = renderItemStickerHTML({
-            customer: custName,
-            item: item,
-            size: size,
-            orderId: orderId,
-            date: new Date().toLocaleDateString('en-GB')
-        });
+        if (state.isSheetView) {
+            host.innerHTML = window.renderStickerSheetPreviewHTML(state);
+        } else {
+            host.innerHTML = `<div style="display: flex; justify-content: center; padding: 1rem 0;">${renderItemStickerHTML({
+                customer: state.customer,
+                item: item.name,
+                size: item.size,
+                orderId: state.orderId,
+                date: state.date
+            })}</div>`;
+        }
     }
 };
 
-window.downloadItemStickerPDF = async (orderId) => {
-    const el = document.querySelector('#itemStickerPreviewHost .item-production-sticker');
-    if (!el) return;
+/**
+ * Live Fine-Tune Input Handler (Updates Both A4 Sheet & Single View Live)
+ */
+window.updateCurrentStickerItemLive = function(field, val) {
+    const state = window._activeStickerState;
+    if (!state) return;
+    const item = state.items[state.currentIndex];
+    if (item) item[field] = val;
 
-    if (window.html2pdf) {
+    const host = document.getElementById('itemStickerPreviewHost');
+    if (host) {
+        if (state.isSheetView) {
+            host.innerHTML = window.renderStickerSheetPreviewHTML(state);
+        } else {
+            host.innerHTML = `<div style="display: flex; justify-content: center; padding: 1rem 0;">${renderItemStickerHTML({
+                customer: state.customer,
+                item: item.name,
+                size: item.size,
+                orderId: state.orderId,
+                date: state.date
+            })}</div>`;
+        }
+    }
+};
+
+/**
+ * Render Exact A4 8-Sticker Sheet Preview HTML (2 Columns × 4 Rows)
+ */
+window.renderStickerSheetPreviewHTML = function(state) {
+    return `
+        <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+            <div style="text-align: center; color: #94a3b8; font-size: 0.72rem; font-weight: 700; margin-bottom: 8px; letter-spacing: 0.3px;">
+                A4 Sheet Preview — 8 Stickers / Page (2 Columns × 4 Rows)
+            </div>
+            ${window.buildA4StickerPagesHTML(state, false)}
+        </div>
+    `;
+};
+
+/**
+ * Toggle Between Standard A4 8-Sticker Sheet View & Single Sticker Zoom
+ */
+window.toggleStickerSheetPreview = function(orderId) {
+    const state = window._activeStickerState;
+    if (!state) return;
+
+    state.isSheetView = !state.isSheetView;
+    const btn = document.getElementById('toggleStickerPreviewBtn');
+    if (btn) {
+        btn.innerHTML = state.isSheetView
+            ? '<i data-lucide="eye" style="width: 14px; height: 14px;"></i> Single Zoom'
+            : '<i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i> A4 8-Up Sheet';
+    }
+
+    window.renderActiveStickerItem();
+    if (window.lucide) window.lucide.createIcons();
+    if (window.showStudioToast) {
+        window.showStudioToast(state.isSheetView ? '✓ Showing A4 8-Sticker Sheet (2 Columns × 4 Rows)' : '✓ Showing Single Sticker Zoom');
+    }
+};
+
+/**
+ * Download Strict A4 8-Sticker PDF (2 Columns × 4 Rows — Matches Print Exactly)
+ */
+window.downloadItemStickerPDF = async (orderId) => {
+    const state = window._activeStickerState;
+    if (!state) return;
+
+    if (!window.html2pdf) {
+        window.printItemStickerDirectly();
+        return;
+    }
+
+    const tempWrap = document.createElement('div');
+    tempWrap.id = 'temp-a4-sticker-pdf-' + Date.now();
+    tempWrap.style.cssText = 'position: fixed; left: -9999px; top: 0; width: 210mm; background: #ffffff;';
+    tempWrap.innerHTML = window.buildA4StickerPagesHTML(state, true);
+    document.body.appendChild(tempWrap);
+
+    try {
         const opt = {
             margin: 0,
-            filename: `Sticker_${orderId}_100x50mm.pdf`,
+            filename: `Stickers_${orderId}_A4_8up.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 3, useCORS: true, logging: false },
-            jsPDF: { unit: 'mm', format: [100, 50], orientation: 'landscape' }
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
         };
-        await window.html2pdf().set(opt).from(el).save();
-        if (window.showStudioToast) window.showStudioToast(`✓ Downloaded 100mm × 50mm Item Sticker PDF!`);
-    } else {
-        window.print();
+        await window.html2pdf().set(opt).from(tempWrap).save();
+        if (window.showStudioToast) window.showStudioToast('✓ Downloaded A4 8-Sticker Sheet PDF (2 Columns × 4 Rows)!');
+    } catch (err) {
+        console.error('Sticker PDF error:', err);
+        window.printItemStickerDirectly();
+    } finally {
+        tempWrap.remove();
     }
 };
 
+/**
+ * Print Strict A4 8-Sticker Sheet Directly via Isolated Iframe (Matches Download PDF 100%)
+ */
 window.printItemStickerDirectly = () => {
-    window.print();
+    const state = window._activeStickerState;
+    if (!state) {
+        window.print();
+        return;
+    }
+
+    const pagesHTML = window.buildA4StickerPagesHTML(state, true);
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'sticker-print-iframe-' + Date.now();
+    iframe.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Print A4 Stickers (8 per Page) - ${state.orderId}</title>
+            <style>
+                @page {
+                    size: A4 portrait;
+                    margin: 0;
+                }
+                * {
+                    box-sizing: border-box;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                }
+                html, body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    width: 210mm;
+                    font-family: 'Inter', Arial, sans-serif;
+                }
+                .a4-sticker-sheet-page {
+                    width: 210mm !important;
+                    height: 296mm !important;
+                    padding: 8mm !important;
+                    display: grid !important;
+                    grid-template-columns: repeat(2, 1fr) !important;
+                    grid-template-rows: repeat(4, 1fr) !important;
+                    gap: 6mm !important;
+                    page-break-after: always !important;
+                    break-after: page !important;
+                }
+                .a4-sticker-sheet-page:last-child {
+                    page-break-after: auto !important;
+                    break-after: auto !important;
+                }
+                .a4-sticker-empty {
+                    border: 1px dashed #e2e8f0 !important;
+                    color: transparent !important;
+                    background: #ffffff !important;
+                }
+            </style>
+        </head>
+        <body>
+            ${pagesHTML}
+        </body>
+        </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+        try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        } catch (e) {
+            console.error('Print iframe error:', e);
+        } finally {
+            setTimeout(() => iframe.remove(), 2000);
+        }
+    }, 250);
 };
 
+
+
+
+window.handleLocalDxfFileUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const text = event.target.result;
+        const customDxf = {
+            id: 'custom-' + Date.now(),
+            code: file.name.replace('.dxf', '').toUpperCase(),
+            name: file.name.replace('.dxf', ''),
+            category: 'Custom Local CAD',
+            series: 'User Uploaded',
+            dimensions: { width: 100, height: 50, thickness: 1.5 },
+            weightKgM: 1.45,
+            referenceImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
+            description: 'Locally imported DXF vector blueprint: ' + file.name,
+            dxfContent: text
+        };
+        activeMatchedDxf = customDxf;
+        const host = document.getElementById('findTabContentHost');
+        if (host) host.innerHTML = renderFindDxfTabHTML();
+        if (window.lucide) window.lucide.createIcons();
+        if (window.showStudioToast) window.showStudioToast('DXF File loaded successfully: ' + file.name);
+    };
+    reader.readAsText(file);
+};
+
+window.openExportToCADModal = () => {
+    const existing = document.getElementById('export-to-cad-modal');
+    if (existing) existing.remove();
+
+    const dxf = activeMatchedDxf || DEFAULT_DXF_LIBRARY[0];
+
+    const modal = document.createElement('div');
+    modal.id = 'export-to-cad-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100095; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="width: 460px; max-width: 95vw; background: #090e17; border: 1.5px solid #a855f7; border-radius: 14px; padding: 1.75rem; color: #f8fafc; box-shadow: 0 20px 60px rgba(0,0,0,0.9);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.85rem; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(168, 85, 247, 0.2); display: flex; align-items: center; justify-content: center; color: #c084fc;">
+                        <i data-lucide="share" style="width: 18px; height: 18px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;">Export Blueprint</h3>
+                        <span style="font-size: 0.72rem; color: #c084fc;">${dxf.name}</span>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('export-to-cad-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer;">✕</button>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <button type="button" onclick="window.downloadCurrentDxfFile(); document.getElementById('export-to-cad-modal').remove();" class="btn btn-secondary" style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; text-align: left; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;">
+                    <div>
+                        <div style="font-weight: 700; color: #f8fafc;">AutoCAD / DWG Compatible (.DXF)</div>
+                        <div style="font-size: 0.72rem; color: #94a3b8;">Full 2D profile vector with layer geometry</div>
+                    </div>
+                    <i data-lucide="download" style="width: 16px; height: 16px; color: #38bdf8;"></i>
+                </button>
+
+                <button type="button" onclick="window.downloadCurrentDxfFile(); document.getElementById('export-to-cad-modal').remove();" class="btn btn-secondary" style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; text-align: left; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;">
+                    <div>
+                        <div style="font-weight: 700; color: #f8fafc;">CorelDRAW Vector Export</div>
+                        <div style="font-size: 0.72rem; color: #94a3b8;">Scalable line curves for laser cutting / engraving</div>
+                    </div>
+                    <i data-lucide="layers" style="width: 16px; height: 16px; color: #10b981;"></i>
+                </button>
+
+                <button type="button" onclick="window.print(); document.getElementById('export-to-cad-modal').remove();" class="btn btn-secondary" style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; text-align: left; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;">
+                    <div>
+                        <div style="font-weight: 700; color: #f8fafc;">PDF Technical Blueprint Document</div>
+                        <div style="font-size: 0.72rem; color: #94a3b8;">Formatted A4 engineering drawing sheet</div>
+                    </div>
+                    <i data-lucide="file-text" style="width: 16px; height: 16px; color: #f59e0b;"></i>
+                </button>
+
+                <button type="button" onclick="window.exportDxfAsSVG(); document.getElementById('export-to-cad-modal').remove();" class="btn btn-secondary" style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; text-align: left; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;">
+                    <div>
+                        <div style="font-weight: 700; color: #f8fafc;">Scalable Vector Graphics (.SVG)</div>
+                        <div style="font-size: 0.72rem; color: #94a3b8;">Universal web vector graphics format</div>
+                    </div>
+                    <i data-lucide="code" style="width: 16px; height: 16px; color: #a855f7;"></i>
+                </button>
+            </div>
+
+            <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('export-to-cad-modal').remove()">Close</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};

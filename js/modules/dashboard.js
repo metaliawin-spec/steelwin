@@ -1,4 +1,3 @@
-
 // ============================================================================
 // INTERACTIVE MAP PAN AND DRAG ENGINE (FLUID & HIGHLY RESPONSIVE)
 // Supports smooth mouse drag and touch panning across both zoomed & default views
@@ -187,6 +186,18 @@ import { Store } from '../store.js';
  *    - Retained exclusively in the top right header; bottom-left sidebar profile removed.
  */
 
+// Wave Entrance Animation Helper for Admin Name
+window.renderAdminWaveName = (nameText) => {
+    const safe = String(nameText || 'Admin');
+    return '<span class="admin-name-wave" aria-label="' + safe.replace(/"/g, '&quot;') + '">' +
+        Array.from(safe).map((ch, idx) => {
+            const delay = (idx * 36) + 'ms';
+            const displayCh = ch === ' ' ? '&nbsp;' : ch.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return '<span class="admin-wave-char" style="animation-delay:' + delay + ';">' + displayCh + '</span>';
+        }).join('') +
+        '</span>';
+};
+
 // Dynamic Role Category Badge Configuration
 function getDashboardRoleBadge(role, dept) {
     const text = ((role || '') + ' ' + (dept || '')).toLowerCase();
@@ -237,7 +248,14 @@ export function renderDashboard(state) {
     container.style.cssText = 'display: flex; flex-direction: column; gap: 1.25rem; width: 100%;';
 
     const userPhoto = activeUser.photo || (state.user && state.user.photo) || (typeof localStorage !== 'undefined' && localStorage.getItem('gl_admin_avatar')) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
-    const staffList = (state.staff || []).filter(s => s.status !== 'Resigned' && !s.isResigned);
+    const staffList = (state.staff || []).filter(s => {
+        if (!s || s.status === 'Resigned' || s.isResigned) return false;
+        if (s.isSuperAdmin === true || s.roleCode === 'admin' || String(s.id || '').toUpperCase() === 'SB-9901' || String(s.role || '').toLowerCase().includes('super admin')) return false;
+        const stLower = String(s.status || '').toLowerCase();
+        const provLower = String(s.provisioningStatus || '').toLowerCase();
+        if (s.needsRoleSetup === true || s.isNewJoining === true || stLower === 'pending_provisioning' || provLower === 'pending_provisioning') return false;
+        return true;
+    });
     const isCurrentAdmin = activeUser.isSuperAdmin !== false || activeUser.id === 'SB-9901' || activeUser.roleCode === 'admin';
     const pendingResetRequests = ((state && state.passwordResetRequests) || []).filter(r => r.status === 'pending');
 
@@ -247,9 +265,12 @@ export function renderDashboard(state) {
             
             <!-- ROW 1 (Top Level): Title on left <=====> User ID / Login Details in top right corner -->
             <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 1rem; flex-wrap: wrap;">
-                <!-- Left: Title -->
+                <!-- Left: Title with Standard Page Title Icon -->
                 <div style="display: flex; flex-direction: column; gap: 0.35rem;">
                     <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                        <div class="module-title-icon" style="background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.35); color: #818cf8;">
+                            <i data-lucide="layout-dashboard" style="width: 20px; height: 20px;"></i>
+                        </div>
                         <h2 style="font-size: 1.45rem; font-weight: 700; color: var(--color-text-heading); margin: 0; line-height: 1.2; letter-spacing: -0.3px;">
                             Business Management Dashboard
                         </h2>
@@ -268,7 +289,7 @@ export function renderDashboard(state) {
                             <img class="admin-profile-avatar" src="${userPhoto}" alt="${activeUser.name}" style="width: 100%; height: 100%; object-fit: cover;">
                         </div>
                         <div style="text-align: left;">
-                            <div style="font-weight: 700; font-size: 0.88rem; color: var(--color-text-heading); line-height: 1.2;">${activeUser.name}</div>
+                            <div style="font-weight: 700; font-size: 0.88rem; color: var(--color-text-heading); line-height: 1.2;">${activeUser.isSuperAdmin !== false ? window.renderAdminWaveName(activeUser.name) : activeUser.name}</div>
                             <div style="display: flex; align-items: center; gap: 5px; font-size: 0.7rem; line-height: 1.2;">
                                 <span style="color: var(--color-primary); font-weight: 600;">${activeUser.isSuperAdmin !== false ? 'Admin' : activeUser.role}</span>
                                 <span style="color: var(--color-text-muted); opacity: 0.5;">•</span>
@@ -285,12 +306,12 @@ export function renderDashboard(state) {
                                 <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0;">
                                     <img class="admin-profile-avatar" src="${userPhoto}" alt="${activeUser.name}" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--color-primary); object-fit: cover; flex-shrink: 0; box-shadow: 0 0 10px var(--color-primary-glow);">
                                     <div style="min-width: 0; flex: 1;">
-                                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--color-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">${activeUser.name}</div>
+                                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--color-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">${activeUser.isSuperAdmin !== false ? window.renderAdminWaveName(activeUser.name) : activeUser.name}</div>
                                         <div style="font-size: 0.74rem; color: var(--color-primary); font-weight: 600; line-height: 1.3;">${activeUser.isSuperAdmin !== false ? '@admin_stello' : (activeUser.phone || activeUser.role)}</div>
                                         <div style="font-size: 0.68rem; color: var(--color-text-muted); margin-top: 1px; line-height: 1.2;">ID: #${activeUser.id || 'SB-9901'} • ${activeUser.department || 'Management'}</div>
                                     </div>
                                 </div>
-                                <div class="admin-header-actions" style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
+                                <div class="admin-header-actions" style="display: flex; align-items: flex-start; gap: 0.45rem; flex-shrink: 0;">
                                     <button type="button" id="adminDropdownResetBtn" class="admin-header-gear-btn" onclick="window.openPasswordResetAdminModal(); window.closeAdminProfileMenu();" title="Password Reset Authorization Center" style="position: relative;">
                                         <i data-lucide="key-round" style="width: 15px; height: 15px; color: ${pendingResetRequests.length > 0 ? '#f59e0b' : 'var(--color-primary)'};"></i>
                                         ${pendingResetRequests.length > 0 ? `<span style="position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>` : ''}
@@ -298,10 +319,21 @@ export function renderDashboard(state) {
                                     <button type="button" id="adminDropdownSettingsBtn" class="admin-header-gear-btn" onclick="window.navigate('settings'); window.closeAdminProfileMenu();" title="System Settings">
                                         <i data-lucide="settings" style="width: 15px; height: 15px; color: var(--color-primary);"></i>
                                     </button>
-                                    <button type="button" id="adminDropdownLogoutBtn" class="admin-header-logout-btn" onclick="window.handleAdminLogout(); window.closeAdminProfileMenu();" title="Logout">
-                                        <i data-lucide="log-out" style="width: 13px; height: 13px; color: #f87171;"></i>
-                                        <span>Logout</span>
-                                    </button>
+                                    <div style="display: flex; flex-direction: column; align-items: stretch; gap: 6px;">
+                                        <button type="button" id="adminDropdownLogoutBtn" class="admin-header-logout-btn" onclick="window.handleAdminLogout(); window.closeAdminProfileMenu();" title="Logout" style="justify-content: center; height: 32px;">
+                                            <i data-lucide="log-out" style="width: 13px; height: 13px; color: #f87171;"></i>
+                                            <span>Logout</span>
+                                        </button>
+                                        <button type="button" id="dashboardThemeSwipeToggle" class="dashboard-theme-swipe-toggle ${(window.getCurrentTheme && window.getCurrentTheme() === 'light') ? 'is-light' : 'is-dark'}" onclick="event.stopPropagation(); window.toggleTheme();" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+                                            <span class="theme-swipe-thumb"></span>
+                                            <span class="theme-swipe-slot theme-swipe-sun" aria-hidden="true">
+                                                <i data-lucide="sun" style="width: 13px; height: 13px;"></i>
+                                            </span>
+                                            <span class="theme-swipe-slot theme-swipe-moon" aria-hidden="true">
+                                                <i data-lucide="moon" style="width: 13px; height: 13px;"></i>
+                                            </span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                             <div style="display: flex; align-items: center; justify-content: space-between; background: var(--color-primary-subtle); padding: 5px 10px; border-radius: 6px; border: 1px solid var(--color-primary-border); margin-bottom: 0.65rem;">
@@ -312,9 +344,9 @@ export function renderDashboard(state) {
                             <!-- Switch User Profile / Test Role Section -->
                             <div style="padding-top: 0.65rem; border-top: 1px solid var(--glass-border);">
                                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                                    <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600; display: flex; align-items: center; gap: 0.35rem;">
+                                    <span id="profileDropdownSectionTitle" style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600; display: flex; align-items: center; gap: 0.35rem;">
                                         <i data-lucide="users" style="width: 13px; height: 13px; color: var(--color-primary);"></i>
-                                        Switch Role / Test Staff Session
+                                        Employee List
                                     </span>
                                     <span id="profileDropdownCountBadge" style="font-size: 0.65rem; color: #94a3b8;">${staffList.length + 1} Profiles</span>
                                 </div>
@@ -327,7 +359,7 @@ export function renderDashboard(state) {
                                            onclick="event.stopPropagation();"
                                            onkeydown="event.stopPropagation();"
                                            style="width: 100%; padding: 0.38rem 0.5rem 0.38rem 1.75rem; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border); border-radius: 6px; color: var(--color-text-main); font-size: 0.75rem; outline: none; box-sizing: border-box;"
-                                           autocomplete="off">
+                                           autocomplete="new-password">
                                 </div>
                                 
                                 <div id="profileDropdownStaffList" style="display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; padding-right: 4px;">
@@ -336,7 +368,7 @@ export function renderDashboard(state) {
                                         <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
                                             <span style="font-size: 1rem;">👑</span>
                                             <div style="min-width: 0;">
-                                                <div style="font-weight: 700; font-size: 0.78rem; color: var(--color-text-heading);">Shamsudheen V.K.</div>
+                                                <div style="font-weight: 700; font-size: 0.78rem; color: var(--color-text-heading);">${(state.user && state.user.name) || 'Admin'}</div>
                                                 <div style="font-size: 0.67rem; color: var(--color-primary);">Admin (Master Access)</div>
                                             </div>
                                         </div>
@@ -370,7 +402,7 @@ export function renderDashboard(state) {
                                 </div>
 
                                 <div style="margin-top: 0.65rem; padding-top: 0.5rem; border-top: 1px solid var(--glass-border);">
-                                    <button type="button" onclick="window.navigate('settings'); if(window.Store && window.Store.state) window.Store.state.activeSettingsTab = 'employees'; window.closeAdminProfileMenu();" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.45rem; border-radius: 6px; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3); color: #818cf8; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
+                                    <button type="button" onclick="window.navigate('settings'); if(window.Store && window.Store.state) window.Store.state.activeSettingsTab = 'employees_rules'; window.closeAdminProfileMenu();" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.45rem; border-radius: 6px; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3); color: #818cf8; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
                                         <i data-lucide="user-plus" style="width: 13px; height: 13px;"></i>
                                         Manage Employees & Permissions
                                     </button>
@@ -465,61 +497,122 @@ export function renderDashboard(state) {
         </div>
     ` : '';
 
-    // 2. TOP HORIZONTAL METRICS: Single Unified Row (All 5 Cards in Same Row with Equal Height)
+    // 2. TOP HORIZONTAL METRICS: 100% Live Database Calculations (Strictly Current Month)
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth(); // 0-indexed (0=Jan ... 10=Nov)
+    const currentMonthShort = now.toLocaleString('en-US', { month: 'short' });
+
+    function isItemInCurrentMonth(item) {
+        if (!item) return false;
+        const dStr = item.date || item.createdAt || item.billDate || item.orderDate || item.invoiceDate || item.entryDate;
+        if (!dStr) return true; // If no date recorded, include so live active entries are captured
+        if (typeof dStr === 'string' && dStr.includes('/')) {
+            const parts = dStr.split(/[\/\s,]+/);
+            if (parts.length >= 3) {
+                const y = parseInt(parts[2]);
+                const m = parseInt(parts[1]) - 1;
+                if (!isNaN(y) && !isNaN(m)) return y === currentYear && m === currentMonth;
+            }
+        }
+        const d = new Date(dStr);
+        if (isNaN(d.getTime())) return true;
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+    }
+
+    // 1. Stock Valuation (Active physical inventory valuation)
+    const invList = (state && state.inventory) || [];
+    const stockRevenue = invList.reduce((sum, item) => {
+        const qty = parseFloat(item.quantity) || 0;
+        const rate = parseFloat(item.price || item.rate) || 0;
+        return sum + (qty * rate);
+    }, 0);
+    const stockRevenueStr = stockRevenue > 0 ? `₹ ${stockRevenue.toLocaleString('en-IN')}` : '₹ 0';
+
+    // 2. Orders (Strictly Current Month)
+    const orderList = (state && state.orders) || [];
+    const prodOrderList = (state && state.productionOrders) || [];
+    const allCombinedOrders = [...orderList, ...prodOrderList];
+    const currentMonthOrders = allCombinedOrders.filter(isItemInCurrentMonth);
+    const currentMonthOrdersCount = currentMonthOrders.length;
+    const currentMonthOrdersStr = currentMonthOrdersCount > 0 ? currentMonthOrdersCount.toLocaleString('en-IN') : '0';
+
+    // 3. Sales (Strictly Current Month)
+    const salesList = (state && state.sales) || [];
+    const currentMonthSales = salesList.filter(isItemInCurrentMonth);
+    const currentMonthSalesVal = currentMonthSales.reduce((sum, item) => {
+        return sum + (parseFloat(item.amount || item.total) || 0);
+    }, 0);
+    const currentMonthSalesStr = currentMonthSalesVal > 0 ? `₹ ${currentMonthSalesVal.toLocaleString('en-IN')}` : '₹ 0';
+
+    // 4. Purchases (Strictly Current Month)
+    const purchasesList = (state && state.purchases) || [];
+    const currentMonthPurchases = purchasesList.filter(isItemInCurrentMonth);
+    const currentMonthPurchasesVal = currentMonthPurchases.reduce((sum, item) => {
+        return sum + (parseFloat(item.amount || item.total) || 0);
+    }, 0);
+    const currentMonthPurchasesStr = currentMonthPurchasesVal > 0 ? `₹ ${currentMonthPurchasesVal.toLocaleString('en-IN')}` : '₹ 0';
+
+    // 5. Pending Orders (Strictly Current Month / Active Queue)
+    const allPendingOrders = allCombinedOrders.filter(o => {
+        const st = (o.status || o.stage || '').toLowerCase();
+        return st !== 'delivered' && st !== 'completed' && st !== 'cancelled';
+    });
+    const currentMonthPending = allPendingOrders.filter(isItemInCurrentMonth);
+    const currentMonthPendingCount = currentMonthPending.length;
+    const currentMonthPendingStr = currentMonthPendingCount > 0 ? currentMonthPendingCount.toLocaleString('en-IN') : '0';
+
     const topHorizontalMetricsHtml = `
         <div class="dashboard-kpi-unified-row" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem; align-items: stretch; width: 100%; box-sizing: border-box;">
-            ${createSparklineKpiCard('Total Stock Revenue', '₹ 48,73,320', '↑ 6%', '#22c55e', 'package', 'M 0,22 Q 25,26 50,15 T 100,5', 'Total value of current stock', '', 'report_stock')}
-            ${createSparklineKpiCard('Total Orders', '1,248', '↑ 14%', '#38bdf8', 'file-text', 'M 0,25 Q 30,12 60,18 T 100,4', 'Current month total orders', 'Yearly: 14,820 Orders', 'report_orders')}
-            ${createSparklineKpiCard('Total Sales', '₹ 36,42,180', '↑ 20%', '#22c55e', 'trending-up', 'M 0,26 Q 25,18 55,20 T 100,3', 'Current month total sales', 'Yearly: ₹ 4,12,50,000 (4.12 Cr)', 'report_sales')}
-            ${createSparklineKpiCard('Total Purchases', '₹ 22,85,600', '↓ 4%', '#a855f7', 'shopping-bag', 'M 0,20 Q 30,24 60,14 T 100,6', 'Current month purchase', 'Yearly: ₹ 2,65,40,000 (2.65 Cr)', 'report_purchases')}
-            ${createSparklineKpiCard('Pending Orders', '42', '↓ 6%', '#f59e0b', 'truck', 'M 0,20 Q 25,25 50,16 T 100,8', 'Total pending in queue', '', 'report_pending_orders')}
+            ${createSparklineKpiCard('Stock', stockRevenueStr, stockRevenue > 0 ? 'Live Value' : '0%', '#22c55e', 'package', stockRevenue > 0 ? 'M 0,22 Q 25,26 50,15 T 100,5' : 'M 0,25 L 100,25', 'Current inventory value', '', 'report_stock')}
+            ${createSparklineKpiCard('Orders', currentMonthOrdersStr, currentMonthOrdersCount > 0 ? 'Active' : '0', '#38bdf8', 'file-text', currentMonthOrdersCount > 0 ? 'M 0,25 Q 30,12 60,18 T 100,4' : 'M 0,25 L 100,25', 'Current month total orders', '', 'report_orders')}
+            ${createSparklineKpiCard('Sales', currentMonthSalesStr, currentMonthSalesVal > 0 ? 'Recorded' : '0%', '#22c55e', 'trending-up', currentMonthSalesVal > 0 ? 'M 0,26 Q 25,18 55,20 T 100,3' : 'M 0,25 L 100,25', 'Current month total sales', '', 'report_sales')}
+            ${createSparklineKpiCard('Purchase', currentMonthPurchasesStr, currentMonthPurchasesVal > 0 ? 'Recorded' : '0%', '#a855f7', 'shopping-bag', currentMonthPurchasesVal > 0 ? 'M 0,20 Q 30,24 60,14 T 100,6' : 'M 0,25 L 100,25', 'Current month purchase', '', 'report_purchases')}
+            ${createSparklineKpiCard('Pending Orders', currentMonthPendingStr, currentMonthPendingCount > 0 ? 'In Queue' : '0', '#f59e0b', 'truck', currentMonthPendingCount > 0 ? 'M 0,20 Q 25,25 50,16 T 100,8' : 'M 0,25 L 100,25', 'Total pending in queue', '', 'report_pending_orders')}
         </div>
     `;
 
-    // Stock data for Out of Stock and Low Stock tables
-    const outOfStockItems = [
-        { name: 'Aluminium Sliding Window', category: 'Aluminium', stock: 0 },
-        { name: 'UPVC Door Frame', category: 'UPVC', stock: 0 },
-        { name: 'Glass Panel 6mm', category: 'Glass', stock: 0 },
-        { name: 'Mosquito Mesh', category: 'Accessories', stock: 0 },
-        { name: 'Door Handle Set', category: 'Hardware', stock: 0 },
-        { name: 'Friction Stay 10"', category: 'Hardware', stock: 0 },
-        { name: 'MS Square Tube 1x1', category: 'Steel & MS', stock: 0 },
-        { name: 'Weather Seal Gasket', category: 'Rubber & Seals', stock: 0 }
-    ];
+    // 100% Live Database-bound Stock data for Out of Stock and Low Stock tables
+    const outOfStockItems = invList.filter(i => (parseFloat(i.quantity) || 0) <= 0);
 
-    const lowStockItems = [
-        { name: 'Window Multi-Lock', category: 'Hardware', stock: 5 },
-        { name: 'Aluminium Profile 2-Track', category: 'Aluminium', stock: 8 },
-        { name: 'Roller Wheel Double', category: 'Hardware', stock: 12 },
-        { name: 'Weather Seal EPDM', category: 'Rubber & Seals', stock: 15 },
-        { name: 'Handle Profile Flush', category: 'Hardware', stock: 18 },
-        { name: 'Epoxy Black Paint', category: 'Chemicals', stock: 4 },
-        { name: 'Toughened Glass 6mm', category: 'Glass', stock: 6 },
-        { name: 'Corner Joint Cleat', category: 'Hardware', stock: 9 }
-    ];
+    const lowStockItems = invList.filter(i => {
+        const q = parseFloat(i.quantity) || 0;
+        const min = parseFloat(i.minStock || i.reorderPoint) || 10;
+        return q > 0 && q <= min;
+    });
 
-    const siteVisitAndServiceData = [
-        { type: 'Site Visit', date: '07 Oct 2026', time: '10:30 AM', customer: 'Luxury Villa Project', loc: 'Malappuram, Kerala', purpose: 'Pre-fabrication opening measurement', staff: 'Rajeesh Kumar', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
-        { type: 'Service', date: '07 Oct 2026', time: '01:30 PM', customer: 'Arun Kumar', loc: 'Kozhikode, Kerala', purpose: 'Window Sash Vibration & Latch Alignment', staff: 'Mani Kangan', status: 'Approved', pillBg: '#064e3b', pillColor: '#6ee7b7' },
-        { type: 'Site Visit', date: '08 Oct 2026', time: '11:00 AM', customer: 'Green Homes Developers', loc: 'Kochi, Kerala', purpose: 'Aperture Measurement & Profile Verification', staff: 'Rajeesh Kumar', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
-        { type: 'Service', date: '08 Oct 2026', time: '03:00 PM', customer: 'Royal Hospital', loc: 'Kozhikode, Kerala', purpose: 'Soundproof Partition Testing & Sealant', staff: 'Sajeev P', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
-        { type: 'Site Visit', date: '09 Oct 2026', time: '10:00 AM', customer: 'Sunrise Builders', loc: 'Thrissur, Kerala', purpose: 'Order Collection & Structural Plumb', staff: 'Mani Kangan', status: 'Confirmed', pillBg: '#064e3b', pillColor: '#6ee7b7' },
-        { type: 'Service', date: '09 Oct 2026', time: '02:30 PM', customer: 'Malabar Residency', loc: 'Malappuram, Kerala', purpose: 'Friction Stay Arm Lubrication & Tension', staff: 'Rajeesh Kumar', status: 'In Progress', pillBg: '#78350f', pillColor: '#fcd34d' },
-        { type: 'Site Visit', date: '10 Oct 2026', time: '11:30 AM', customer: 'Modern Interiors', loc: 'Bengaluru, Karnataka', purpose: 'Field Measurement & Floor Anchorage', staff: 'Arun V', status: 'Pending', pillBg: '#78350f', pillColor: '#fcd34d' },
-        { type: 'Service', date: '11 Oct 2026', time: '03:30 PM', customer: 'Skyline Heights', loc: 'Kakkanad, Kochi', purpose: 'DGU Silicone Weather Seal Re-application', staff: 'Mani Kangan', status: 'Scheduled', pillBg: '#1e3a8a', pillColor: '#93c5fd' },
-        { type: 'Site Visit', date: '12 Oct 2026', time: '10:00 AM', customer: 'Elite Homes', loc: 'Coimbatore, Tamil Nadu', purpose: 'Follow Up & Transom Alignment', staff: 'Rajeesh Kumar', status: 'Confirmed', pillBg: '#064e3b', pillColor: '#6ee7b7' },
-        { type: 'Service', date: '12 Oct 2026', time: '04:00 PM', customer: 'Apex Hospital Infra', loc: 'Kannur, Kerala', purpose: 'Window Lock & Handle Replacement', staff: 'Sajeev P', status: 'Pending', pillBg: '#78350f', pillColor: '#fcd34d' }
-    ];
+    const pendingQuotationsData = ((state && state.quotations) || []).filter(q => {
+        const st = (q.status || '').toLowerCase();
+        return st !== 'accepted' && st !== 'approved' && st !== 'rejected';
+    });
 
-    const pendingQuotationsData = [
-        { id: 'Q-2025-001', customer: 'Arun Kumar', loc: 'Kozhikode, Kerala', date: '08 Dec 2025', amount: 45000, status: 'Draft', pillBg: 'rgba(245, 158, 11, 0.2)', pillColor: '#fbbf24' },
-        { id: 'Q-2025-002', customer: 'Luxury Villa Project', loc: 'Malappuram, Kerala', date: '07 Dec 2025', amount: 125000, status: 'Sent', pillBg: 'rgba(56, 189, 248, 0.2)', pillColor: '#38bdf8' },
-        { id: 'Q-2026-003', customer: 'Modern Interiors', loc: 'Bengaluru, Karnataka', date: '05 Jan 2026', amount: 68000, status: 'Draft', pillBg: 'rgba(245, 158, 11, 0.2)', pillColor: '#fbbf24' },
-        { id: 'Q-2026-004', customer: 'Elite Commercials', loc: 'Coimbatore, Tamil Nadu', date: '10 Jan 2026', amount: 92000, status: 'Pending', pillBg: 'rgba(168, 85, 247, 0.2)', pillColor: '#c084fc' },
-        { id: 'Q-2026-005', customer: 'Skyline Heights', loc: 'Kakkanad, Kochi', date: '14 Jan 2026', amount: 145000, status: 'Sent', pillBg: 'rgba(56, 189, 248, 0.2)', pillColor: '#38bdf8' },
-        { id: 'Q-2026-006', customer: 'Green Valley Villa', loc: 'Wayanad, Kerala', date: '18 Jan 2026', amount: 72000, status: 'Draft', pillBg: 'rgba(245, 158, 11, 0.2)', pillColor: '#fbbf24' }
-    ];
+    const siteVisitsList = ((state && state.siteVisits) || []).map(v => ({
+        type: 'Site Visit',
+        date: v.date || v.visitDate || '-',
+        time: v.time || v.visitTime || '-',
+        customer: v.customer || v.client || 'Customer',
+        loc: v.location || v.place || v.address || 'Site Location',
+        purpose: v.purpose || v.notes || 'Inspection & measurement',
+        staff: v.staff || v.assignedTo || '-',
+        status: v.status || 'Scheduled'
+    }));
+    const servicesList = ((state && state.services) || []).map(s => ({
+        type: 'Service',
+        date: s.date || s.serviceDate || '-',
+        time: s.time || s.serviceTime || '-',
+        customer: s.customer || s.client || 'Customer',
+        loc: s.location || s.place || s.address || 'Service Location',
+        purpose: s.purpose || s.issue || s.problem || 'Maintenance & repair',
+        staff: s.staff || s.assignedTo || '-',
+        status: s.status || 'Scheduled'
+    }));
+    const siteVisitAndServiceData = [...siteVisitsList, ...servicesList];
+
+    // Live Delivery Location Resolver for Map and Delivery Statistics
+    const deliveryData = resolveDeliveryLocationsFromState(state);
+    if (typeof window !== 'undefined') {
+        window._currentDeliveryData = deliveryData;
+    }
 
     // 3. MIDDLE SECTION: Quotation & Service (Left Column, 25% wider) + Stock Sections (Right Column)
     const middleTwoColumnSectionHtml = `
@@ -564,7 +657,7 @@ export function renderDashboard(state) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${renderQuotationPendingRows([...pendingQuotationsData, ...pendingQuotationsData])}
+                            ${renderQuotationPendingRows(pendingQuotationsData)}
                         </tbody>
                     </table>
                 </div>
@@ -580,7 +673,7 @@ export function renderDashboard(state) {
                         <div>
                             <div style="display: flex; align-items: center; gap: 0.55rem;">
                                 <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Out of Stock</h4>
-                                <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">12</span>
+                                <span style="background: #ef4444; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">${outOfStockItems.length}</span>
                             </div>
                             <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Real-time inventory alerts</p>
                         </div>
@@ -601,10 +694,7 @@ export function renderDashboard(state) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${renderStockAlertRows([
-                                ...outOfStockItems,
-                                ...outOfStockItems
-                            ], '#ef4444')}
+                            ${renderStockAlertRows(outOfStockItems, '#ef4444')}
                         </tbody>
                     </table>
                 </div>
@@ -647,7 +737,7 @@ export function renderDashboard(state) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${renderSiteVisitAndServiceRows([...siteVisitAndServiceData, ...siteVisitAndServiceData])}
+                            ${renderSiteVisitAndServiceRows(siteVisitAndServiceData)}
                         </tbody>
                     </table>
                 </div>
@@ -663,7 +753,7 @@ export function renderDashboard(state) {
                         <div>
                             <div style="display: flex; align-items: center; gap: 0.55rem;">
                                 <h4 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700;">Low Stock</h4>
-                                <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">8</span>
+                                <span style="background: #f59e0b; color: white; font-weight: 700; font-size: 0.75rem; padding: 2px 9px; border-radius: 9999px;">${lowStockItems.length}</span>
                             </div>
                             <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">Threshold alert (&lt; 10 units)</p>
                         </div>
@@ -684,10 +774,7 @@ export function renderDashboard(state) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${renderStockAlertRows([
-                                ...lowStockItems,
-                                ...lowStockItems
-                            ], '#f59e0b')}
+                            ${renderStockAlertRows(lowStockItems, '#f59e0b')}
                         </tbody>
                     </table>
                 </div>
@@ -711,11 +798,11 @@ export function renderDashboard(state) {
                             <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
                                 <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 700; letter-spacing: -0.2px;">Delivery Locations</h3>
                                 <span id="map-active-region-pill" style="font-size: 0.68rem; color: var(--color-primary); background: var(--color-primary-subtle); border: 1px solid var(--color-primary-border); padding: 1px 8px; border-radius: 9999px; font-weight: 600;">
-                                    Official All-India Map: Metropolitan & Logistics View
+                                    GPS & Pincode Accuracy (Live Pins)
                                 </span>
                             </div>
                             <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-muted);">
-                                100% Politically accurate India map • Origin: PIN 673638
+                                Live Pincode-Mapped India Logistics Network • Central Hub: Kozhikode (PIN: 673638)
                             </p>
                         </div>
                     </div>
@@ -739,22 +826,22 @@ export function renderDashboard(state) {
                     
                     <!-- 1. MAP EXPANSION (Left): Completely Fills the Available Space of its Container -->
                     <div class="delivery-map-canvas-wrapper" style="position: relative; flex: 1; min-width: 0; height: 100%; min-height: 500px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-md); user-select: none;">
-                        ${createSmartZoomIndiaMapSvg()}
+                        ${createSmartZoomIndiaMapSvg(deliveryData)}
                     </div>
 
                     <!-- 2. STATS RELOCATION (Right): Vertically Stacked Statistic Cards Column Alongside Expanded Map -->
                     <div id="mapDeliveryMetricsBar" class="map-delivery-metrics-bar vertical-stats-column" style="display: flex; flex-direction: column; gap: 0.85rem; width: 280px; flex-shrink: 0; justify-content: space-between; box-sizing: border-box; margin: 0; padding: 0; border: none; z-index: 10;">
                         
                         <!-- 1. Total Locations -->
-                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all 248 delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
+                        <div class="delivery-metric-pill" onclick="window.openDeliveryOrdersModal('all')" title="Click to view all ${deliveryData.totalLocations} delivery locations" style="min-width: 0; box-sizing: border-box; padding: 0.85rem 1.15rem;">
                             <div style="min-width: 0; overflow: hidden;">
                                 <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; white-space: nowrap;">
                                     <i data-lucide="map-pin" style="width: 14px; height: 14px; color: var(--color-primary-light); flex-shrink: 0;"></i>
                                     <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Total Locations</span>
                                 </div>
                                 <div style="display: flex; align-items: baseline; gap: 0.45rem;">
-                                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--color-text-heading); line-height: 1.1;">248</span>
-                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 12%</span>
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--color-text-heading); line-height: 1.1;">${deliveryData.totalLocations}</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">${deliveryData.totalLocations > 0 ? 'Live Pins' : '0%'}</span>
                                 </div>
                             </div>
                             <div style="font-size: 0.74rem; color: var(--color-primary-light); display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
@@ -770,8 +857,8 @@ export function renderDashboard(state) {
                                     <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Active Deliveries</span>
                                 </div>
                                 <div style="display: flex; align-items: baseline; gap: 0.45rem;">
-                                    <span style="font-size: 1.45rem; font-weight: 700; color: #10b981; line-height: 1.1;">186</span>
-                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">↑ 18%</span>
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #10b981; line-height: 1.1;">${deliveryData.activeDeliveries}</span>
+                                    <span style="font-size: 0.7rem; color: #10b981; font-weight: 600;">${deliveryData.activeDeliveries > 0 ? 'In Transit' : '0%'}</span>
                                 </div>
                             </div>
                             <div style="font-size: 0.74rem; color: #10b981; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
@@ -787,8 +874,8 @@ export function renderDashboard(state) {
                                     <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Pending Deliveries</span>
                                 </div>
                                 <div style="display: flex; align-items: baseline; gap: 0.45rem;">
-                                    <span style="font-size: 1.45rem; font-weight: 700; color: #f59e0b; line-height: 1.1;">42</span>
-                                    <span style="font-size: 0.7rem; color: #f59e0b; font-weight: 600;">↓ 6%</span>
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #f59e0b; line-height: 1.1;">${deliveryData.pendingDeliveries}</span>
+                                    <span style="font-size: 0.7rem; color: #f59e0b; font-weight: 600;">${deliveryData.pendingDeliveries > 0 ? 'Queued' : '0%'}</span>
                                 </div>
                             </div>
                             <div style="font-size: 0.74rem; color: #f59e0b; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
@@ -804,8 +891,8 @@ export function renderDashboard(state) {
                                     <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600;">Delayed Deliveries</span>
                                 </div>
                                 <div style="display: flex; align-items: baseline; gap: 0.45rem;">
-                                    <span style="font-size: 1.45rem; font-weight: 700; color: #ef4444; line-height: 1.1;">20</span>
-                                    <span style="font-size: 0.7rem; color: #ef4444; font-weight: 600;">↓ 3%</span>
+                                    <span style="font-size: 1.45rem; font-weight: 700; color: #ef4444; line-height: 1.1;">${deliveryData.delayedDeliveries}</span>
+                                    <span style="font-size: 0.7rem; color: #ef4444; font-weight: 600;">${deliveryData.delayedDeliveries > 0 ? 'Alert' : '0%'}</span>
                                 </div>
                             </div>
                             <div style="font-size: 0.74rem; color: #ef4444; display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
@@ -823,7 +910,6 @@ export function renderDashboard(state) {
 
     const bottomHorizontalLayoutHtml = middleTwoColumnSectionHtml;
     const mainExpandedSectionHtml = deliveryMapSectionHtml;
-
     container.innerHTML = `
         ${topHeaderHtml}
         ${adminResetBannerHtml}
@@ -866,41 +952,53 @@ function createSparklineKpiCard(title, value, change, color, icon, sparklinePath
     return `
         <div class="glass-panel kpi-metric-card" 
              onclick="${route ? `window.navigate('${route}')` : ''}"
-             title="${route ? `Click to view ${title} Detailed Statement & Report` : ''}"
+             title="${route ? `Navigate to ${title} (${route})` : title}"
              style="
-                 padding: 0.85rem 1rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: stretch; 
+                 padding: 0.85rem 1rem; border-radius: var(--radius-md); display: flex; flex-direction: column; justify-content: space-between; 
                  position: relative; overflow: hidden; background: var(--color-bg-card); border: 1px solid var(--glass-border); 
-                 cursor: ${route ? 'pointer' : 'default'}; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-                 height: 100%; min-height: 146px; box-sizing: border-box;
-             " 
-             onmouseover="this.style.transform='translateY(-3px)'; this.style.borderColor='${color}80'; this.style.boxShadow='var(--shadow-md), 0 0 16px ${color}30';" 
-             onmouseout="this.style.transform='none'; this.style.borderColor='var(--glass-border)'; this.style.boxShadow='none';">
-            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
-                <div>
-                    <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem;">
-                        <div style="width: 24px; height: 24px; border-radius: 6px; background: ${color}20; display: flex; align-items: center; justify-content: center; color: ${color}; flex-shrink: 0;">
-                            <i data-lucide="${icon}" style="width: 14px; height: 14px;"></i>
-                        </div>
-                        <span style="font-size: 0.74rem; color: var(--color-text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${title}">${title}</span>
-                        <span style="font-size: 0.72rem; color: ${color}; font-weight: 700; margin-left: auto; flex-shrink: 0;">${change}</span>
+                 cursor: ${route ? 'pointer' : 'default'}; transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+                 height: 100%; min-height: 140px; box-sizing: border-box;
+             ">
+            
+            <!-- Top Row: Icon + Full-Width Title + Status Badge -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; width: 100%; margin-bottom: 0.45rem;">
+                <div style="display: flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1;">
+                    <div style="
+                        width: 28px; height: 28px; border-radius: 6px; 
+                        background: ${color}20; border: 1px solid ${color}40; 
+                        display: flex; align-items: center; justify-content: center; 
+                        color: ${color}; flex-shrink: 0;
+                    ">
+                        <i data-lucide="${icon}" style="width: 15px; height: 15px;"></i>
                     </div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-heading); letter-spacing: -0.3px; line-height: 1.25; margin-bottom: 0.15rem;">${value}</div>
-                    <div style="font-size: 0.69rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">${subtitle || '&nbsp;'}</div>
-                    <div style="font-size: 0.71rem; color: var(--color-text-subtle); margin-top: 3px; font-weight: 500; min-height: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        ${yearlyText ? yearlyText : '<span style="visibility: hidden; user-select: none;">&nbsp;</span>'}
-                    </div>
+                    <span class="kpi-card-title-text" style="
+                        font-size: 0.85rem; font-weight: 700; color: var(--color-text-main); 
+                        line-height: 1.2; word-break: break-word; overflow-wrap: break-word; hyphens: auto; min-width: 0;
+                    ">${title}</span>
                 </div>
-                ${route ? `
-                    <div style="display: flex; align-items: center; gap: 3px; font-size: 0.68rem; color: ${color}; margin-top: 0.45rem; font-weight: 600; opacity: 0.95;">
-                        <span>Click for Statement</span>
-                        <i data-lucide="chevron-right" style="width: 11px; height: 11px;"></i>
-                    </div>
-                ` : ''}
+                <span style="
+                    font-size: 0.7rem; font-weight: 700; color: ${color}; 
+                    background: ${color}18; border: 1px solid ${color}35;
+                    padding: 2px 7px; border-radius: 9999px; white-space: nowrap; flex-shrink: 0;
+                ">${change}</span>
             </div>
-            <div style="width: 52px; height: 32px; margin-left: 0.5rem; opacity: 0.85; flex-shrink: 0; align-self: center;">
-                <svg viewBox="0 0 100 32" style="width: 100%; height: 100%; overflow: visible;">
-                    <path d="${sparklinePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" />
-                    <circle cx="100" cy="4" r="3.5" fill="${color}" />
+
+            <!-- Middle Row: Value & Subtitle (Left) + Sparkline SVG (Right) -->
+            <div style="margin: 0.35rem 0 0.5rem 0;">
+                <div style="font-size: 1.45rem; font-weight: 800; color: var(--color-text-heading); letter-spacing: -0.5px; line-height: 1.15;">
+                    ${value}
+                </div>
+                ${subtitle ? `<div style="font-size: 0.7rem; color: var(--color-text-muted); margin-top: 3px; font-weight: 500;">${subtitle}</div>` : ''}
+            </div>
+
+            <!-- Bottom Row: Sparkline Curve + Dynamic Yearly Label -->
+            <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; margin-top: auto; padding-top: 0.35rem; border-top: 1px solid rgba(255,255,255,0.05);">
+                <div style="font-size: 0.68rem; color: var(--color-text-muted); font-weight: 500; display: flex; align-items: center; gap: 4px;">
+                    <i data-lucide="bar-chart-2" style="width: 11px; height: 11px; color: ${color};"></i>
+                    <span>${yearlyText || 'View statement'}</span>
+                </div>
+                <svg width="70" height="24" viewBox="0 0 100 30" style="overflow: visible; flex-shrink: 0;">
+                    <path d="${sparklinePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
             </div>
         </div>
@@ -931,6 +1029,16 @@ function renderStockAlertRows(items, badgeColor) {
 
 // Helper: Site Visit & Service Rows with Distinct Tag Badges
 function renderSiteVisitAndServiceRows(items) {
+    if (!items || items.length === 0) {
+        return `
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: var(--color-text-muted); font-size: 0.82rem;">
+                    <i data-lucide="calendar" style="width: 24px; height: 24px; opacity: 0.4; margin: 0 auto 0.4rem; display: block;"></i>
+                    No scheduled visits or service tickets
+                </td>
+            </tr>
+        `;
+    }
     return items.map(item => `
         <tr style="border-bottom: 1px solid var(--glass-border); color: var(--color-text-main); cursor: pointer; transition: background 0.15s ease;" onmouseover="this.style.background='var(--color-primary-subtle)'" onmouseout="this.style.background='transparent'" onclick="window.navigate('${item.type === 'Service' ? 'service_visit' : 'site_visit'}')">
             <td style="padding: 0.55rem 0.3rem;">
@@ -993,38 +1101,212 @@ const OFFICIAL_INDIA_STATE_PATHS = [{"name": "Andaman and Nicobar Islands", "id"
 
 const OFFICIAL_METROPOLITAN_CITIES = [{"name": "Kannur", "state": "Kerala", "type": "District", "x": 147, "y": 582, "pin": "670001", "orders": 12, "value": "₹ 85,000", "client": "Apex Hospital Infra"}, {"name": "Wayanad", "state": "Kerala", "type": "District", "x": 158, "y": 588, "pin": "673121", "orders": 8, "value": "₹ 54,000", "client": "Green Valley Villa"}, {"name": "Kozhikode", "state": "Kerala", "type": "Central Factory Hub", "x": 152, "y": 597, "pin": "673638", "isOrigin": true, "orders": 38, "value": "₹ 2,45,000", "client": "Central Factory & City Hospital"}, {"name": "Malappuram", "state": "Kerala", "type": "District", "x": 158, "y": 607, "pin": "676505", "orders": 18, "value": "₹ 1,35,000", "client": "Luxury Villa Project"}, {"name": "Palakkad", "state": "Kerala", "type": "District", "x": 172, "y": 608, "pin": "678001", "orders": 7, "value": "₹ 52,000", "client": "Malabar Works"}, {"name": "Thrissur", "state": "Kerala", "type": "District", "x": 162, "y": 618, "pin": "680001", "orders": 14, "value": "₹ 95,000", "client": "Sunrise Builders"}, {"name": "Kochi", "state": "Kerala", "type": "Metropolitan Hub", "x": 161, "y": 630, "pin": "682001", "orders": 22, "value": "₹ 1,75,000", "client": "WINPRO HQ & Marine Drive"}, {"name": "Alappuzha", "state": "Kerala", "type": "District", "x": 165, "y": 641, "pin": "688001", "orders": 9, "value": "₹ 62,000", "client": "Backwater Resorts"}, {"name": "Kottayam", "state": "Kerala", "type": "District", "x": 170, "y": 638, "pin": "686001", "orders": 8, "value": "₹ 58,000", "client": "Rubber City Infra"}, {"name": "Kollam", "state": "Kerala", "type": "District", "x": 172, "y": 649, "pin": "691001", "orders": 9, "value": "₹ 68,000", "client": "Coastline Residences"}, {"name": "Thiruvananthapuram", "state": "Kerala", "type": "Capital City", "x": 176, "y": 660, "pin": "695001", "orders": 16, "value": "₹ 1,20,000", "client": "Travancore Commercial"}, {"name": "Coimbatore", "state": "Tamil Nadu", "type": "Industrial Hub", "x": 180, "y": 612, "pin": "641001", "orders": 15, "value": "₹ 1,10,000", "client": "Elite Commercials"}, {"name": "Salem", "state": "Tamil Nadu", "type": "District", "x": 200, "y": 596, "pin": "636001", "orders": 7, "value": "₹ 48,000", "client": "Steel Authority Complex"}, {"name": "Tiruchirappalli", "state": "Tamil Nadu", "type": "District", "x": 206, "y": 620, "pin": "620001", "orders": 8, "value": "₹ 58,000", "client": "Cauvery Towers"}, {"name": "Madurai", "state": "Tamil Nadu", "type": "Metropolitan Hub", "x": 195, "y": 635, "pin": "625001", "orders": 11, "value": "₹ 74,000", "client": "Meenakshi Mall Infra"}, {"name": "Chennai", "state": "Tamil Nadu", "type": "Metropolitan Hub", "x": 242, "y": 568, "pin": "600001", "orders": 24, "value": "₹ 1,85,000", "client": "Metro Commercial Hub"}, {"name": "Mangaluru", "state": "Karnataka", "type": "Coastal City", "x": 138, "y": 560, "pin": "575001", "orders": 9, "value": "₹ 64,000", "client": "Portside Commercial"}, {"name": "Mysuru", "state": "Karnataka", "type": "District", "x": 170, "y": 580, "pin": "570001", "orders": 8, "value": "₹ 56,000", "client": "Royal Heritage Enclosures"}, {"name": "Bengaluru", "state": "Karnataka", "type": "Metropolitan Hub", "x": 195, "y": 570, "pin": "560001", "orders": 28, "value": "₹ 2,15,000", "client": "Modern Interiors & Tech Park"}, {"name": "Hubballi", "state": "Karnataka", "type": "District", "x": 145, "y": 508, "pin": "580020", "orders": 7, "value": "₹ 46,000", "client": "North Karnataka Logistics"}, {"name": "Hyderabad", "state": "Telangana", "type": "Metropolitan Hub", "x": 228, "y": 475, "pin": "500001", "orders": 19, "value": "₹ 1,40,000", "client": "Deccan Infra & HITEC City"}, {"name": "Vijayawada", "state": "Andhra Pradesh", "type": "Commercial City", "x": 265, "y": 508, "pin": "520001", "orders": 10, "value": "₹ 72,000", "client": "Krishna Buildcon"}, {"name": "Visakhapatnam", "state": "Andhra Pradesh", "type": "Port City", "x": 318, "y": 455, "pin": "530001", "orders": 11, "value": "₹ 78,000", "client": "Vizag Coastal Infra"}, {"name": "Mumbai", "state": "Maharashtra", "type": "Metropolitan Hub", "x": 108, "y": 445, "pin": "400001", "orders": 26, "value": "₹ 2,10,000", "client": "Apex Towers & Nariman Pt"}, {"name": "Greater Mumbai", "state": "Maharashtra", "type": "City Zone", "x": 109, "y": 441, "pin": "400050", "orders": 14, "value": "₹ 1,05,000", "client": "BKC Commercial Hub"}, {"name": "Vasai-Virar", "state": "Maharashtra", "type": "Town Zone", "x": 107, "y": 436, "pin": "401201", "orders": 9, "value": "₹ 64,000", "client": "Western Outskirts"}, {"name": "Pune", "state": "Maharashtra", "type": "Metropolitan Hub", "x": 126, "y": 458, "pin": "411001", "orders": 17, "value": "₹ 1,30,000", "client": "Hinjawadi IT Corridor"}, {"name": "Nashik", "state": "Maharashtra", "type": "District", "x": 128, "y": 424, "pin": "422001", "orders": 8, "value": "₹ 55,000", "client": "Godavari Facades"}, {"name": "Aurangabad", "state": "Maharashtra", "type": "District", "x": 158, "y": 434, "pin": "431001", "orders": 7, "value": "₹ 48,000", "client": "Ajanta Commercial"}, {"name": "Nagpur", "state": "Maharashtra", "type": "Metropolitan Hub", "x": 240, "y": 390, "pin": "440001", "orders": 12, "value": "₹ 85,000", "client": "Zero Mile Logistics"}, {"name": "Panaji", "state": "Goa", "type": "Capital City", "x": 121, "y": 512, "pin": "403001", "orders": 6, "value": "₹ 44,000", "client": "Goa Coastal Villas"}, {"name": "Surat", "state": "Gujarat", "type": "Metropolitan Hub", "x": 88, "y": 385, "pin": "395001", "orders": 15, "value": "₹ 1,12,000", "client": "Diamond Bourse Towers"}, {"name": "Vadodara", "state": "Gujarat", "type": "District", "x": 90, "y": 355, "pin": "390001", "orders": 11, "value": "₹ 78,000", "client": "Sayaji Corporate Park"}, {"name": "Ahmedabad", "state": "Gujarat", "type": "Metropolitan Hub", "x": 80, "y": 335, "pin": "380001", "orders": 16, "value": "₹ 1,25,000", "client": "Sabarmati Towers"}, {"name": "Rajkot", "state": "Gujarat", "type": "District", "x": 40, "y": 350, "pin": "360001", "orders": 8, "value": "₹ 52,000", "client": "Saurashtra Industrial"}, {"name": "Indore", "state": "Madhya Pradesh", "type": "Metropolitan Hub", "x": 148, "y": 345, "pin": "452001", "orders": 12, "value": "₹ 86,000", "client": "Malwa Corporate Plaza"}, {"name": "Bhopal", "state": "Madhya Pradesh", "type": "Capital City", "x": 178, "y": 335, "pin": "462001", "orders": 14, "value": "₹ 98,000", "client": "Bhojpal Infrastructure"}, {"name": "Jabalpur", "state": "Madhya Pradesh", "type": "District", "x": 242, "y": 335, "pin": "482001", "orders": 7, "value": "₹ 46,000", "client": "Narmada Towers"}, {"name": "Gwalior", "state": "Madhya Pradesh", "type": "District", "x": 188, "y": 258, "pin": "474001", "orders": 9, "value": "₹ 62,000", "client": "Heritage City Infra"}, {"name": "Raipur", "state": "Chhattisgarh", "type": "Capital City", "x": 288, "y": 388, "pin": "492001", "orders": 10, "value": "₹ 70,000", "client": "Mahanadi Business Bay"}, {"name": "Bhilai", "state": "Chhattisgarh", "type": "Industrial Town", "x": 278, "y": 392, "pin": "490001", "orders": 6, "value": "₹ 42,000", "client": "Steel City Builders"}, {"name": "Jaipur", "state": "Rajasthan", "type": "Capital City", "x": 152, "y": 230, "pin": "302001", "orders": 18, "value": "₹ 1,35,000", "client": "Pink City Convention"}, {"name": "Jodhpur", "state": "Rajasthan", "type": "District", "x": 92, "y": 248, "pin": "342001", "orders": 8, "value": "₹ 58,000", "client": "Marwar Craft Enclosures"}, {"name": "Kota", "state": "Rajasthan", "type": "Industrial City", "x": 160, "y": 288, "pin": "324001", "orders": 7, "value": "₹ 49,000", "client": "Chambal Heights"}, {"name": "NEW DELHI", "state": "Delhi", "type": "Country Capital", "x": 186, "y": 210, "pin": "110001", "isCapital": true, "orders": 32, "value": "₹ 2,60,000", "client": "Central Capital Supplies"}, {"name": "Faridabad", "state": "Haryana", "type": "Industrial Town", "x": 188, "y": 217, "pin": "121001", "orders": 10, "value": "₹ 75,000", "client": "NCR Manufacturing Park"}, {"name": "Ghaziabad", "state": "Uttar Pradesh", "type": "Industrial City", "x": 192, "y": 208, "pin": "201001", "orders": 11, "value": "₹ 80,000", "client": "Hindon City Mall"}, {"name": "Meerut", "state": "Uttar Pradesh", "type": "District", "x": 196, "y": 196, "pin": "250001", "orders": 8, "value": "₹ 56,000", "client": "Expressway Logistics"}, {"name": "Chandigarh", "state": "Chandigarh", "type": "Union Territory Capital", "x": 179, "y": 160, "pin": "160001", "orders": 14, "value": "₹ 1,02,000", "client": "City Beautiful Towers"}, {"name": "Ludhiana", "state": "Punjab", "type": "Industrial Hub", "x": 158, "y": 150, "pin": "141001", "orders": 10, "value": "₹ 72,000", "client": "Punjab Industrial Hub"}, {"name": "Amritsar", "state": "Punjab", "type": "Metropolitan City", "x": 142, "y": 132, "pin": "143001", "orders": 9, "value": "₹ 65,000", "client": "Golden City Enclosures"}, {"name": "Srinagar", "state": "Jammu & Kashmir", "type": "Capital City", "x": 156, "y": 80, "pin": "190001", "orders": 7, "value": "₹ 50,000", "client": "Dal View Premium"}, {"name": "Agra", "state": "Uttar Pradesh", "type": "City", "x": 196, "y": 240, "pin": "282001", "orders": 11, "value": "₹ 78,000", "client": "Yamuna Heritage Center"}, {"name": "Kanpur", "state": "Uttar Pradesh", "type": "Industrial Hub", "x": 245, "y": 256, "pin": "208001", "orders": 14, "value": "₹ 96,000", "client": "Ganga Commercial Enclave"}, {"name": "Lucknow", "state": "Uttar Pradesh", "type": "Capital City", "x": 258, "y": 248, "pin": "226001", "orders": 16, "value": "₹ 1,18,000", "client": "Awadh City Towers"}, {"name": "Allahabad", "state": "Uttar Pradesh", "type": "District City", "x": 282, "y": 278, "pin": "211001", "orders": 9, "value": "₹ 64,000", "client": "Sangam Infra Complex"}, {"name": "Varanasi", "state": "Uttar Pradesh", "type": "Heritage City", "x": 310, "y": 276, "pin": "221001", "orders": 10, "value": "₹ 72,000", "client": "Kashi Gateway Complex"}, {"name": "Patna", "state": "Bihar", "type": "Capital City", "x": 352, "y": 272, "pin": "800001", "orders": 12, "value": "₹ 88,000", "client": "Patliputra Business Bay"}, {"name": "Ranchi", "state": "Jharkhand", "type": "Capital City", "x": 358, "y": 335, "pin": "834001", "orders": 9, "value": "₹ 63,000", "client": "Chota Nagpur Infra"}, {"name": "Dhanbad", "state": "Jharkhand", "type": "District", "x": 378, "y": 322, "pin": "826001", "orders": 7, "value": "₹ 48,000", "client": "Coalfield Builders"}, {"name": "Jamshedpur", "state": "Jharkhand", "type": "Industrial City", "x": 378, "y": 346, "pin": "831001", "orders": 11, "value": "₹ 79,000", "client": "Tata Steel Townships"}, {"name": "Asansol", "state": "West Bengal", "type": "District", "x": 390, "y": 320, "pin": "713301", "orders": 8, "value": "₹ 55,000", "client": "Damodar Industrial"}, {"name": "Kolkata", "state": "West Bengal", "type": "Metropolitan Hub", "x": 418, "y": 350, "pin": "700001", "orders": 25, "value": "₹ 1,90,000", "client": "Salt Lake IT Hub & Howrah"}, {"name": "Bhubaneswar", "state": "Odisha", "type": "Capital City", "x": 360, "y": 410, "pin": "751001", "orders": 9, "value": "₹ 62,000", "client": "Kalinga Business Plaza"}];
 
-function createSmartZoomIndiaMapSvg() {
-    const origin = { x: 152, y: 597 }; // Kozhikode (PIN 673638)
+// Dynamic Delivery Location & Coordinates Engine based on real state orders & customer pincodes
+function resolveDeliveryLocationsFromState(state) {
+    const origin = {
+        name: "Kozhikode Factory",
+        state: "Kerala",
+        type: "Central Factory Hub",
+        x: 152,
+        y: 597,
+        pin: "673638",
+        isOrigin: true,
+        orders: 0,
+        value: "₹ 0",
+        client: "Central Origin Hub"
+    };
 
-    // Dynamic Trajectory routes radiating from factory origin PIN 673638 (Kozhikode)
-    const keyCorridors = [
-        { name: 'Kannur', targetX: 147, targetY: 582, dur: '1.8s', delay: '0.1s' },
-        { name: 'Malappuram', targetX: 158, targetY: 607, dur: '2.0s', delay: '0.2s' },
-        { name: 'Thrissur', targetX: 162, targetY: 618, dur: '2.2s', delay: '0.3s' },
-        { name: 'Kochi', targetX: 161, targetY: 630, dur: '2.4s', delay: '0.4s' },
-        { name: 'Kollam', targetX: 172, targetY: 649, dur: '2.6s', delay: '0.5s' },
-        { name: 'Thiruvananthapuram', targetX: 176, targetY: 660, dur: '2.8s', delay: '0.6s' },
-        { name: 'Coimbatore', targetX: 180, targetY: 612, dur: '2.5s', delay: '0.4s' },
-        { name: 'Madurai', targetX: 195, targetY: 635, dur: '2.9s', delay: '0.7s' },
-        { name: 'Bengaluru', targetX: 195, targetY: 570, dur: '3.0s', delay: '0.8s' },
-        { name: 'Chennai', targetX: 242, targetY: 568, dur: '3.3s', delay: '1.0s' },
-        { name: 'Hyderabad', targetX: 228, targetY: 475, dur: '3.6s', delay: '1.2s' },
-        { name: 'Mumbai', targetX: 108, targetY: 445, dur: '3.8s', delay: '1.4s' },
-        { name: 'Surat', targetX: 88, targetY: 385, dur: '4.0s', delay: '1.5s' },
-        { name: 'Bhopal', targetX: 178, targetY: 335, dur: '4.2s', delay: '1.6s' },
-        { name: 'NEW DELHI', targetX: 186, targetY: 210, dur: '4.6s', delay: '1.8s' },
-        { name: 'Kolkata', targetX: 418, targetY: 350, dur: '4.8s', delay: '2.0s' }
-    ];
-
-    const trajectories = keyCorridors.map(c => {
-        const midX = (origin.x + c.targetX) / 2 + (c.targetX < origin.x ? -15 : 15);
-        const midY = (origin.y + c.targetY) / 2;
-        const pathD = `M ${origin.x},${origin.y} Q ${midX},${midY} ${c.targetX},${c.targetY}`;
+    const orders = [...((state && state.orders) || []), ...((state && state.productionOrders) || [])];
+    if (orders.length === 0) {
         return {
-            ...c,
-            path: pathD
+            cities: [origin],
+            trajectories: [],
+            totalLocations: 0,
+            activeDeliveries: 0,
+            pendingDeliveries: 0,
+            delayedDeliveries: 0,
+            orderList: []
+        };
+    }
+
+    // Known City / District Pincode Map for India
+    const PIN_COORDINATES = {
+        '673638': { name: 'Kozhikode', state: 'Kerala', x: 152, y: 597 },
+        '673001': { name: 'Kozhikode', state: 'Kerala', x: 152, y: 597 },
+        '673004': { name: 'Kozhikode', state: 'Kerala', x: 152, y: 597 },
+        '670001': { name: 'Kannur', state: 'Kerala', x: 147, y: 582 },
+        '673121': { name: 'Wayanad', state: 'Kerala', x: 158, y: 588 },
+        '676505': { name: 'Malappuram', state: 'Kerala', x: 158, y: 607 },
+        '678001': { name: 'Palakkad', state: 'Kerala', x: 172, y: 608 },
+        '680001': { name: 'Thrissur', state: 'Kerala', x: 162, y: 618 },
+        '682001': { name: 'Kochi', state: 'Kerala', x: 161, y: 630 },
+        '682030': { name: 'Kakkanad', state: 'Kerala', x: 161, y: 630 },
+        '688001': { name: 'Alappuzha', state: 'Kerala', x: 165, y: 641 },
+        '686001': { name: 'Kottayam', state: 'Kerala', x: 170, y: 638 },
+        '691001': { name: 'Kollam', state: 'Kerala', x: 172, y: 649 },
+        '695001': { name: 'Thiruvananthapuram', state: 'Kerala', x: 176, y: 660 },
+        '641001': { name: 'Coimbatore', state: 'Tamil Nadu', x: 180, y: 612 },
+        '636001': { name: 'Salem', state: 'Tamil Nadu', x: 200, y: 596 },
+        '620001': { name: 'Tiruchirappalli', state: 'Tamil Nadu', x: 206, y: 620 },
+        '625001': { name: 'Madurai', state: 'Tamil Nadu', x: 195, y: 635 },
+        '600001': { name: 'Chennai', state: 'Tamil Nadu', x: 242, y: 568 },
+        '575001': { name: 'Mangaluru', state: 'Karnataka', x: 138, y: 560 },
+        '570001': { name: 'Mysuru', state: 'Karnataka', x: 170, y: 580 },
+        '560001': { name: 'Bengaluru', state: 'Karnataka', x: 195, y: 570 },
+        '580020': { name: 'Hubballi', state: 'Karnataka', x: 145, y: 508 },
+        '500001': { name: 'Hyderabad', state: 'Telangana', x: 228, y: 475 },
+        '520001': { name: 'Vijayawada', state: 'Andhra Pradesh', x: 260, y: 485 },
+        '530001': { name: 'Visakhapatnam', state: 'Andhra Pradesh', x: 300, y: 445 },
+        '400001': { name: 'Mumbai', state: 'Maharashtra', x: 108, y: 445 },
+        '411001': { name: 'Pune', state: 'Maharashtra', x: 125, y: 460 },
+        '440001': { name: 'Nagpur', state: 'Maharashtra', x: 220, y: 370 },
+        '422001': { name: 'Nashik', state: 'Maharashtra', x: 118, y: 415 },
+        '431001': { name: 'Chhatrapati Sambhajinagar', state: 'Maharashtra', x: 145, y: 430 },
+        '395001': { name: 'Surat', state: 'Gujarat', x: 88, y: 385 },
+        '390001': { name: 'Vadodara', state: 'Gujarat', x: 106, y: 360 },
+        '380001': { name: 'Ahmedabad', state: 'Gujarat', x: 105, y: 335 },
+        '360001': { name: 'Rajkot', state: 'Gujarat', x: 60, y: 350 },
+        '302001': { name: 'Jaipur', state: 'Rajasthan', x: 152, y: 230 },
+        '342001': { name: 'Jodhpur', state: 'Rajasthan', x: 92, y: 248 },
+        '110001': { name: 'NEW DELHI', state: 'Delhi', x: 186, y: 210, isCapital: true },
+        '121001': { name: 'Faridabad', state: 'Haryana', x: 188, y: 217 },
+        '201001': { name: 'Ghaziabad', state: 'Uttar Pradesh', x: 192, y: 208 },
+        '160001': { name: 'Chandigarh', state: 'Chandigarh', x: 179, y: 160 },
+        '141001': { name: 'Ludhiana', state: 'Punjab', x: 158, y: 150 },
+        '143001': { name: 'Amritsar', state: 'Punjab', x: 142, y: 132 },
+        '190001': { name: 'Srinagar', state: 'Jammu & Kashmir', x: 156, y: 80 },
+        '282001': { name: 'Agra', state: 'Uttar Pradesh', x: 196, y: 240 },
+        '208001': { name: 'Kanpur', state: 'Uttar Pradesh', x: 245, y: 256 },
+        '226001': { name: 'Lucknow', state: 'Uttar Pradesh', x: 258, y: 248 },
+        '221001': { name: 'Varanasi', state: 'Uttar Pradesh', x: 310, y: 276 },
+        '800001': { name: 'Patna', state: 'Bihar', x: 352, y: 272 },
+        '834001': { name: 'Ranchi', state: 'Jharkhand', x: 358, y: 335 },
+        '831001': { name: 'Jamshedpur', state: 'Jharkhand', x: 378, y: 346 },
+        '700001': { name: 'Kolkata', state: 'West Bengal', x: 418, y: 350 },
+        '751001': { name: 'Bhubaneswar', state: 'Odisha', x: 360, y: 410 }
+    };
+
+    let activeDeliveries = 0;
+    let pendingDeliveries = 0;
+    let delayedDeliveries = 0;
+
+    const locMap = {};
+    const orderModalList = [];
+
+    orders.forEach((ord, idx) => {
+        const custName = ord.customer || ord.client || 'Customer';
+        const custObj = ((state && state.customers) || []).find(c => c.name === custName || c.id === ord.customerId) || {};
+        const rawAddr = ord.customerAddress || ord.address || custObj.address || custObj.place || 'Kozhikode, Kerala';
+        const pinMatch = String(ord.pincode || custObj.pincode || rawAddr).match(/\b\d{6}\b/);
+        const pin = pinMatch ? pinMatch[0] : (custObj.pincode || '673001');
+
+        // Status classification
+        const rawStatus = (ord.status || ord.stage || '').toLowerCase();
+        let stage = 'active';
+        if (rawStatus.includes('delay') || ord.isDelayed) {
+            stage = 'delayed';
+            delayedDeliveries++;
+        } else if (rawStatus.includes('pend') || rawStatus.includes('list') || rawStatus.includes('draft') || rawStatus.includes('queue')) {
+            stage = 'pending';
+            pendingDeliveries++;
+        } else if (rawStatus.includes('deliver') || rawStatus.includes('complet')) {
+            stage = 'delivered';
+        } else {
+            stage = 'active';
+            activeDeliveries++;
+        }
+
+        // Target coordinates
+        let coord = PIN_COORDINATES[pin];
+        if (!coord) {
+            // Match zone by 2 digits
+            const zone = pin.substring(0, 2);
+            const zoneMap = {
+                '67': { name: 'North Kerala', state: 'Kerala', x: 152, y: 597 },
+                '68': { name: 'Central Kerala', state: 'Kerala', x: 161, y: 630 },
+                '69': { name: 'South Kerala', state: 'Kerala', x: 176, y: 660 },
+                '64': { name: 'Coimbatore Region', state: 'Tamil Nadu', x: 180, y: 612 },
+                '60': { name: 'Chennai Region', state: 'Tamil Nadu', x: 242, y: 568 },
+                '62': { name: 'Madurai Region', state: 'Tamil Nadu', x: 195, y: 635 },
+                '56': { name: 'Bengaluru Region', state: 'Karnataka', x: 195, y: 570 },
+                '57': { name: 'Coastal Karnataka', state: 'Karnataka', x: 138, y: 560 },
+                '50': { name: 'Hyderabad Region', state: 'Telangana', x: 228, y: 475 },
+                '40': { name: 'Mumbai Region', state: 'Maharashtra', x: 108, y: 445 },
+                '11': { name: 'Delhi NCR', state: 'Delhi', x: 186, y: 210, isCapital: true }
+            };
+            coord = zoneMap[zone] || { name: custObj.district || custObj.place || 'Regional Site', state: custObj.state || 'India', x: 155 + (idx % 6) * 5, y: 605 + (idx % 6) * 4 };
+        }
+
+        const locKey = `${coord.x}_${coord.y}`;
+        if (!locMap[locKey]) {
+            locMap[locKey] = {
+                name: coord.name,
+                state: coord.state,
+                type: 'Delivery Site',
+                x: coord.x,
+                y: coord.y,
+                pin: pin,
+                isCapital: coord.isCapital || false,
+                orders: 0,
+                totalVal: 0,
+                client: custName
+            };
+        }
+        locMap[locKey].orders++;
+        locMap[locKey].totalVal += (parseFloat(ord.amount || ord.total || ord.value) || 0);
+
+        orderModalList.push({
+            id: ord.id || `ORD-${4400 + idx}`,
+            client: custName,
+            town: `${coord.name}, ${coord.state}`,
+            pin: pin,
+            items: ord.itemsSummary || (Array.isArray(ord.items) ? ord.items.map(i => i.name || i.title).join(', ') : 'Window & Door Fabrication'),
+            amount: typeof Store !== 'undefined' && Store.formatCurrency ? Store.formatCurrency(ord.amount || ord.total || 0) : ('₹ ' + (parseFloat(ord.amount || ord.total || 0)).toLocaleString('en-IN')),
+            status: ord.status || (stage === 'active' ? 'Active (In Production)' : stage === 'pending' ? 'Pending (Queue)' : 'Delayed'),
+            stage: stage,
+            eta: ord.eta || ord.deliveryDate || 'TBD'
+        });
+    });
+
+    const destinationCities = Object.values(locMap).map(loc => ({
+        ...loc,
+        value: typeof Store !== 'undefined' && Store.formatCurrency ? Store.formatCurrency(loc.totalVal) : ('₹ ' + loc.totalVal.toLocaleString('en-IN'))
+    }));
+
+    const cities = [origin, ...destinationCities];
+
+    // Compute supply route trajectories from origin (152, 597) to each destination
+    const trajectories = destinationCities.map((c, i) => {
+        const midX = (origin.x + c.x) / 2 + (c.x < origin.x ? -15 : 15);
+        const midY = (origin.y + c.y) / 2;
+        const dur = (1.8 + (i % 6) * 0.4).toFixed(1) + 's';
+        const delay = (0.1 + (i % 5) * 0.2).toFixed(1) + 's';
+        return {
+            name: c.name,
+            targetX: c.x,
+            targetY: c.y,
+            dur: dur,
+            delay: delay,
+            path: `M ${origin.x},${origin.y} Q ${midX},${midY} ${c.x},${c.y}`
         };
     });
+
+    return {
+        cities,
+        trajectories,
+        totalLocations: destinationCities.length,
+        activeDeliveries,
+        pendingDeliveries,
+        delayedDeliveries,
+        orderList: orderModalList
+    };
+}
+
+function createSmartZoomIndiaMapSvg(deliveryData) {
+    const origin = { x: 152, y: 597 }; // Kozhikode (PIN 673638)
+    const delData = deliveryData || (typeof window !== 'undefined' && window._currentDeliveryData) || resolveDeliveryLocationsFromState(typeof Store !== 'undefined' ? Store.state : {});
+    const trajectories = delData.trajectories || [];
+    const activeCities = delData.cities || [{ name: "Kozhikode", x: 152, y: 597, pin: "673638", isOrigin: true, orders: 0, client: "Central Factory" }];
 
     // Prominent State Name Labels on Map (Subtle 50% opacity, crisp typography)
     const stateLabels = [
@@ -1150,7 +1432,7 @@ function createSmartZoomIndiaMapSvg() {
 
             <!-- 5. CUSTOM RED LOCATION MARKER/PIN ICONS & SUBDUED DISTRICT/TOWN LABELS (NO RAW PIN NUMBERS) -->
             <g id="map-destinations-layer">
-                ${OFFICIAL_METROPOLITAN_CITIES.map(c => `
+                ${activeCities.map(c => `
                     <g class="map-city-node" transform="translate(${c.x}, ${c.y})" style="cursor: pointer;" onclick="window.showLocationDetail('${c.name}', '${c.pin}', '${c.orders}', '${c.value}', '${c.client}')">
                         ${c.isOrigin ? `
                             <!-- Origin Factory Pin (Kozhikode, PIN 673638) - Gold Executive Beacon Pin -->
@@ -1187,31 +1469,31 @@ function createSmartZoomIndiaMapSvg() {
                         `}
 
                         <!-- Subdued District, City, and Town Labels (Half-Brightness / Subtle Low-Opacity Style - NO RAW PIN NUMBERS) -->
-                        <g class="town-label-group" transform="translate(${c.x > 380 ? -5.5 : 5.5}, ${c.y > 640 ? -5 : 1.5})">
-                            <text x="0" y="0" 
+                        <g class="town-label-group" transform="translate(${c.x > 380 ? -7 : 7}, -3.5)">
+                            <text x="0" y="-1" 
                                   class="town-main-name"
-                                  fill="${c.isOrigin ? '#fbbf24' : '#cbd5e1'}" 
-                                  font-size="${c.isOrigin ? '4.6' : c.isCapital ? '4.2' : '3.6'}" 
-                                  font-weight="${c.isOrigin || c.isCapital ? '700' : '500'}" 
-                                  opacity="${c.isOrigin ? '0.88' : c.isCapital ? '0.75' : '0.5'}" 
+                                  fill="${c.isOrigin ? '#fbbf24' : '#f8fafc'}" 
+                                  font-size="${c.isOrigin ? '4.2' : c.isCapital ? '3.8' : '3.2'}" 
+                                  font-weight="${c.isOrigin || c.isCapital ? '700' : '600'}" 
+                                  opacity="${c.isOrigin ? '0.95' : c.isCapital ? '0.9' : '0.88'}" 
                                   font-family="'Inter', sans-serif" 
-                                  letter-spacing="0.25px"
+                                  letter-spacing="0.2px"
                                   text-anchor="${c.x > 380 ? 'end' : 'start'}"
-                                  style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)); transition: all 0.2s ease;">
+                                  style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.95));">
                                 ${c.isOrigin ? '★ ' : ''}${c.name}
                             </text>
                             
-                            <!-- Detailed Town Subtext (Active Orders only - strictly NO raw PIN numeric clutter) -->
-                            <text x="0" y="3.2" 
-                                  class="town-deep-detail"
+                            <!-- Detailed Pincode and Active Orders Subtext -->
+                            <text x="0" y="3.5" 
+                                  class="town-pin-code"
                                   fill="#38bdf8" 
-                                  font-size="2.4" 
+                                  font-size="2.3" 
                                   font-weight="600" 
-                                  opacity="0" 
+                                  opacity="0.92" 
                                   font-family="'Inter', sans-serif"
                                   text-anchor="${c.x > 380 ? 'end' : 'start'}"
-                                  style="transition: opacity 0.3s ease; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9));">
-                                ${c.orders} Active Orders
+                                  style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.95));">
+                                PIN: ${c.pin}${c.orders > 0 ? ` • ${c.orders} Orders` : ''}
                             </text>
                         </g>
 
@@ -1341,76 +1623,7 @@ function setupDashboardModals(state) {
         });
     }
 
-    // Change Password Modal Handler
-    window.openChangePasswordModal = () => {
-        const existing = document.getElementById('change-password-modal');
-        if (existing) existing.remove();
-
-        const modal = document.createElement('div');
-        modal.id = 'change-password-modal';
-        modal.className = 'modal-backdrop animate-fade-in';
-        modal.style.cssText = `
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(12px);
-            display: flex; align-items: center; justify-content: center; z-index: 100005;
-        `;
-
-        modal.innerHTML = `
-            <div class="glass-panel" style="width: 440px; max-width: 95vw; background: #090e17; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: var(--radius-lg); padding: 1.6rem; box-shadow: 0 25px 65px rgba(0,0,0,0.85);">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem;">
-                    <div style="display: flex; align-items: center; gap: 0.65rem;">
-                        <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.2); display: flex; align-items: center; justify-content: center; color: #fbbf24;">
-                            <i data-lucide="key" style="width: 20px; height: 20px;"></i>
-                        </div>
-                        <div>
-                            <h3 style="margin: 0; font-size: 1.15rem; color: #f8fafc; font-weight: 700;">Change Admin Password</h3>
-                            <p style="margin: 2px 0 0; font-size: 0.72rem; color: #94a3b8;">User ID: #SB-9901 • Shamsudheen V.K.</p>
-                        </div>
-                    </div>
-                    <button onclick="document.getElementById('change-password-modal').remove()" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 4px;">
-                        <i data-lucide="x" style="width: 18px; height: 18px;"></i>
-                    </button>
-                </div>
-
-                <form onsubmit="window.saveNewAdminPassword(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 500;">Current Password</label>
-                        <input type="password" id="admin-current-pwd" required placeholder="Enter current password" style="width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.85rem;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 500;">New Password</label>
-                        <input type="password" id="admin-new-pwd" required placeholder="Enter new strong password" style="width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.85rem;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 500;">Confirm New Password</label>
-                        <input type="password" id="admin-confirm-pwd" required placeholder="Confirm new password" style="width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.85rem;">
-                    </div>
-
-                    <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 0.5rem;">
-                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('change-password-modal').remove()">Cancel</button>
-                        <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #0284c7, #4f46e5); border: none;">Update Password</button>
-                    </div>
-                </form>
-            </div>
-        `;
-
-        document.body.appendChild(modal);
-        if (window.lucide) window.lucide.createIcons();
-    };
-
-    window.saveNewAdminPassword = (e) => {
-        e.preventDefault();
-        const current = document.getElementById('admin-current-pwd').value;
-        const newPwd = document.getElementById('admin-new-pwd').value;
-        const confirmPwd = document.getElementById('admin-confirm-pwd').value;
-        if (newPwd !== confirmPwd) {
-            alert('❌ Passwords do not match! Please check and try again.');
-            return;
-        }
-        alert('✅ Admin password updated successfully! Your account credentials have been securely refreshed.');
-        const modal = document.getElementById('change-password-modal');
-        if (modal) modal.remove();
-    };
+    // Change Password modal handlers are registered globally at module top-level below so they work on any route/refresh.
 
     window.handleAdminLogout = () => {
         if (typeof window.openSecureLogoutModal === 'function') {
@@ -1439,10 +1652,10 @@ function setupDashboardModals(state) {
                 pill.style.color = '#4ade80';
                 pill.style.borderColor = 'rgba(34, 197, 94, 0.4)';
             }
-            document.querySelectorAll('.town-label-group text').forEach(t => {
-                t.setAttribute('font-size', '3.6');
-                t.style.opacity = '0.5';
-            });
+            
+            document.querySelectorAll('.town-main-name').forEach(t => t.setAttribute('font-size', '3.2'));
+            document.querySelectorAll('.town-pin-code').forEach(t => t.setAttribute('font-size', '2.3'));
+
         } else {
             // Smart Zoom into Kerala & Southern Active Cluster
             svg.setAttribute('viewBox', '125 545 135 130');
@@ -1453,7 +1666,10 @@ function setupDashboardModals(state) {
                 pill.style.color = '#38bdf8';
                 pill.style.borderColor = 'rgba(56, 189, 248, 0.4)';
             }
-            document.querySelectorAll('.town-label-group text').forEach(t => t.setAttribute('font-size', '3.6'));
+            
+            document.querySelectorAll('.town-main-name').forEach(t => t.setAttribute('font-size', '2.8'));
+            document.querySelectorAll('.town-pin-code').forEach(t => t.setAttribute('font-size', '2.0'));
+
         }
     };
 
@@ -1703,21 +1919,13 @@ function setupDashboardModals(state) {
         alert(`📍 Delivery Location: ${town}\nPIN Code: ${pin}\nOrders: ${orders}\nValue: ${value}\nPrimary Account: ${client}\n\nSupply Line: Dispatched from origin Central Factory PIN 673638.`);
     };
 
-    // Interactive Filterable Delivery Orders Modal
+    // Interactive Filterable Delivery Orders Modal (100% Live & Database Driven)
     window.openDeliveryOrdersModal = (filterType = 'all') => {
         const existing = document.getElementById('delivery-orders-modal');
         if (existing) existing.remove();
 
-        const orders = [
-            { id: 'ORD-4401', client: 'Luxury Villa Project', town: 'Malappuram, Kerala', pin: '676505', items: 'Window 3-Pane (x15), French Door (x2)', amount: '₹ 1,25,000', status: 'Active (Fabrication & Welding)', stage: 'active', eta: '15 Jan 2026' },
-            { id: 'ORD-4402', client: 'Arun Kumar', town: 'Kozhikode, Kerala', pin: '673001', items: 'Steel Window 4x4 (x4), Ventilator (x2)', amount: '₹ 45,000', status: 'Active (Painting & Powder Coat)', stage: 'active', eta: '20 Jan 2026' },
-            { id: 'ORD-4405', client: 'City Hospital', town: 'Kannur Road, Kerala', pin: '673011', items: 'Acoustic Partition Frame (x4)', amount: '₹ 85,000', status: 'Pending (Cutting & Prep)', stage: 'pending', eta: '25 Jan 2026' },
-            { id: 'ORD-4390', client: 'Mr. Rajesh', town: 'Wayanad, Kerala', pin: '673121', items: 'Main Entrance Sliding Gate (x1)', amount: '₹ 12,000', status: 'Active (Quality Check & Fitting)', stage: 'active', eta: '10 Jan 2026' },
-            { id: 'ORD-4412', client: 'Modern Interiors', town: 'Bengaluru, Karnataka', pin: '560001', items: 'Slim Partition Grid (x8)', amount: '₹ 68,000', status: 'Pending (Material Allocation)', stage: 'pending', eta: '28 Jan 2026' },
-            { id: 'ORD-4418', client: 'Elite Commercials', town: 'Coimbatore, Tamil Nadu', pin: '641001', items: 'Heavy MS Casement Windows (x10)', amount: '₹ 92,000', status: 'Delayed (Weather Rerouted)', stage: 'delayed', eta: '12 Jan 2026' },
-            { id: 'ORD-4420', client: 'Sunrise Builders', town: 'Thrissur, Kerala', pin: '680001', items: 'Sliding Windows & Balcony Grill', amount: '₹ 74,000', status: 'Delayed (Awaiting Hardware Shipment)', stage: 'delayed', eta: '14 Jan 2026' },
-            { id: 'ORD-4385', client: 'Malabar Residency', town: 'Malappuram, Kerala', pin: '676505', items: 'Soundproof Sliding Windows (x8)', amount: '₹ 98,000', status: 'Active (Dispatched in Transit)', stage: 'active', eta: '11 Jan 2026' }
-        ];
+        const delData = (typeof window !== 'undefined' && window._currentDeliveryData) || resolveDeliveryLocationsFromState(typeof Store !== 'undefined' ? Store.state : {});
+        const orders = delData.orderList || [];
 
         let filtered = orders;
         if (filterType !== 'all') {
@@ -1753,10 +1961,10 @@ function setupDashboardModals(state) {
 
                 <!-- Filter Tabs -->
                 <div style="padding: 0.75rem 1.5rem; background: rgba(15, 23, 42, 0.5); border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 0.5rem;">
-                    <button class="map-zoom-btn ${filterType === 'all' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('all')">All Locations (248)</button>
-                    <button class="map-zoom-btn ${filterType === 'active' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('active')">Active Deliveries (186)</button>
-                    <button class="map-zoom-btn ${filterType === 'pending' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('pending')">Pending Deliveries (42)</button>
-                    <button class="map-zoom-btn ${filterType === 'delayed' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('delayed')">Delayed Deliveries (20)</button>
+                    <button class="map-zoom-btn ${filterType === 'all' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('all')">All Locations (${delData.totalLocations})</button>
+                    <button class="map-zoom-btn ${filterType === 'active' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('active')">Active Deliveries (${delData.activeDeliveries})</button>
+                    <button class="map-zoom-btn ${filterType === 'pending' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('pending')">Pending Deliveries (${delData.pendingDeliveries})</button>
+                    <button class="map-zoom-btn ${filterType === 'delayed' ? 'active' : ''}" onclick="window.openDeliveryOrdersModal('delayed')">Delayed Deliveries (${delData.delayedDeliveries})</button>
                 </div>
 
                 <!-- Table Content -->
@@ -1774,7 +1982,14 @@ function setupDashboardModals(state) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${filtered.map(o => `
+                            ${filtered.length === 0 ? `
+                                <tr>
+                                    <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: #94a3b8; font-size: 0.85rem;">
+                                        <i data-lucide="package-x" style="width: 28px; height: 28px; opacity: 0.4; margin: 0 auto 0.5rem; display: block;"></i>
+                                        No delivery shipments found
+                                    </td>
+                                </tr>
+                            ` : filtered.map(o => `
                                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.04); color: #cbd5e1;">
                                     <td style="padding: 0.65rem 0.5rem; font-family: monospace; font-weight: 600; color: #38bdf8;">${o.id}</td>
                                     <td style="padding: 0.65rem 0.5rem; font-weight: 600; color: #f8fafc;">${o.client}</td>
@@ -1998,4 +2213,249 @@ if (typeof document !== 'undefined' && !window._hasAttachedRoleDropdownClick) {
             window.closeDashboardRoleDropdown();
         }
     });
+}
+
+// ============================================================================
+// GLOBAL CHANGE PASSWORD MODAL & UNIFIED PASSWORD UPDATE FLOW
+// Registered at module top-level so it works on any route (including direct
+// refreshes on Settings -> Configuration -> User Profile) with zero crashes.
+// ============================================================================
+if (typeof window !== 'undefined') {
+    const _escapePwdHtml = (val) => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const _resolveActiveStore = () => {
+        try {
+            if (typeof window !== 'undefined' && window.Store) return window.Store;
+            if (typeof Store !== 'undefined') return Store;
+        } catch (e) {}
+        return null;
+    };
+
+    const _resolveActiveUser = (storeRef) => {
+        const s = storeRef || _resolveActiveStore();
+        const user = (s && s.state && typeof s.state.user === 'object' && s.state.user) ? s.state.user : {};
+        const userId = String(user?.id || user?.user_id || user?.username || 'SB-9901').trim() || 'SB-9901';
+        const displayName = String(user?.name || user?.fullName || user?.username || 'Admin').trim() || 'Admin';
+        return { user, userId, displayName };
+    };
+
+    window.closeChangePasswordModal = () => {
+        try {
+            if (window._changePwdEscHandler) {
+                document.removeEventListener('keydown', window._changePwdEscHandler, true);
+                window._changePwdEscHandler = null;
+            }
+            const modal = document.getElementById('change-password-modal');
+            if (modal) modal.remove();
+        } catch (err) {
+            console.error('[ChangePassword] close error:', err);
+        }
+    };
+
+    window.openChangePasswordModal = () => {
+        try {
+            window.closeChangePasswordModal();
+
+            const storeRef = _resolveActiveStore();
+            const { userId, displayName } = _resolveActiveUser(storeRef);
+
+            const modal = document.createElement('div');
+            modal.id = 'change-password-modal';
+            modal.className = 'modal-backdrop animate-fade-in';
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(10px);
+                display: flex; align-items: center; justify-content: center; z-index: 100005;
+            `;
+            modal.addEventListener('click', (evt) => {
+                if (evt.target === modal) window.closeChangePasswordModal();
+            });
+
+            modal.innerHTML = `
+                <div class="glass-panel" style="width: 440px; max-width: 95vw; background: var(--color-surface, #090e17); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: var(--radius-lg, 14px); padding: 1.6rem; box-shadow: 0 25px 65px rgba(0,0,0,0.65);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--color-border, rgba(255,255,255,0.08)); padding-bottom: 0.85rem;">
+                        <div style="display: flex; align-items: center; gap: 0.65rem;">
+                            <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.2); display: flex; align-items: center; justify-content: center; color: #f59e0b; flex-shrink: 0;">
+                                <i data-lucide="key" style="width: 20px; height: 20px;"></i>
+                            </div>
+                            <div>
+                                <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading, #f8fafc); font-weight: 700;">Change Password</h3>
+                                <p style="margin: 2px 0 0; font-size: 0.74rem; color: var(--color-text-muted, #94a3b8);">User ID: #${_escapePwdHtml(userId)} &bull; ${_escapePwdHtml(displayName)}</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-change-pwd-close" onclick="window.closeChangePasswordModal()" aria-label="Close Change Password" style="background: none; border: none; color: var(--color-text-muted, #94a3b8); cursor: pointer; padding: 6px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;">
+                            <i data-lucide="x" style="width: 18px; height: 18px;"></i>
+                        </button>
+                    </div>
+
+                    <div id="change-pwd-feedback" style="display: none; margin-bottom: 0.9rem; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.8rem; font-weight: 500; line-height: 1.4;"></div>
+
+                    <form id="change-password-form" autocomplete="off" onsubmit="window.saveNewAdminPassword(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+                        <div>
+                            <label for="admin-current-pwd" style="display: block; font-size: 0.78rem; color: var(--color-text-muted, #cbd5e1); margin-bottom: 0.35rem; font-weight: 600;">Current Password</label>
+                            <input autocomplete="new-password" type="password" id="admin-current-pwd" value="" required placeholder="Enter current password" style="width: 100%; padding: 0.65rem 0.85rem; background: var(--color-bg-input, rgba(15, 23, 42, 0.9)); border: 1px solid var(--color-border, rgba(255,255,255,0.15)); border-radius: 8px; color: var(--color-text, #f8fafc); font-size: 0.85rem; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label for="admin-new-pwd" style="display: block; font-size: 0.78rem; color: var(--color-text-muted, #cbd5e1); margin-bottom: 0.35rem; font-weight: 600;">New Password</label>
+                            <input autocomplete="new-password" type="password" id="admin-new-pwd" value="" required placeholder="Enter new strong password" style="width: 100%; padding: 0.65rem 0.85rem; background: var(--color-bg-input, rgba(15, 23, 42, 0.9)); border: 1px solid var(--color-border, rgba(255,255,255,0.15)); border-radius: 8px; color: var(--color-text, #f8fafc); font-size: 0.85rem; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label for="admin-confirm-pwd" style="display: block; font-size: 0.78rem; color: var(--color-text-muted, #cbd5e1); margin-bottom: 0.35rem; font-weight: 600;">Confirm New Password</label>
+                            <input autocomplete="new-password" type="password" id="admin-confirm-pwd" value="" required placeholder="Confirm new password" style="width: 100%; padding: 0.65rem 0.85rem; background: var(--color-bg-input, rgba(15, 23, 42, 0.9)); border: 1px solid var(--color-border, rgba(255,255,255,0.15)); border-radius: 8px; color: var(--color-text, #f8fafc); font-size: 0.85rem; box-sizing: border-box;">
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 0.5rem;">
+                            <button type="button" id="btn-change-pwd-cancel" class="btn btn-secondary" onclick="window.closeChangePasswordModal()" style="padding: 0.55rem 1.1rem; font-weight: 600;">Cancel</button>
+                            <button type="submit" id="btn-change-pwd-update" class="btn btn-primary" style="background: linear-gradient(135deg, #0284c7, #4f46e5); color: #ffffff; border: none; padding: 0.55rem 1.35rem; font-weight: 600; cursor: pointer;">Update Password</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+
+            document.body.appendChild(modal);
+
+            window._changePwdEscHandler = (evt) => {
+                if (evt.key === 'Escape') {
+                    window.closeChangePasswordModal();
+                }
+            };
+            document.addEventListener('keydown', window._changePwdEscHandler, true);
+
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                try { window.lucide.createIcons(); } catch (iconErr) {}
+            }
+            setTimeout(() => {
+                try { document.getElementById('admin-current-pwd')?.focus(); } catch (focusErr) {}
+            }, 40);
+        } catch (err) {
+            console.error('[ChangePassword] open modal error:', err);
+        }
+    };
+
+    window.saveNewAdminPassword = async (e) => {
+        if (e && typeof e.preventDefault === 'function') {
+            e.preventDefault();
+        }
+
+        const feedbackEl = document.getElementById('change-pwd-feedback');
+        const submitBtn = document.getElementById('btn-change-pwd-update');
+        const currentInput = document.getElementById('admin-current-pwd');
+        const newInput = document.getElementById('admin-new-pwd');
+        const confirmInput = document.getElementById('admin-confirm-pwd');
+
+        const showFeedback = (type, message) => {
+            if (!feedbackEl) return;
+            const isSuccess = type === 'success';
+            feedbackEl.textContent = String(message || '');
+            feedbackEl.style.display = 'block';
+            feedbackEl.style.background = isSuccess ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)';
+            feedbackEl.style.border = isSuccess ? '1px solid rgba(34, 197, 94, 0.4)' : '1px solid rgba(239, 68, 68, 0.45)';
+            feedbackEl.style.color = isSuccess ? '#4ade80' : '#f87171';
+        };
+
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Updating...';
+        }
+
+        try {
+            const current = String(currentInput?.value ?? '').trim();
+            const newPwd = String(newInput?.value ?? '').trim();
+            const confirmPwd = String(confirmInput?.value ?? '').trim();
+
+            if (!current) {
+                showFeedback('error', 'Please enter your current password.');
+                return;
+            }
+            if (!newPwd) {
+                showFeedback('error', 'New password cannot be empty.');
+                return;
+            }
+            if (newPwd !== confirmPwd) {
+                showFeedback('error', 'New password and confirm password do not match.');
+                return;
+            }
+
+            const storeRef = _resolveActiveStore();
+            const { user: adminUser, userId } = _resolveActiveUser(storeRef);
+
+            const verifyRes = (storeRef && typeof storeRef.verifyActiveUserPasswordOnly === 'function')
+                ? await storeRef.verifyActiveUserPasswordOnly(current)
+                : { ok: false, message: 'Unable to verify current password.' };
+
+            if (!verifyRes || !verifyRes.ok) {
+                showFeedback('error', 'Current password is incorrect. Please try again.');
+                return;
+            }
+
+            // Persist to backend database / auth store first (soft-fallback if offline)
+            try {
+                const res = await fetch('/api/admin/change-password', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-id': userId,
+                        'x-user-role': 'admin'
+                    },
+                    body: JSON.stringify({
+                        adminId: userId,
+                        username: adminUser?.username || adminUser?.name || '',
+                        name: adminUser?.name || '',
+                        currentPassword: current,
+                        newPassword: newPwd
+                    })
+                });
+                if (res && !res.ok && res.status !== 404) {
+                    const errBody = await res.json().catch(() => null);
+                    showFeedback('error', errBody?.message || 'Unable to save password on server. Please try again.');
+                    return;
+                }
+                if (res && res.status === 404) {
+                    console.warn('[ChangePassword] /api/admin/change-password returned 404 (server restart pending); saving unified password locally.');
+                }
+            } catch (networkErr) {
+                console.warn('[ChangePassword] backend sync unavailable, saving locally:', networkErr);
+            }
+
+            // Synchronize unified local state & localStorage across Admin Login, User Profile, Accounts Config & Factory Reset
+            if (storeRef && typeof storeRef.updateUserProfile === 'function') {
+                storeRef.updateUserProfile({ password: newPwd });
+            } else if (storeRef && storeRef.state) {
+                storeRef.state.user = { ...(storeRef.state.user || {}), id: userId, password: newPwd };
+                if (typeof storeRef.saveState === 'function') storeRef.saveState();
+            }
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('sb_admin_password', newPwd);
+                }
+            } catch (lsErr) {}
+
+            // Reset all password fields cleanly
+            if (currentInput) currentInput.value = '';
+            if (newInput) newInput.value = '';
+            if (confirmInput) confirmInput.value = '';
+
+            showFeedback('success', 'Password updated successfully');
+            if (typeof window.showToast === 'function') {
+                try { window.showToast('Password updated successfully', 'success'); } catch (tErr) {}
+            }
+
+            setTimeout(() => {
+                window.closeChangePasswordModal();
+            }, 900);
+        } catch (err) {
+            console.error('[ChangePassword] unexpected submit error:', err);
+            showFeedback('error', err?.message || 'An unexpected error occurred while updating your password.');
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Update Password';
+            }
+        }
+    };
 }

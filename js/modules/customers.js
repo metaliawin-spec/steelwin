@@ -41,15 +41,21 @@ export function renderCustomers(state) {
     container.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
             <div>
-                <h1 style="font-size: 1.85rem; font-weight: 700; color: var(--color-text-heading); margin: 0; line-height: 1.2;">Client Management</h1>
-                <p style="color: var(--color-text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">Manage customer accounts, geo-locations, production milestones, and financial ledgers.</p>
+                ${typeof window !== "undefined" && window.renderCompactBackButton ? window.renderCompactBackButton("dashboard") : ""}
+<div>
+    <h1 style="font-size: 1.85rem; font-weight: 700; color: var(--color-text-heading); margin: 0; line-height: 1.2; display: flex; align-items: center; gap: 0.65rem;">
+        <i data-lucide="user-check" class="module-title-icon" style="width: 26px; height: 26px; color: var(--color-primary);"></i>
+        Customers
+    </h1>
+    <p style="color: var(--color-text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">Manage Customer Accounts</p>
+</div>
             </div>
             <button class="btn btn-primary" onclick="window.openAddCustomerModal()" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1.25rem; font-weight: 600; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">
                 <i data-lucide="user-plus" style="width: 17px; height: 17px;"></i> Add Customer
             </button>
         </div>
 
-        <div class="glass-panel" style="overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--glass-border);">
+        <div class="glass-panel" style="overflow: visible; border-radius: var(--radius-lg); border: 1px solid var(--glass-border);">
             <table style="width: 100%; border-collapse: separate; border-spacing: 0;">
                 <thead class="sticky-table-header" style="position: sticky; top: 0; z-index: 20; background: var(--table-sticky-header-bg); border-bottom: 1px solid var(--glass-border);">
                     <tr>
@@ -99,13 +105,32 @@ export function renderCustomers(state) {
                             <td style="padding: 1rem; text-align: right; font-weight: 700; color: var(--color-success); font-size: 0.95rem; border-bottom: 1px solid var(--glass-border-subtle);">
                                 ₹ ${Number(c.advanceBalance || 0).toLocaleString('en-IN')}
                             </td>
-                            <td style="padding: 1rem 1.25rem; text-align: center; border-bottom: 1px solid var(--glass-border-subtle);">
-                                <button class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 0.35rem;" onclick="event.stopPropagation(); window.viewCustomer('${c.id}')">
-                                    View Profile <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
-                                </button>
+                            <td style="padding: 0.75rem 1.25rem; text-align: center; border-bottom: 1px solid var(--glass-border-subtle); position: relative;" onclick="event.stopPropagation()">
+                                <div class="dropdown" style="display: inline-block; position: relative;">
+                                    <button type="button" class="btn btn-secondary cust-action-dots-btn" onclick="event.stopPropagation(); window.toggleCustomerRowMenu('${c.id}', event)" style="padding: 0.3rem 0.55rem; min-width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 700; line-height: 1;" title="Actions" aria-label="Customer Actions">
+                                        ⋮
+                                    </button>
+                                    <div id="cust-row-menu-${c.id}" class="action-container action-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 100050; min-width: 165px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border); text-align: left;">
+                                        <button type="button" onclick="event.stopPropagation(); window.openAddCustomerPaymentModal('${c.id}'); window.closeAllCustomerRowMenus();" class="action-menu-item cust-menu-action">
+                                            <i data-lucide="wallet" style="width: 14px; height: 14px; color: #10b981;"></i> Add Payment
+                                        </button>
+                                        <button type="button" onclick="event.stopPropagation(); window.openEditCustomerModal('${c.id}'); window.closeAllCustomerRowMenus();" class="action-menu-item cust-menu-action">
+                                            <i data-lucide="edit-3" style="width: 14px; height: 14px; color: #f59e0b;"></i> Edit
+                                        </button>
+                                        <button type="button" onclick="event.stopPropagation(); window.deleteCustomerPrompt('${c.id}'); window.closeAllCustomerRowMenus();" class="action-menu-item cust-menu-action action-danger">
+                                            <i data-lucide="trash-2" style="width: 14px; height: 14px; color: #ef4444;"></i> Delete
+                                        </button>
+                                    </div>
+                                </div>
                             </td>
                         </tr>
-                    `).join('')}
+                    `).join('') || `
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: var(--color-text-muted); font-size: 0.9rem;">
+                                No customers recorded yet. Click "Add Customer" to create a new account.
+                            </td>
+                        </tr>
+                    `}
                 </tbody>
             </table>
         </div>
@@ -134,6 +159,9 @@ window.viewCustomer = (idOrName) => {
     store.state.isAddingCustomer = false;
     customerActiveTab = 'all';
     timelineFilter = 'all';
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('customers', store.state.selectedCustomer ? { id: store.state.selectedCustomer } : {});
+    }
     store.notify();
 };
 
@@ -145,6 +173,9 @@ window.backToCustomers = () => {
     store.state.currentView = 'customers';
     store.state.selectedCustomer = null;
     store.state.isAddingCustomer = false;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('customers', {});
+    }
     store.notify();
 };
 
@@ -253,7 +284,7 @@ export function renderAddCustomerFullScreen(state) {
                         Add New Customer
                     </h1>
                     <p style="margin: 3px 0 0; font-size: 0.85rem; color: var(--color-text-muted);">
-                        Create a dedicated customer profile with postal auto-fetch and financial setup.
+                        Create a dedicated customer profile with postal auto-fetch.
                     </p>
                 </div>
             </div>
@@ -269,7 +300,7 @@ export function renderAddCustomerFullScreen(state) {
         </div>
 
         <!-- Full-Screen Structured Form Layout -->
-        <form id="full-screen-customer-form" onsubmit="window.saveNewCustomer(event)" style="display: flex; flex-direction: column; gap: 1.5rem;">
+        <form autocomplete="off" id="full-screen-customer-form" onsubmit="window.saveNewCustomer(event)" style="display: flex; flex-direction: column; gap: 1.5rem;">
             
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                 
@@ -299,7 +330,7 @@ export function renderAddCustomerFullScreen(state) {
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
                                     Full Name / Company Name <span style="color: var(--color-danger);">*</span>
                                 </label>
-                                <input type="text" id="cust-name" required placeholder="e.g. Green Valley Residency / Dr. Arun Kumar" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                                <input autocomplete="new-password" type="text" id="cust-name" required placeholder="e.g. Green Valley Residency / Dr. Arun Kumar" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                             `}
                             <div id="cust-duplicate-alert" style="display: none; margin-top: 0.5rem; padding: 7px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.4); font-size: 0.8rem; color: #fbbf24; align-items: center; gap: 8px;"></div>
                         </div>
@@ -309,7 +340,7 @@ export function renderAddCustomerFullScreen(state) {
                             <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
                                 Mobile Phone Number <span style="color: var(--color-danger);">*</span>
                             </label>
-                            <input type="tel" id="cust-phone" required placeholder="e.g. 9846112233" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                            <input autocomplete="new-password" type="tel" id="cust-phone" required placeholder="98436543210" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                         </div>
 
                         <!-- Email Address -->
@@ -317,7 +348,7 @@ export function renderAddCustomerFullScreen(state) {
                             <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
                                 Email Address
                             </label>
-                            <input type="email" id="cust-email" placeholder="e.g. client@project.com" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                            <input autocomplete="new-password" type="email" id="cust-email" placeholder="e.g. client@project.com" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                         </div>
 
                         <!-- Customer Category / Type -->
@@ -326,11 +357,9 @@ export function renderAddCustomerFullScreen(state) {
                                 Customer Type / Segment
                             </label>
                             <select id="cust-category" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
-                                <option value="Individual Residential">Individual Residential (Villa / Homeowner)</option>
-                                <option value="Commercial Developer">Commercial Developer / Builder</option>
-                                <option value="Architect & Consultant">Architect / Interior Consultant</option>
-                                <option value="Institutional / Hospital">Institutional / Healthcare / Hospital</option>
-                                <option value="Contractor">Fabrication Subcontractor</option>
+                                <option value="Customer">Customer</option>
+                                <option value="Engineers & Architects">Engineers & Architects</option>
+                                <option value="Contractors">Contractors</option>
                             </select>
                         </div>
                     </div>
@@ -345,103 +374,67 @@ export function renderAddCustomerFullScreen(state) {
                             </div>
                             <div>
                                 <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 600;">Geographic & Postal Location</h3>
-                                <p style="margin: 2px 0 0; font-size: 0.74rem; color: var(--color-text-muted);">Automated postal lookup via PIN code</p>
+                                <p style="margin: 2px 0 0; font-size: 0.74rem; color: var(--color-text-muted);">Site address & postal lookup</p>
                             </div>
                         </div>
 
-                        <!-- Live Auto-fetch Badge -->
                         <span id="pincode-fetch-badge" style="font-size: 0.72rem; padding: 3px 9px; border-radius: 9999px; background: var(--color-primary-subtle); color: var(--color-primary); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-primary-border);">
-                            <i data-lucide="zap" style="width: 12px; height: 12px;"></i> API Auto-Fill Active
+                            <i data-lucide="zap" style="width: 12px; height: 12px;"></i> Postal Auto-Fill Active
                         </span>
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 1.15rem;">
-                        <!-- PIN Code Input (With instant auto-fetch listener) -->
-                        <div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-                                <label style="font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading);">
-                                    PIN Code <span style="color: var(--color-danger);">*</span>
-                                </label>
-                                <span style="font-size: 0.72rem; color: var(--color-text-muted);">Enter 6-digit PIN code (e.g. 673638, 682030)</span>
-                            </div>
-                            <div style="position: relative;">
-                                <input type="text" id="cust-pincode" maxlength="6" required placeholder="e.g. 673638" oninput="window.handlePincodeAutoFetch(this.value)" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 1rem; font-weight: 700; letter-spacing: 2px; font-family: monospace; background: var(--input-bg); border: 1px solid var(--color-primary-border); border-radius: var(--radius-md); color: var(--color-primary);">
-                                <span id="pincode-spinner" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: var(--color-success); display: none;">
-                                    ✓ Auto-fetched
-                                </span>
-                            </div>
-                            <div id="pincode-status-text" style="font-size: 0.72rem; color: var(--color-text-muted); margin-top: 4px;">
-                                Auto-populates District and State automatically upon 6 digits.
-                            </div>
-                        </div>
-
-                        <!-- Place / Location (Required) -->
+                        <!-- TOP: Details & Site Address / Landmark -->
                         <div>
                             <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
-                                Place / Location <span style="color: var(--color-danger);">*</span>
+                                Details & Site Address / Landmark
                             </label>
-                            <input type="text" id="cust-place" required placeholder="e.g. Kozhikode Malabar / Kakkanad" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                            <textarea autocomplete="new-password" id="cust-address" class="glass-input" style="width: 100%; height: 55px; padding: 0.6rem 0.85rem; font-size: 0.85rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color); resize: none;" placeholder="House/Plot No., Street, Building Name, Landmark..."></textarea>
                         </div>
 
-                        <!-- 2-Column: District & State (Auto-populated by PIN Code) -->
+                        <!-- 2 Columns: Left = Place & Location (top manual, bottom auto-fetched), Right = Pincode -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                            <!-- District (Required) -->
+                            <!-- Left: Place & Location -->
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
+                                    Place & Location <span style="color: var(--color-danger);">*</span>
+                                </label>
+                                <input autocomplete="new-password" type="text" id="cust-place" required placeholder="e.g. Kozhikode Malabar / Kakkanad" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                                <input autocomplete="new-password" type="text" id="cust-postal-location" readonly placeholder="Auto-fetched postal location..." style="width: 100%; margin-top: 5px; padding: 0.45rem 0.75rem; font-size: 0.78rem; background: rgba(255,255,255,0.04); border: 1px dashed var(--glass-border); border-radius: var(--radius-md); color: var(--color-text-muted);">
+                            </div>
+
+                            <!-- Right: Pincode (Compact box, no helper text) -->
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
+                                    Pincode <span style="color: var(--color-danger);">*</span>
+                                </label>
+                                <div style="position: relative;">
+                                    <input autocomplete="new-password" type="text" id="cust-pincode" maxlength="6" required placeholder="6-digit PIN" oninput="window.handlePincodeAutoFetch(this.value)" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; font-family: monospace; background: var(--input-bg); border: 1px solid var(--color-primary-border); border-radius: var(--radius-md); color: var(--color-primary);">
+                                    <span id="pincode-spinner" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: var(--color-success); display: none;">
+                                        ✓ Fetched
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2-Column: District & State -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                             <div>
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
                                     District <span style="color: var(--color-danger);">*</span>
                                 </label>
-                                <input type="text" id="cust-district" required placeholder="e.g. Kozhikode" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                                <input autocomplete="new-password" type="text" id="cust-district" required placeholder="e.g. Kozhikode" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                             </div>
-
-                            <!-- State / Region -->
                             <div>
                                 <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
-                                    State / Category <span style="color: var(--color-danger);">*</span>
+                                    State <span style="color: var(--color-danger);">*</span>
                                 </label>
-                                <input type="text" id="cust-state" required value="Kerala" placeholder="e.g. Kerala" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.9rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
+                                <input autocomplete="new-password" type="text" id="cust-state" required value="Kerala" placeholder="e.g. Kerala" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color);">
                             </div>
                         </div>
-
-                        <!-- Complete Address / Landmark -->
-                        <div>
-                            <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
-                                Detailed Site Address / Landmark
-                            </label>
-                            <textarea id="cust-address" class="glass-input" style="width: 100%; height: 60px; padding: 0.6rem 0.85rem; font-size: 0.85rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color); resize: none;" placeholder="House/Plot No., Street, Building Name..."></textarea>
-                        </div>
                     </div>
                 </div>
 
-            </div>
-
-            <!-- CARD 3: Financial Balances & Project Specifications -->
-            <div class="glass-panel" style="padding: 1.75rem; border-radius: var(--radius-lg); border: 1px solid var(--glass-border); background: var(--color-bg-card);">
-                <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.85rem;">
-                    <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(34, 197, 94, 0.2); display: flex; align-items: center; justify-content: center; color: var(--color-success);">
-                        <i data-lucide="credit-card" style="width: 18px; height: 18px;"></i>
-                    </div>
-                    <div>
-                        <h3 style="margin: 0; font-size: 1.15rem; color: var(--color-text-heading); font-weight: 600;">Financial & Site Settings</h3>
-                        <p style="margin: 2px 0 0; font-size: 0.74rem; color: var(--color-text-muted);">Initial advance ledger & site instructions</p>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
-                            Initial Advance Balance (₹)
-                        </label>
-                        <input type="number" id="cust-advance" value="0" min="0" class="glass-input" style="width: 100%; padding: 0.7rem 0.95rem; font-size: 0.95rem; font-weight: 700; color: var(--color-success); background: var(--input-bg); border: 1px solid var(--color-success); border-radius: var(--radius-md);">
-                        <div style="font-size: 0.72rem; color: var(--color-text-muted); margin-top: 4px;">Advance will automatically credit against customer's future invoices.</div>
-                    </div>
-
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.4rem;">
-                            Special Project Notes / Installation Remarks
-                        </label>
-                        <textarea id="cust-notes" class="glass-input" style="width: 100%; height: 50px; padding: 0.6rem 0.85rem; font-size: 0.85rem; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-md); color: var(--input-color); resize: none;" placeholder="e.g. Requires heavy crane access on 3rd floor; anodized champagne finish."></textarea>
-                    </div>
-                </div>
             </div>
 
             <!-- Bottom Action Row -->
@@ -490,12 +483,18 @@ window.openAddCustomerModal = () => {
     const store = window.Store || Store;
     store.state.isAddingCustomer = true;
     store.state.selectedCustomer = null;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('customers', { action: 'add' });
+    }
     store.notify();
 };
 
 window.closeAddCustomerView = () => {
     const store = window.Store || Store;
     store.state.isAddingCustomer = false;
+    if (typeof window.syncUrlRoute === 'function') {
+        window.syncUrlRoute('customers', {});
+    }
     store.notify();
 };
 
@@ -586,6 +585,8 @@ window.handlePincodeAutoFetch = (rawPincode) => {
         const entry = PIN_DIRECTORY[pincode];
         if (districtInput) districtInput.value = entry.district;
         if (stateInput) stateInput.value = entry.state;
+        const postalLocInput = document.getElementById('cust-postal-location');
+        if (postalLocInput) postalLocInput.value = entry.place;
         if (placeInput && !placeInput.value.trim()) placeInput.value = entry.place;
 
         if (spinner) {
@@ -636,14 +637,15 @@ window.saveNewCustomer = (e) => {
         name = window.UniversalCustomerSearch.getValue('cust-identity-search');
     }
     const mobile = document.getElementById('cust-phone')?.value?.trim();
+    const email = document.getElementById('cust-email')?.value?.trim() || '';
     const pincode = document.getElementById('cust-pincode')?.value?.trim();
     const place = document.getElementById('cust-place')?.value?.trim();
     const district = document.getElementById('cust-district')?.value?.trim();
     const state = document.getElementById('cust-state')?.value?.trim() || 'Kerala';
     const street = document.getElementById('cust-address')?.value?.trim() || '';
-    const category = document.getElementById('cust-category')?.value || 'Individual Residential';
-    const advanceBalance = parseFloat(document.getElementById('cust-advance')?.value) || 0;
-    const notes = document.getElementById('cust-notes')?.value?.trim() || '';
+    const category = document.getElementById('cust-category')?.value || 'Customer';
+    const advanceBalance = 0;
+    const notes = '';
 
     if (!name || !mobile) {
         alert('Please fill out Full Name and Mobile Phone.');
@@ -660,6 +662,7 @@ window.saveNewCustomer = (e) => {
         id: newId,
         name,
         mobile,
+        email,
         address: fullAddress,
         place,
         district,
@@ -853,16 +856,19 @@ function renderCustomerProfile(customerId, state) {
                 </div>
             </div>
 
-            <!-- Quick Action Hub: Completely removed 'Long Service' / 'Log Service' label & option -->
-            <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-                <button class="btn btn-secondary" onclick="window.printCustomerProfile()" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.95rem;">
+            <!-- Quick Action Hub: Unified Workflows -->
+            <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+                <button class="btn btn-secondary" onclick="window.quickCreateForCustomer('quote', '${customer.name}')" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.9rem;">
+                    <i data-lucide="file-plus" style="width: 15px; height: 15px; color: #fbbf24;"></i> New Quotation
+                </button>
+                <button class="btn btn-secondary" onclick="window.openPrintCustomerProfileModal('${customer.id}')" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.9rem;">
                     <i data-lucide="printer" style="width: 15px; height: 15px; color: #38bdf8;"></i> Print Profile
                 </button>
-                <button class="btn btn-secondary" onclick="window.quickCreateForCustomer('quote', '${customer.name}')" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.95rem;">
-                    <i data-lucide="file-plus" style="width: 15px; height: 15px; color: #fbbf24;"></i> + New Quote
+                <button class="btn btn-primary" onclick="window.quickCreateForCustomer('invoice', '${customer.name}')" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.95rem; font-weight: 600;">
+                    <i data-lucide="shopping-cart" style="width: 15px; height: 15px;"></i> New Invoice
                 </button>
-                <button class="btn btn-primary" onclick="window.quickCreateForCustomer('invoice', '${customer.name}')" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 1rem; font-weight: 600;">
-                    <i data-lucide="shopping-cart" style="width: 15px; height: 15px;"></i> + New Invoice
+                <button class="btn btn-secondary" onclick="window.openUniversalShareModal({ title: 'Customer Profile - ' + '${customer.name}', text: 'Customer Statement for ' + '${customer.name}', type: 'customer', id: '${customer.id}' })" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; padding: 0.5rem 0.9rem; color: #10b981; border-color: rgba(16, 185, 129, 0.4);">
+                    <i data-lucide="share-2" style="width: 15px; height: 15px; color: #10b981;"></i> Due Payment & Share
                 </button>
             </div>
         </div>
@@ -1082,7 +1088,7 @@ function renderCustomerProfile(customerId, state) {
                         <i data-lucide="file-text" style="width: 16px; height: 16px;"></i> Client Notes & Specifications
                     </h4>
                     <p style="font-size: 0.76rem; color: var(--color-text-muted); margin-bottom: 0.5rem;">Persistent notes regarding site access, architectural drawings, and preferences.</p>
-                    <textarea id="customer-note-${customer.id}" 
+                    <textarea autocomplete="new-password" id="customer-note-${customer.id}" 
                               style="width: 100%; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-sm); padding: 0.7rem; color: var(--input-color); min-height: 90px; resize: vertical; font-size: 0.84rem; font-family: inherit; line-height: 1.4;" 
                               placeholder="Record client preferences, site contact, delivery notes...">${customer.notes || ''}</textarea>
                 </div>
@@ -1368,7 +1374,7 @@ function renderCustomerSalesTab(sales, customer) {
                     <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Create Invoice
                 </button>
             </div>
-            <div class="glass-panel" style="overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--glass-border);">
+            <div class="glass-panel" style="overflow: visible; border-radius: var(--radius-lg); border: 1px solid var(--glass-border);">
                 <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.88rem;">
                     <thead class="sticky-table-header" style="background: var(--table-sticky-header-bg); border-bottom: 1px solid var(--glass-border);">
                         <tr>
@@ -1581,12 +1587,491 @@ window.quickCreateForCustomer = (type, customerName) => {
             }
         }, 100);
     } else if (type === 'quote') {
-        store.navigate('quotations');
-        setTimeout(() => {
-            if (window.initCreateQuotation) {
-                window.initCreateQuotation();
-                if (window.selectQuoteCustomer) window.selectQuoteCustomer(customerName);
-            }
-        }, 100);
+        // Direct navigation to Calculation Quotation (calc_detailed) with prefilled customer
+        store.state.currentView = 'calc_detailed';
+        store.state.calcTab = 'quotation';
+        if (!store.state.quoteStudio) store.state.quoteStudio = { step: 'info', currentWindow: null, items: [] };
+        store.state.quoteStudio.customer = customerName;
+        store.state.quoteStudio.step = 'editor';
+        store.notify();
     }
+};
+
+
+window.openCustomerDuePaymentModal = (custId) => {
+    const store = window.Store || Store;
+    const customer = (store.state.customers || []).find(c => c.id === custId) || { id: custId, name: 'Customer' };
+    const sales = (store.state.sales || []).filter(s => s.customerId === custId || s.customer === customer.name);
+    const totalDue = sales.reduce((sum, s) => sum + (Number(s.balance !== undefined ? s.balance : s.amount) || 0), 0);
+
+    const modal = document.createElement('div');
+    modal.id = 'customer-due-payment-modal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100095; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="width: 460px; max-width: 95vw; background: #0f172a; border: 1.5px solid #10b981; border-radius: 14px; padding: 1.75rem; color: #f8fafc; box-shadow: 0 25px 70px rgba(0,0,0,0.9);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.85rem; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.2); display: flex; align-items: center; justify-content: center; color: #34d399;">
+                        <i data-lucide="receipt" style="width: 18px; height: 18px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;">Due Payment & Settlement</h3>
+                        <span style="font-size: 0.72rem; color: #34d399;">${customer.name}</span>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('customer-due-payment-modal').remove()" style="background: transparent; border: none; color: #94a3b8; cursor: pointer;">✕</button>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem; font-size: 0.86rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: #94a3b8;">Pending Invoices:</span>
+                    <strong>${sales.length} record(s)</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: #94a3b8;">Total Outstanding Due:</span>
+                    <strong style="color: #f87171; font-size: 1.1rem; font-family: monospace;">₹${totalDue.toLocaleString('en-IN')}</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('customer-due-payment-modal').remove()">Close</button>
+                <button type="button" class="btn btn-primary" onclick="window.openUniversalShareModal({ title: 'Outstanding Due Statement - ' + '${customer.name}', text: 'Dear ${customer.name}, your total outstanding balance is ₹${totalDue.toLocaleString()}.', type: 'customer', id: '${custId}' }); document.getElementById('customer-due-payment-modal').remove();" style="background: #10b981; border-color: #10b981; color: white; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                    <i data-lucide="share-2" style="width: 14px; height: 14px;"></i> Share Due Statement
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+
+// =========================================================================
+// CUSTOMER 3-DOT ACTION MENU & EDIT/DELETE HANDLERS
+// =========================================================================
+
+window.toggleCustomerRowMenu = (id, event) => {
+    if (event && event.stopPropagation) event.stopPropagation();
+    const allMenus = document.querySelectorAll('[id^="cust-row-menu-"]');
+    const target = document.getElementById(`cust-row-menu-${id}`);
+    allMenus.forEach(m => {
+        if (m !== target) m.style.display = 'none';
+    });
+    if (target) {
+        const isHidden = target.style.display === 'none' || !target.style.display;
+        target.style.display = isHidden ? 'block' : 'none';
+        if (isHidden) {
+            target.style.zIndex = '100050';
+            target.style.top = '100%';
+            target.style.bottom = 'auto';
+            target.style.marginTop = '4px';
+            target.style.marginBottom = '0';
+            const rect = target.getBoundingClientRect();
+            if (rect.bottom > window.innerHeight - 16) {
+                target.style.top = 'auto';
+                target.style.bottom = '100%';
+                target.style.marginTop = '0';
+                target.style.marginBottom = '4px';
+            }
+            if (window.lucide) window.lucide.createIcons();
+        }
+    }
+};
+
+window.closeAllCustomerRowMenus = () => {
+    const allMenus = document.querySelectorAll('[id^="cust-row-menu-"]');
+    allMenus.forEach(m => { m.style.display = 'none'; });
+};
+
+document.addEventListener('click', (ev) => {
+    if (!ev.target.closest('[id^="cust-row-menu-"]') && !ev.target.closest('button[onclick*="toggleCustomerRowMenu"]')) {
+        window.closeAllCustomerRowMenus();
+    }
+});
+
+window.openEditCustomerModal = (customerId) => {
+    const store = window.Store || Store;
+    const c = (store.state.customers || []).find(item => item.id === customerId);
+    if (!c) {
+        alert('Customer record not found.');
+        return;
+    }
+
+    let modal = document.getElementById('editCustomerModal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'editCustomerModal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 100020; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border); border-radius: var(--radius-lg, 12px); width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; padding: 1.75rem; box-shadow: 0 25px 50px rgba(0,0,0,0.6);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.85rem; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.6rem;">
+                    <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(245, 158, 11, 0.15); display: flex; align-items: center; justify-content: center; color: #f59e0b;">
+                        <i data-lucide="edit-3" style="width: 18px; height: 18px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700; color: #f8fafc;">Edit Customer Profile</h3>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">Customer ID: ${c.id}</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('editCustomerModal').remove()" style="padding: 0.35rem 0.6rem; border-radius: 6px;">✕</button>
+            </div>
+
+            <form autocomplete="off" onsubmit="window.saveEditedCustomer(event, '${c.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">Full Name / Company Name *</label>
+                    <input autocomplete="new-password" type="text" id="edit-cust-name" required value="${c.name || ''}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">Mobile Phone *</label>
+                        <input autocomplete="new-password" type="tel" id="edit-cust-phone" required value="${c.mobile || c.phone || ''}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">Customer Type</label>
+                        <select id="edit-cust-category" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                            <option value="Customer" ${(!c.category || c.category === 'Customer' || c.category === 'Individual Residential') ? 'selected' : ''}>Customer</option>
+                            <option value="Engineers & Architects" ${(c.category || c.type) === 'Engineers & Architects' ? 'selected' : ''}>Engineers & Architects</option>
+                            <option value="Contractors" ${(c.category || c.type) === 'Contractors' ? 'selected' : ''}>Contractors</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">PIN Code</label>
+                        <input autocomplete="new-password" type="text" id="edit-cust-pincode" maxlength="6" value="${c.pincode || ''}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">District / Town</label>
+                        <input autocomplete="new-password" type="text" id="edit-cust-district" value="${c.district || c.place || ''}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                    </div>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">State</label>
+                    <input autocomplete="new-password" type="text" id="edit-cust-state" value="${c.state || 'Kerala'}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.35rem;">Street Address / Site Location</label>
+                    <textarea autocomplete="new-password" id="edit-cust-address" rows="2" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: #fff; resize: vertical;">${c.street || c.address || ''}</textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('editCustomerModal').remove()" style="padding: 0.55rem 1.25rem;">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.5rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <i data-lucide="save" style="width: 15px; height: 15px;"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.saveEditedCustomer = (e, customerId) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const store = window.Store || Store;
+    const cust = (store.state.customers || []).find(c => c.id === customerId);
+    if (!cust) return;
+
+    const name = document.getElementById('edit-cust-name')?.value?.trim();
+    const mobile = document.getElementById('edit-cust-phone')?.value?.trim();
+    const category = document.getElementById('edit-cust-category')?.value;
+    const pincode = document.getElementById('edit-cust-pincode')?.value?.trim();
+    const district = document.getElementById('edit-cust-district')?.value?.trim();
+    const state = document.getElementById('edit-cust-state')?.value?.trim();
+    const street = document.getElementById('edit-cust-address')?.value?.trim();
+
+    if (!name || !mobile) {
+        alert('Name and Phone are required.');
+        return;
+    }
+
+    cust.name = name;
+    cust.mobile = mobile;
+    cust.phone = mobile;
+    cust.category = category;
+    cust.pincode = pincode;
+    cust.district = district;
+    cust.state = state;
+    cust.street = street;
+    cust.address = [district, state, pincode].filter(Boolean).join(', ') || street;
+
+    const modal = document.getElementById('editCustomerModal');
+    if (modal) modal.remove();
+
+    store.notify();
+};
+
+window.deleteCustomerPrompt = (customerId) => {
+    const store = window.Store || Store;
+    const cust = (store.state.customers || []).find(c => c.id === customerId);
+    if (!cust) return;
+
+    let modal = document.getElementById('deleteCustomerModal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'deleteCustomerModal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 100020; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: var(--radius-lg, 12px); width: 100%; max-width: 440px; padding: 1.75rem; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.6);">
+            <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); display: inline-flex; align-items: center; justify-content: center; color: #ef4444; margin-bottom: 1rem;">
+                <i data-lucide="trash-2" style="width: 24px; height: 24px;"></i>
+            </div>
+            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 700; color: #f8fafc;">Delete Customer?</h3>
+            <p style="margin: 0 0 1.25rem 0; font-size: 0.88rem; color: #94a3b8; line-height: 1.4;">
+                Are you sure you want to delete customer <strong style="color: #f1f5f9;">"${cust.name}"</strong> (${cust.id})? This cannot be undone.
+            </p>
+            <div style="display: flex; justify-content: center; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('deleteCustomerModal').remove()" style="padding: 0.55rem 1.25rem;">Cancel</button>
+                <button type="button" id="confirmDeleteCustBtn" class="btn btn-danger" onclick="window.confirmDeleteCustomer('${cust.id}')" style="padding: 0.55rem 1.5rem; font-weight: 600; background: #ef4444; color: white;">
+                    Delete
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.confirmDeleteCustomer = (customerId) => {
+    const store = window.Store || Store;
+    const idx = (store.state.customers || []).findIndex(c => c.id === customerId);
+    if (idx !== -1) {
+        store.state.customers.splice(idx, 1);
+        const modal = document.getElementById('deleteCustomerModal');
+        if (modal) modal.remove();
+        store.notify();
+    }
+};
+
+// =========================================================================
+// CUSTOMER ADD PAYMENT MODAL & HANDLER (FROM 3-DOT ACTION MENU)
+// =========================================================================
+
+window.openAddCustomerPaymentModal = (customerId) => {
+    const store = window.Store || Store;
+    const c = (store.state.customers || []).find(item => item.id === customerId);
+    if (!c) {
+        alert('Customer record not found.');
+        return;
+    }
+
+    const custNameLower = (c.name || '').toLowerCase();
+    const unpaidInvoices = (store.state.sales || []).filter(s =>
+        s.customer && s.customer.toLowerCase() === custNameLower && (Number(s.balance) || 0) > 0
+    );
+    const totalPendingDue = unpaidInvoices.reduce((sum, s) => sum + (Number(s.balance) || 0), 0);
+    const currentAdvance = Number(c.advanceBalance) || 0;
+    const todayIso = new Date().toISOString().split('T')[0];
+
+    let modal = document.getElementById('addCustomerPaymentModal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'addCustomerPaymentModal';
+    modal.className = 'modal-backdrop animate-fade-in';
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 100020; padding: 1.5rem;';
+    modal.innerHTML = `
+        <div class="glass-panel" style="background: var(--color-bg-card, #0f172a); border: 1px solid var(--glass-border); border-radius: var(--radius-lg, 12px); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; padding: 1.75rem; box-shadow: 0 25px 50px rgba(0,0,0,0.6);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.85rem; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.35); display: flex; align-items: center; justify-content: center; color: #10b981;">
+                        <i data-lucide="wallet" style="width: 18px; height: 18px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.18rem; font-weight: 700; color: var(--color-text-heading);">Add Payment</h3>
+                        <p style="margin: 2px 0 0; font-size: 0.78rem; color: var(--color-text-muted);">${c.name} (${c.id})</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('addCustomerPaymentModal').remove()" style="padding: 0.35rem 0.6rem; border-radius: 6px;">✕</button>
+            </div>
+
+            <!-- Live Customer Balance Summary -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
+                <div style="padding: 0.75rem 0.9rem; border-radius: 8px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25);">
+                    <div style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Pending Invoice Due</div>
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #ef4444; margin-top: 2px;">₹ ${totalPendingDue.toLocaleString('en-IN')}</div>
+                </div>
+                <div style="padding: 0.75rem 0.9rem; border-radius: 8px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);">
+                    <div style="font-size: 0.72rem; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Advance Balance</div>
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #10b981; margin-top: 2px;">₹ ${currentAdvance.toLocaleString('en-IN')}</div>
+                </div>
+            </div>
+
+            <form autocomplete="off" onsubmit="window.saveCustomerPayment(event, '${c.id}')" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Payment Type *</label>
+                        <select id="cust-pay-type" class="glass-input" onchange="const invRow = document.getElementById('cust-pay-invoice-row'); if(invRow) invRow.style.display = this.value === 'Invoice Payment' ? 'block' : 'none';" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: var(--input-color, #fff);">
+                            <option value="Advance Payment" ${unpaidInvoices.length === 0 ? 'selected' : ''}>Advance Payment</option>
+                            <option value="Invoice Payment" ${unpaidInvoices.length > 0 ? 'selected' : ''}>Invoice Payment</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Payment Mode *</label>
+                        <select id="cust-pay-mode" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: var(--input-color, #fff);">
+                            <option value="Cash">Cash</option>
+                            <option value="UPI">UPI / GPay / PhonePe</option>
+                            <option value="Bank Transfer">Bank Transfer (NEFT / IMPS)</option>
+                            <option value="Cheque">Cheque</option>
+                            <option value="Card">Card</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="cust-pay-invoice-row" style="display: ${unpaidInvoices.length > 0 ? 'block' : 'none'};">
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Apply To Invoice</label>
+                    <select id="cust-pay-invoice" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.86rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: var(--input-color, #fff);">
+                        <option value="AUTO">Auto-Apply (Oldest Pending Invoice First)</option>
+                        ${unpaidInvoices.map(inv => `<option value="${inv.id}">${inv.id} — Due: ₹${Number(inv.balance).toLocaleString('en-IN')} (${inv.date || '-'})</option>`).join('')}
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Amount (₹) *</label>
+                        <input autocomplete="new-password" type="number" id="cust-pay-amount" required min="1" step="any" placeholder="Enter amount" value="${totalPendingDue > 0 ? totalPendingDue : ''}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.95rem; font-weight: 700; color: #10b981; background: var(--input-bg, #1e293b); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: var(--radius-md, 8px);">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Payment Date *</label>
+                        <input autocomplete="new-password" type="date" id="cust-pay-date" required value="${todayIso}" class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: var(--input-color, #fff);">
+                    </div>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--color-text-heading); margin-bottom: 0.35rem;">Reference / Remarks</label>
+                    <input autocomplete="new-password" type="text" id="cust-pay-ref" placeholder="UTR / Receipt No. / Notes..." class="glass-input" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem; background: var(--input-bg, #1e293b); border: 1px solid var(--input-border, rgba(255,255,255,0.12)); border-radius: var(--radius-md, 8px); color: var(--input-color, #fff);">
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('addCustomerPaymentModal').remove()" style="padding: 0.55rem 1.25rem;">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.5rem; font-weight: 600; background: #10b981; border-color: #10b981; color: #fff; display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <i data-lucide="check" style="width: 15px; height: 15px;"></i> Record Payment
+                    </button>
+                </div>
+            </form>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    if (window.lucide) window.lucide.createIcons();
+    setTimeout(() => {
+        const amtInput = document.getElementById('cust-pay-amount');
+        if (amtInput) amtInput.focus();
+    }, 30);
+};
+
+window.saveCustomerPayment = (e, customerId) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const store = window.Store || Store;
+    const cust = (store.state.customers || []).find(c => c.id === customerId);
+    if (!cust) return;
+
+    const amount = parseFloat(document.getElementById('cust-pay-amount')?.value);
+    const payType = document.getElementById('cust-pay-type')?.value || 'Advance Payment';
+    const payMode = document.getElementById('cust-pay-mode')?.value || 'Cash';
+    const payDate = document.getElementById('cust-pay-date')?.value || new Date().toISOString().split('T')[0];
+    const reference = document.getElementById('cust-pay-ref')?.value?.trim() || '';
+    const selectedInvoiceId = document.getElementById('cust-pay-invoice')?.value || 'AUTO';
+
+    if (!amount || isNaN(amount) || amount <= 0) {
+        alert('Please enter a valid payment amount greater than 0.');
+        return;
+    }
+
+    if (!store.state.payments) store.state.payments = [];
+    if (!store.state.sales) store.state.sales = [];
+
+    const paymentId = `PAY-${Date.now().toString().slice(-5)}`;
+    store.state.payments.unshift({
+        id: paymentId,
+        customerId: cust.id,
+        customer: cust.name,
+        amount,
+        type: payType,
+        mode: payMode,
+        date: payDate,
+        reference,
+        createdAt: new Date().toISOString()
+    });
+
+    if (payType === 'Advance Payment') {
+        cust.advanceBalance = (Number(cust.advanceBalance) || 0) + amount;
+        store.state.sales.push({
+            id: `ADV-${Date.now().toString().slice(-4)}`,
+            customer: cust.name,
+            date: payDate,
+            amount,
+            paidAmount: amount,
+            balance: 0,
+            items: reference ? `Advance Payment (${payMode} - ${reference})` : `Advance Payment (${payMode})`,
+            status: 'Advance',
+            dueDate: payDate,
+            paymentType: 'Advance',
+            paymentMode: payMode
+        });
+    } else {
+        let remaining = amount;
+        const custNameLower = (cust.name || '').toLowerCase();
+        const candidateInvoices = store.state.sales.filter(s =>
+            s.customer && s.customer.toLowerCase() === custNameLower && (Number(s.balance) || 0) > 0
+        );
+
+        if (selectedInvoiceId !== 'AUTO') {
+            const targetInv = candidateInvoices.find(s => s.id === selectedInvoiceId);
+            if (targetInv && remaining > 0) {
+                const bal = Number(targetInv.balance) || 0;
+                const applied = Math.min(bal, remaining);
+                targetInv.paidAmount = (Number(targetInv.paidAmount) || 0) + applied;
+                targetInv.balance = Math.max(0, bal - applied);
+                targetInv.status = targetInv.balance <= 0 ? 'Paid' : 'Partial';
+                remaining -= applied;
+            }
+        }
+
+        for (const inv of candidateInvoices) {
+            if (remaining <= 0) break;
+            const bal = Number(inv.balance) || 0;
+            if (bal <= 0) continue;
+            const applied = Math.min(bal, remaining);
+            inv.paidAmount = (Number(inv.paidAmount) || 0) + applied;
+            inv.balance = Math.max(0, bal - applied);
+            inv.status = inv.balance <= 0 ? 'Paid' : 'Partial';
+            remaining -= applied;
+        }
+
+        if (remaining > 0) {
+            cust.advanceBalance = (Number(cust.advanceBalance) || 0) + remaining;
+        }
+    }
+
+    if (typeof store.recordLedgerTransaction === 'function') {
+        store.recordLedgerTransaction({
+            id: paymentId,
+            customerId: cust.id,
+            customer: cust.name,
+            date: payDate,
+            type: payType,
+            mode: payMode,
+            credit: amount,
+            debit: 0,
+            reference
+        });
+    } else if (typeof store.saveState === 'function') {
+        store.saveState();
+    }
+
+    const modal = document.getElementById('addCustomerPaymentModal');
+    if (modal) modal.remove();
+
+    store.notify();
 };
